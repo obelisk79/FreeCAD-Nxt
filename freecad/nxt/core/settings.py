@@ -117,6 +117,9 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     # Docked on the main window's right instead of floating.
     "InspectorDocked": False,
     "InspectorTable": False,
+    # The inspector lives in the Tasks panel, not a floating window
+    # (tools/tasks_inspector.py).
+    "InspectorInTasks": False,
     "InspectorX": 0,
     "InspectorY": 0,
     "InspectorWidth": 0,
