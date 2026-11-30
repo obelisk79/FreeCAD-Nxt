@@ -234,9 +234,12 @@ Item {
         var idx = list.indexAt(4, cy);
         var item = idx >= 0 ? list.itemAtIndex(idx) : null;
         if (!item) {
-            // Past the rows, or over one not yet made while scrolling.
+            // Past the rows (the footer's spare row counts, #260), or
+            // over one not yet made while scrolling.
+            var footer = list.footerItem;
+            var end = footer ? footer.y : list.originY + list.contentHeight;
             return cy < list.originY ? minPos
-                 : cy >= list.originY + list.contentHeight ? maxPos
+                 : cy >= end ? maxPos
                  : bar.dragPos;
         }
         // The row's own halves decide, not the gap this bar opened
