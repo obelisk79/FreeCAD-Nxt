@@ -357,11 +357,22 @@ class Rollback:
                 else:
                     hidden.add(step)
             else:
-                # A Body shows one step: its result is hidden or not.
+                # A Body shows one step: its result is hidden only when
+                # none is shown; an earlier one shown is a look back
+                # (#259), and the bar shows its own step as usual.
                 hidden.clear()
-                if not vo.Visibility:
+                if not vo.Visibility and not self._any_shown(doc, node):
                     hidden.update(node.stack)
         return hidden
+
+    @staticmethod
+    def _any_shown(doc: Any, node: Any) -> bool:
+        """Whether any step of the Body is shown."""
+        for step in node.stack:
+            vo = getattr(doc.getObject(step), "ViewObject", None)
+            if vo is not None and vo.Visibility:
+                return True
+        return False
 
     def _show(self, doc: Any, name: str, tip: str | None,
               hidden: set[str]) -> None:
