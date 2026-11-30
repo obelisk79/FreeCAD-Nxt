@@ -23,6 +23,9 @@ Item {
     required property bool isFeature
     required property bool afterTip
     required property bool suppressed
+    required property bool frozen
+    //: The freeze shows where no warning or error does.
+    readonly property bool showFrozen: frozen && markLevel < 2
     //: Left out like a feature past the tip: drawn as dim.
     readonly property bool inert: afterTip || suppressed
     required property bool isProfile
@@ -288,6 +291,8 @@ Item {
             return (note || qsTr("Error")) + more;
         if (row.markLevel === 2)
             return (note || qsTr("Warning")) + more;
+        if (row.showFrozen)
+            return qsTr("Frozen: not recomputed") + more;
         if (row.markLevel === 1)
             return (row.dof > 0
                     ? qsTr("Under-constrained: %1 degrees of freedom")
@@ -753,7 +758,8 @@ Item {
                         size: parent.width
                         level: row.markLevel > 0 ? row.markLevel
                              : (row.hasDetail && row.showControls) ? 1 : 0
-                        opacity: row.markLevel > 0 ? 1.0 : 0.45
+                        frozen: row.showFrozen
+                        opacity: row.markLevel > 0 || row.showFrozen ? 1.0 : 0.45
                         active: row.detailOpen
                         onClicked: {
                             if (nxt.detailStrip)

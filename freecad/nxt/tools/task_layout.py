@@ -29,9 +29,10 @@ REPLACED = frozenset({"TaskPadParameters", "TaskPocketParameters",
                       "TaskRevolutionParameters", "TaskLoftParameters",
                       "TaskPipeParameters", "TaskHelixParameters",
                       "TaskBoxPrimitives", "TaskBooleanParameters",
-                      "TaskMirroredParameters", "TaskPatternParameters"})
-#: A dialog whose boxes are left as they are: a MultiTransform holds a
-#: pattern's box for each of its steps, which are not what it edits.
+                      "TaskMirroredParameters", "TaskPatternParameters",
+                      "TaskMultiTransformParameters"})
+#: Boxes inside a MultiTransform's are left as they are: FreeCAD's own
+#: box for one of its steps, not what the task edits (its cards do that).
 KEPT_INSIDE = "TaskMultiTransformParameters"
 #: Further boxes of those dialogs, whose settings the cards also hold:
 #: hidden, not replaced (a pipe's orientation and sections).

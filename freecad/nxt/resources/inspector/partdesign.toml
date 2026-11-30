@@ -1049,3 +1049,30 @@ items = [
     { prop = "FuzzyTolerance", label = "Fuzzy tolerance", narrow = true },
     { prop = "Refine", label = "Merge faces", editor = "switch" },
 ]
+
+# A MultiTransform: what is repeated, then its steps (tools/
+# multi_transform.py adds a card per step, each laid out by its kind's
+# template, and one to add a step), then the result.
+[[template]]
+id = "pd-multi-transform"
+types = ["PartDesign::MultiTransform"]
+
+[template.choices]
+"Whole shape" = "Whole body"
+Features = "Features"
+
+[[template.card]]
+title = "Transform"
+heading = false
+items = [
+    { prop = "TransformMode", bare = true, editor = "segmented" },
+    { prop = "Originals", label = "Features", prompt = "Select features", show_if = { TransformMode = "Features" } },
+]
+
+[[template.card]]
+title = "Result"
+heading = false
+items = [
+    { prop = "FuzzyTolerance", label = "Fuzzy tolerance", narrow = true },
+    { prop = "Refine", label = "Merge faces", editor = "switch" },
+]

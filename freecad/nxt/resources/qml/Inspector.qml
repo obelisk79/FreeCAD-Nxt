@@ -98,7 +98,13 @@ Rectangle {
             required property var modelData
             readonly property bool rest: !!modelData.rest
             readonly property bool tucked: !!modelData.behind && !root.restShown
+            //: A MultiTransform's step: it can be dragged into another place.
+            readonly property var step: modelData.step || null
+            readonly property real dragged: stepDrag.active
+                                            ? stepDrag.translation.y : 0
 
+            z: stepDrag.active ? 2 : 0
+            transform: Translate { y: slot.dragged }
             width: root.width
             height: slot.tucked ? (slot.rest ? restHeading.height + 4 : 0)
                                 : group.y + group.height
@@ -148,7 +154,17 @@ Rectangle {
             width: root.width - 2 * root.pad
             height: groupBody.implicitHeight + 2 * root.pad
             radius: 4
-            color: theme.surface
+            //: A strip of information (a pattern's instance count).
+            readonly property bool banner: !!modelData.banner
+            color: banner ? Qt.tint(theme.surface,
+                                    Qt.rgba(theme.accent.r, theme.accent.g,
+                                            theme.accent.b, 0.18))
+                          : theme.surface
+            // A step stands apart from the next: framed, lit while open.
+            border.width: slot.step || stepDrag.active || banner ? 1 : 0
+            border.color: stepDrag.active || banner
+                          || (slot.step && group.opened)
+                          ? theme.accent : theme.border
 
             Column {
                 id: groupBody
@@ -161,6 +177,48 @@ Rectangle {
                     visible: group.headed
                     spacing: 5
                     width: parent.width
+
+                    // Drag a step into another place in the order.
+                    Text {
+                        id: grip
+                        visible: !!slot.step
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "⋮⋮"
+                        font.pixelSize: theme.fontSmall
+                        color: gripHover.hovered || stepDrag.active
+                               ? theme.text : theme.textDim
+                        HoverHandler {
+                            id: gripHover
+                            cursorShape: Qt.SizeVerCursor
+                        }
+                        DragHandler {
+                            id: stepDrag
+                            target: null
+                            xAxis.enabled: false
+                            onActiveChanged: if (!active) root.dropStep(slot)
+                        }
+                        NxtToolTip {
+                            shown: gripHover.hovered && !stepDrag.active
+                            text: qsTr("Drag to reorder")
+                        }
+                    }
+                    // The step's place in the order.
+                    Rectangle {
+                        visible: !!slot.step
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: theme.fieldHeight - 6
+                        height: width
+                        radius: width / 2
+                        color: group.opened ? theme.accent : theme.chip
+                        Text {
+                            anchors.centerIn: parent
+                            text: group.modelData.number || ""
+                            font.pixelSize: theme.fontAside
+                            font.bold: true
+                            color: group.opened ? theme.accentText
+                                                : theme.text
+                        }
+                    }
                     Disclosure {
                         anchors.verticalCenter: parent.verticalCenter
                         expanded: group.opened
@@ -171,7 +229,7 @@ Rectangle {
                         }
                     }
                     Text {
-                        text: group.modelData.name
+                        text: group.modelData.title || group.modelData.name
                         font.pixelSize: theme.fontSmall
                         font.bold: true
                         font.underline: titleHover.hovered
@@ -189,7 +247,8 @@ Rectangle {
                     }
                     Text {
                         visible: !group.opened
-                        width: parent.width - x
+                        width: parent.width - x - (stepButtons.visible
+                                                   ? stepButtons.width + 5 : 0)
                         horizontalAlignment: group.modelData.summary
                                              ? Text.AlignRight : Text.AlignLeft
                         elide: Text.ElideRight
@@ -198,6 +257,37 @@ Rectangle {
                               || group.modelData.items.length
                         font.pixelSize: theme.fontSmall
                         color: theme.textDim
+                    }
+                    Item {
+                        visible: !!slot.step && group.opened
+                        width: parent.width - x - stepButtons.width
+                        height: 1
+                    }
+                    Row {
+                        id: stepButtons
+                        visible: !!slot.step
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+                        StepButton {
+                            glyph: "↑"
+                            tip: qsTr("Move earlier")
+                            enabled: !!slot.step && slot.step.index > 0
+                            onActivated: inspector.moveStep(slot.step.name,
+                                                            slot.step.index - 1)
+                        }
+                        StepButton {
+                            glyph: "↓"
+                            tip: qsTr("Move later")
+                            enabled: !!slot.step
+                                     && slot.step.index < slot.step.last
+                            onActivated: inspector.moveStep(slot.step.name,
+                                                            slot.step.index + 1)
+                        }
+                        StepButton {
+                            glyph: "×"
+                            tip: qsTr("Remove step")
+                            onActivated: inspector.removeStep(slot.step.name)
+                        }
                     }
                 }
 
@@ -314,12 +404,137 @@ Rectangle {
                     width: parent.width
                     text: group.modelData.hint || ""
                     wrapMode: Text.Wrap
-                    font.pixelSize: theme.fontAside
-                    color: theme.textDim
+                    font.pixelSize: group.banner ? theme.fontSmall
+                                                 : theme.fontAside
+                    color: group.banner ? theme.text : theme.textDim
+                }
+
+                // A step's own cards, as on its own feature: each headed
+                // one opens and closes, and closes to its summary.
+                Repeater {
+                    model: group.opened && group.modelData.sections
+                           ? group.modelData.sections : []
+                    Section {
+                        required property var modelData
+                        spec: modelData
+                        width: groupBody.width
+                    }
                 }
             }
         }
         }
+    }
+
+    //: A step let go after a drag: it takes the place of the step it is over.
+    function dropStep(slot) {
+        var centre = slot.y + slot.height / 2 + slot.dragged;
+        var over = groups.itemAtIndex(groups.indexAt(root.width / 2, centre));
+        var to = over && over.step ? over.step.index
+               : slot.dragged < 0 ? 0 : slot.step.last;
+        if (to !== slot.step.index)
+            inspector.moveStep(slot.step.name, to);
+    }
+
+    component Section: Column {
+        id: section
+        property var spec: ({})
+        readonly property bool headed: spec.heading !== false
+        property bool opened: !!spec.open || !headed
+        readonly property var fields: (spec.items || []).concat(
+            (spec.columns || []).reduce(function (all, column) {
+                return all.concat(column.items);
+            }, []), spec.after || [])
+
+        spacing: root.gap
+
+        Rectangle {
+            width: section.width
+            height: 1
+            color: theme.border
+        }
+        Row {
+            visible: section.headed
+            width: section.width
+            spacing: 5
+            Disclosure {
+                anchors.verticalCenter: parent.verticalCenter
+                expanded: section.opened
+                onToggled: section.toggle()
+            }
+            Text {
+                text: section.spec.title || ""
+                font.pixelSize: theme.fontSmall
+                font.bold: true
+                font.underline: sectionHover.hovered
+                color: theme.text
+                HoverHandler { id: sectionHover }
+                TapHandler { onTapped: section.toggle() }
+            }
+            Text {
+                visible: !section.opened
+                width: parent.width - x
+                horizontalAlignment: Text.AlignRight
+                elide: Text.ElideRight
+                text: section.spec.summary || ""
+                font.pixelSize: theme.fontSmall
+                color: theme.textDim
+            }
+        }
+        Repeater {
+            model: section.opened ? section.fields : []
+            InspectorField {
+                required property var modelData
+                spec: modelData
+                width: section.width
+                labelWidth: root.labelWidth
+            }
+        }
+        Text {
+            visible: section.opened && !!section.spec.hint
+            width: section.width
+            text: section.spec.hint || ""
+            wrapMode: Text.Wrap
+            font.pixelSize: theme.fontAside
+            color: theme.textDim
+        }
+
+        function toggle() {
+            section.opened = !section.opened;
+            inspector.setGroupOpen(section.spec.name, section.opened);
+        }
+    }
+
+    component StepButton: Rectangle {
+        id: stepButton
+        property string glyph: ""
+        property string tip: ""
+        signal activated()
+
+        width: theme.fieldHeight - 4
+        height: width
+        radius: 3
+        opacity: enabled ? 1.0 : 0.4
+        color: stepTap.pressed ? theme.pressed
+             : stepHover.hovered && enabled ? theme.hover : "transparent"
+        activeFocusOnTab: enabled
+        border.width: activeFocus ? 2 : 0
+        border.color: theme.accent
+        Text {
+            anchors.centerIn: parent
+            text: stepButton.glyph
+            font.pixelSize: theme.fontRow
+            color: stepHover.hovered ? theme.text : theme.textDim
+        }
+        HoverHandler { id: stepHover; enabled: stepButton.enabled }
+        TapHandler {
+            id: stepTap
+            enabled: stepButton.enabled
+            onTapped: stepButton.activated()
+        }
+        Keys.onSpacePressed: stepButton.activated()
+        NxtToolTip { shown: stepHover.hovered; text: stepButton.tip }
+        Accessible.role: Accessible.Button
+        Accessible.name: stepButton.tip
     }
 
     Text {

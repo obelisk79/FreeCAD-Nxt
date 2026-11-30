@@ -89,6 +89,7 @@ class TreeRowModel(QtCore.QAbstractListModel):
     IsTotalRole = _ROLE + 34
     IsCamRole = _ROLE + 35
     SuppressedRole = _ROLE + 36
+    FrozenRole = _ROLE + 38
     AttachableRole = _ROLE + 37
 
     _ROLE_NAMES = {
@@ -134,6 +135,7 @@ class TreeRowModel(QtCore.QAbstractListModel):
         # In a CAM Operations group: references there are icon chips.
         IsCamRole: "isCam",
         SuppressedRole: "suppressed",
+        FrozenRole: "frozen",
         # Detail strip: offers "Edit attachment", even with no support.
         AttachableRole: "attachable",
     }
@@ -166,7 +168,7 @@ class TreeRowModel(QtCore.QAbstractListModel):
     #: Node fields a row draws; if unchanged, the row needs no redraw.
     _DISPLAYED = ("label", "visible", "in_error", "touched", "is_container",
                   "is_feature", "is_profile", "is_lifted", "after_tip",
-                  "suppressed",
+                  "suppressed", "frozen",
                   "severity",
                   "dof", "constrained", "body", "refs", "consumers", "notes",
                   "timeline")
@@ -547,6 +549,8 @@ class TreeRowModel(QtCore.QAbstractListModel):
             return node.attachable
         if role == self.SuppressedRole:
             return node.suppressed
+        if role == self.FrozenRole:
+            return node.frozen
         if role == self.IsProfileRole:
             return node.is_profile
         if role == self.IsLiftedRole:
@@ -601,7 +605,7 @@ class TreeRowModel(QtCore.QAbstractListModel):
         BodyRole: "", ConsumersRole: [], IsLiftedRole: False,
         ActiveRole: False, ActivePartRole: False, KeyPropsRole: [],
         PropertyCountRole: 0, IsTotalRole: True, IsCamRole: True,
-        SuppressedRole: False, AttachableRole: False,
+        SuppressedRole: False, FrozenRole: False, AttachableRole: False,
     }
 
     def _total_data(self, role: int, name: str, depth: int) -> Any:

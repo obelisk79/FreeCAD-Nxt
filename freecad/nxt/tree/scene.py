@@ -362,6 +362,7 @@ class Node:
     is_feature: bool = False        # member of a Body's solid feature stack
     after_tip: bool = False         # sits past the tip, so currently inert
     suppressed: bool = False        # Suppressed set: left out of the stack
+    frozen: bool = False            # Std_ToggleFreeze: never recomputed
     body: str | None = None         # owning Body, for stack members
     stack: list[str] = field(default_factory=list)  # Bodies: features
     tip: str | None = None          # Bodies: current tip feature name
@@ -460,6 +461,7 @@ class Snapshot:
             node.touched = "Touched" in state
             node.in_error = "Invalid" in state or "Error" in state
             node.suppressed = bool(getattr(obj, "Suppressed", False))
+            node.frozen = _frozen(obj)
 
             if node.is_profile:
                 node.severity, node.notes = health.inspect(obj, node.in_error)
@@ -1127,3 +1129,15 @@ def capture(doc: DocObject = None, widen: bool = False,
         App.Console.PrintError("Nxt: snapshot failed\n")
         App.Console.PrintError(traceback.format_exc())
         return Snapshot(None, widen=widen)
+
+
+#: What getStatusString says of a frozen object with no error; FreeCAD
+#: has no other Python access to the freeze.
+FROZEN_STATUS = "Freezed"
+
+
+def _frozen(obj: Any) -> bool:
+    try:
+        return str(obj.getStatusString()) == FROZEN_STATUS
+    except Exception:
+        return False

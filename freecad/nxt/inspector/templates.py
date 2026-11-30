@@ -366,6 +366,7 @@ def apply(template: Template, objects: list[Any],
             every: list[dict[str, Any]] = [
                 *items, *(i for c in columns for i in c["items"]), *after]
             cards.append({"name": template_text(card.title, template.id),
+                          "key": card.title,
                           "open": not closed or not card.heading,
                           "heading": card.heading,
                           "items": items, "columns": columns, "after": after,
@@ -415,6 +416,7 @@ def _variables_card(card: Card, template: Template, objects: list[Any],
                  typeLabel=variables.type_label(type_of(entry["name"])))
             for entry in entries]
     return {"name": template_text(card.title, template.id), "open": True,
+            "key": card.title,
             "heading": card.heading,
             "items": [], "columns": [], "after": [], "variables": rows,
             "editable": len(objects) == 1, "count": len(rows),

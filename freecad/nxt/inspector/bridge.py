@@ -11,7 +11,7 @@ import FreeCADGui as Gui
 
 from ..app import i18n
 from ..core.qt import QtCore, QtWidgets
-from ..tools import task_sync, variant
+from ..tools import multi_transform, task_sync, variant
 from . import layout as inspector
 from . import templates as inspector_templates
 from . import variables
@@ -120,6 +120,8 @@ class InspectorBridge(QtCore.QObject):
         #: While picking for a link: its property and whose it is.
         self._picking = ""
         self._pick_for: list[Any] = []
+        #: A MultiTransform's open step: None for its first, "" for none.
+        self._step: str | None = None
 
     # -- lifetime --
 
@@ -180,9 +182,18 @@ class InspectorBridge(QtCore.QObject):
                     self._groups, lists,
                     {p: pick["picked"] for p, pick in self._picks.items()})
                 task_sync.mark_panel_picks(self._groups, objects[0])
+                if multi_transform.is_multi(objects[0]):
+                    self._groups = multi_transform.compose(
+                        objects[0], self._groups,
+                        self._open_step(objects[0]),
+                        lambda o: inspector.describe(o, inspector.DATA),
+                        self._opened)
+                self._groups = multi_transform.with_count(objects[0],
+                                                          self._groups)
         self._set_notice(objects)
         for group in self._groups:
-            if group["name"] in self._opened and not self._filter:
+            if group["name"] in self._opened and not self._filter \
+                    and "step" not in group:
                 group["open"] = self._opened[group["name"]]
         names = [o.Label for o in objects]
         if not names:
@@ -277,8 +288,37 @@ class InspectorBridge(QtCore.QObject):
 
     @QtCore.Slot(str, bool)
     def setGroupOpen(self, name: str, opened: bool) -> None:
+        if any(g.get("step", {}).get("name") == name for g in self._groups):
+            # One step open at a time: opening one closes the rest.
+            self._step = name if opened else ""
+            self._refresh_later()
+            return
         # Keyed by name so a group stays open across selections.
         self._opened[name] = opened
+
+    def _open_step(self, obj: Any) -> str:
+        names = [s.Name for s in multi_transform.steps(obj)]
+        if self._step is None or (self._step and self._step not in names):
+            return names[0] if names else ""
+        return self._step
+
+    # -- a MultiTransform's steps --
+
+    @QtCore.Slot(str, int)
+    def moveStep(self, name: str, to: int) -> None:  # noqa: N802
+        self._defer(lambda: self._on_multi(
+            lambda obj: multi_transform.move_step(obj, name, to)))
+
+    @QtCore.Slot(str)
+    def removeStep(self, name: str) -> None:  # noqa: N802
+        self._defer(lambda: self._on_multi(
+            lambda obj: multi_transform.remove_step(obj, name)))
+
+    def _on_multi(self, change: Callable[[Any], Any]) -> None:
+        objects = self._objects()
+        if len(objects) == 1 and multi_transform.is_multi(objects[0]):
+            change(objects[0])
+            self.refresh()
 
     def _defer(self, edit: Callable[[], None]) -> None:
         self._edits.append(edit)
@@ -300,6 +340,13 @@ class InspectorBridge(QtCore.QObject):
 
     def _set_value(self, prop: str, value: Any, unit: str) -> None:
         objects = self._objects()
+        if prop == multi_transform.ADD:
+            if value and len(objects) == 1:
+                self._step = multi_transform.add_step(
+                    objects[0], str(value), self._open_step(objects[0]))
+                self.refresh()
+            return
+        objects, prop = multi_transform.route(objects, prop)
         if prop == inspector_templates.VARIANT:
             if len(objects) == 1:
                 variant.choose(objects[0], str(value))
@@ -326,7 +373,8 @@ class InspectorBridge(QtCore.QObject):
         problems: list[str] = []
         if inspector.apply_many(
                 objects, [(p, v, unit if p == prop else "")
-                          for p, v in edits], self._tab, problems=problems):
+                          for p, v in edits], self._tab, problems=problems,
+                in_task=self._task):
             self.refresh()
         elif problems:
             _say(objects, problems[0])
@@ -455,7 +503,7 @@ class InspectorBridge(QtCore.QObject):
 
     def _open_link(self, prop: str, key: str) -> None:
         from ..tools import editing
-        objects = self._objects()
+        objects, prop = multi_transform.route(self._objects(), prop)
         if not objects:
             return
         try:
@@ -477,7 +525,7 @@ class InspectorBridge(QtCore.QObject):
         self._defer(lambda: self._remove_link(prop, key))
 
     def _remove_link(self, prop: str, key: str) -> None:
-        objects = self._objects()
+        objects, prop = multi_transform.route(self._objects(), prop)
         if inspector.edit_links(objects, prop, remove=key,
                                 in_task=self._task):
             self._tell_task(objects, prop)
@@ -499,13 +547,14 @@ class InspectorBridge(QtCore.QObject):
                 self._recompute(objects)
             self.refresh()
             return
-        objects = self._objects()
+        owners = self._objects()
+        objects, real = multi_transform.route(owners, prop)
         if self._task and len(objects) == 1:
-            if task_sync.panel_picks(objects[0], prop):
-                task_sync.stop_panel_pick(objects[0], prop)     # its ✓
+            if task_sync.panel_picks(objects[0], real):
+                task_sync.stop_panel_pick(objects[0], real)     # its ✓
                 self.refresh()
                 return
-            if task_sync.start_panel_pick(objects[0], prop):
+            if task_sync.start_panel_pick(objects[0], real):
                 self.refresh()
                 return
         if self._picking:
@@ -515,7 +564,8 @@ class InspectorBridge(QtCore.QObject):
                 return
         if not objects or self._tab != inspector.DATA:
             return
-        self._picking, self._pick_for = prop, objects
+        # Whose cards stay shown; a step's field picks for the step.
+        self._picking, self._pick_for = prop, owners
         Gui.Selection.clearSelection()
         self.changed.emit()
 
@@ -527,22 +577,22 @@ class InspectorBridge(QtCore.QObject):
         if not picked:
             return
         Gui.Selection.clearSelection()
-        mine = {o.Name for o in self._pick_for}
+        objects, prop = multi_transform.route(self._pick_for, self._picking)
+        mine = {o.Name for o in [*self._pick_for, *objects]}
         pairs = [(sel.Object, sub) for sel in picked
                  if sel.Object.Name not in mine
                  for sub in (list(sel.SubElementNames) or [""])]
-        template = inspector_templates.for_objects(self._pick_for)
-        item = template.item(self._picking) if template is not None else None
+        template = inspector_templates.for_objects(objects)
+        item = template.item(prop) if template is not None else None
         if item is not None and item.whole:
             pairs = _whole_sketches(pairs)
         elif item is not None and item.body:
-            pairs = _whole_bodies(pairs, self._pick_for)
-        single = self._task and task_sync.is_reference(self._pick_for,
-                                                       self._picking)
-        if pairs and inspector.edit_links(self._pick_for, self._picking,
+            pairs = _whole_bodies(pairs, objects)
+        single = self._task and task_sync.is_reference(objects, prop)
+        if pairs and inspector.edit_links(objects, prop,
                                           add=pairs[-1:] if single else pairs,
                                           in_task=self._task, single=single):
-            self._tell_task(self._pick_for, self._picking)
+            self._tell_task(objects, prop)
             if single:
                 self._end_pick()
             self.refresh()
@@ -580,7 +630,7 @@ class InspectorBridge(QtCore.QObject):
     def _set_parts_in_task(self, prop: str,
                            parts: list[tuple[str, str]]) -> bool:
         """An open panel's vector fields take the edit, as OK reads them."""
-        objects = self._objects()
+        objects, prop = multi_transform.route(self._objects(), prop)
         if self._tab != inspector.DATA \
                 or not task_sync.set_parts_in_task(objects, prop, parts):
             return False
@@ -591,14 +641,17 @@ class InspectorBridge(QtCore.QObject):
     def _set_parts(self, prop: str, parts: list[tuple[str, str]]) -> None:
         if self._set_parts_in_task(prop, parts):
             return
-        if inspector.apply_parts(self._objects(), prop, parts, self._tab):
+        objects, prop = multi_transform.route(self._objects(), prop)
+        if inspector.apply_parts(objects, prop, parts, self._tab,
+                                 in_task=self._task):
             self.refresh()
 
     def _set_part(self, prop: str, part: str, text: str) -> None:
         if self._set_parts_in_task(prop, [(part, text)]):
             return
-        if inspector.apply(self._objects(), prop, text, self._tab,
-                           part=part):
+        objects, prop = multi_transform.route(self._objects(), prop)
+        if inspector.apply(objects, prop, text, self._tab, part=part,
+                           in_task=self._task):
             self.refresh()
 
     @QtCore.Slot(str, str)

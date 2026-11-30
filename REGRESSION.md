@@ -58,6 +58,7 @@ phase; the full list after phases 3 and 4. Note the build, the session type
 - [ ] Boolean (new and edited): Add/Cut/Keep common, "Select bodies" lets the panel pick (hides what is in the way), removing a chip shows the body again, OK keeps the list, Cancel undoes it
 - [ ] Mirrored, Linear and Polar patterns (new and edited): Whole body/Features, "Select features" lets the panel pick, plane/direction/axis lists and Select reference, Extent/Spacing fields, Linear's second direction, OK keeps all, Cancel undoes; a MultiTransform's steps keep FreeCAD's boxes
 - [ ] Circular, Path and Point patterns (new and edited): Circles/Symmetry counts stay as typed, Path's By choice shows Count or Spacing, Align shows the axes, Relative to first shows Origin point, OK keeps all, Cancel undoes
+- [ ] MultiTransform (new and edited): a card per step, one open at a time; Add a step… adds after the open step; ↑↓ and dragging ⋮⋮ reorder; × removes; occurrence total; editing a step's values recomputes; OK keeps all, Cancel undoes adds/moves/removes too
 
 ## 3D editing aids
 - [ ] S Floating value fields: type, Tab, wheel, expression with suggestions placed by the field

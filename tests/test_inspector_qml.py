@@ -459,6 +459,66 @@ check("two VarSets: values only, no edit or add",
       len(fields) == 3 and not any(f.property("editable") for f in fields))
 finish(view, bridge)
 
+# --- a MultiTransform's steps ------------------------------------------- #
+print("MultiTransform steps")
+
+
+class Steps(Bridge):
+    @QtCore.Slot(str, int)
+    def moveStep(self, name: str, to: int) -> None:  # noqa: N802
+        self.calls.append(("move", name, to))
+
+    @QtCore.Slot(str)
+    def removeStep(self, name: str) -> None:  # noqa: N802
+        self.calls.append(("remove", name))
+
+
+def field(name: str, text: str) -> dict[str, Any]:
+    return {"name": name, "label": name.split("/")[-1], "kind": "text",
+            "wide": True, "text": text, "unit": "", "checked": False,
+            "options": [], "links": [], "parts": [], "expression": "",
+            "readOnly": False, "mixed": False, "tip": "", "editor": "",
+            "chips": []}
+
+
+def step(name: str, index: int, opened: bool) -> dict[str, Any]:
+    return {"name": name, "title": "Linear pattern", "number": index + 1,
+            "open": opened, "heading": True, "items": [], "columns": [],
+            "after": [], "count": 2, "first": True, "hint": "",
+            "summary": "2 · 20 mm", "template": "multi-step",
+            "step": {"name": name, "index": index, "last": 1},
+            "sections": [
+                {"name": name + "/Direction", "title": "Direction",
+                 "heading": False, "open": True, "columns": [],
+                 "after": [], "hint": "", "summary": "",
+                 "items": [field(name + "/Occurrences", "2")]},
+                {"name": name + "/Second direction",
+                 "title": "Second direction", "heading": True,
+                 "open": False, "columns": [], "after": [], "hint": "",
+                 "summary": "1",
+                 "items": [field(name + "/Occurrences2", "1")]}]}
+
+
+bridge = Steps([step("A", 0, True), step("B", 1, False),
+               {"name": "Instances", "banner": True, "heading": False,
+                "open": True, "items": [], "columns": [], "after": [],
+                "count": 0, "first": True, "summary": "",
+                "template": "count", "hint": "16 instances"}])
+view, root = load(bridge)
+shown = texts(root)
+check("the instance count shows as a strip", "16 instances" in shown)
+check("each step is numbered and named",
+      {"1", "2", "Linear pattern"} <= shown)
+check("a step's unused card stays closed",
+      "Second direction" in shown and "Occurrences2" not in shown)
+check("the closed step shows its summary", "2 · 20 mm" in shown)
+heading = next(i for i in items_of(root, "QQuickText")
+               if i.property("text") == "Second direction")
+click(view, heading)
+check("a step's card opens and says so",
+      ("group", "A/Second direction", True) in bridge.calls)
+finish(view, bridge)
+
 print("PROBLEMS: %d" % len(problems))
 for problem in problems:
     print("  *", problem)

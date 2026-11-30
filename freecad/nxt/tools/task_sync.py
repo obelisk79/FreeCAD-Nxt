@@ -236,6 +236,7 @@ FIELDS: dict[str, dict[str, tuple[str, str]]] = {
     "PartDesign::CircularPattern": {**_TRANSFORMED, **_CIRCULAR},
     "PartDesign::PathPattern": {**_TRANSFORMED, **_PATH},
     "PartDesign::PointPattern": {**_TRANSFORMED, **_POINT},
+    "PartDesign::MultiTransform": _TRANSFORMED,
     **{"PartDesign::%s%s" % (way, kind): fields
        for kind, fields in _PRIMITIVES.items()
        for way in ("Additive", "Subtractive")},

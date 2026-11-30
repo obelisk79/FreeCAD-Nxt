@@ -2896,6 +2896,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Click for the Property Inspector</source>
         <translation>单击打开属性检查器</translation>
     </message>
+    <message>
+        <source>Frozen: not recomputed</source>
+        <translation>已冻结：不重新计算</translation>
+    </message>
 </context>
 <context>
     <name>TreeSettings</name>

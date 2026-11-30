@@ -537,25 +537,29 @@ def edit_links(objects: list[DocObject], prop: str,
 
 def apply(objects: list[DocObject], prop: str, value: Any,
           tab: str = DATA, unit: str = "", part: str = "",
-          problems: list[str] | None = None) -> bool:
+          problems: list[str] | None = None, in_task: bool = False) -> bool:
     """Set `prop` on every object as one undo step, then recompute."""
-    return apply_many(objects, [(prop, value, unit)], tab, part, problems)
+    return apply_many(objects, [(prop, value, unit)], tab, part, problems,
+                      in_task)
 
 
 def apply_parts(objects: list[DocObject], prop: str,
                 parts: list[tuple[str, str]], tab: str = DATA,
-                problems: list[str] | None = None) -> bool:
+                problems: list[str] | None = None,
+                in_task: bool = False) -> bool:
     """Set several (part, text) components of `prop` as one undo step."""
     return apply_many(objects, [(prop, text, path) for path, text in parts],
-                      tab, EACH_PART, problems)
+                      tab, EACH_PART, problems, in_task)
 
 
 def apply_many(objects: list[DocObject],
                edits: list[tuple[str, Any, str]], tab: str = DATA,
-               part: str = "", problems: list[str] | None = None) -> bool:
+               part: str = "", problems: list[str] | None = None,
+               in_task: bool = False) -> bool:
     """Make several (property, value, unit) edits as one undo step.
 
     What went wrong, if anything, goes to `problems` for the user.
+    `in_task`: the edits join the open task's undo step (edit_links).
     """
     if not objects or not edits:
         return False
@@ -563,7 +567,8 @@ def apply_many(objects: list[DocObject],
     if doc is None:
         return False
     try:
-        with transaction(doc, "Edit %s" % edits[-1][0]):
+        with (contextlib.nullcontext() if in_task
+              else transaction(doc, "Edit %s" % edits[-1][0])):
             for prop, value, unit in edits:
                 for obj in objects:
                     container = _container(obj, tab)

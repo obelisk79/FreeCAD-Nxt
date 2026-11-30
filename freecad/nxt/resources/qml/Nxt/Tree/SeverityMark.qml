@@ -1,11 +1,15 @@
 import QtQuick
 
 // Row status: 1 hollow ring (under-constrained), 2 triangle + ! (redundant),
-// 3 disc + ! (error). No x: it would read as a close button.
+// 3 disc + ! (error); a snowflake while frozen. No x: it would read as a
+// close button.
 Item {
     id: mark
 
     property int level: 0
+    //: Frozen (Std_ToggleFreeze): shown in place of a level below 2.
+    property bool frozen: false
+    readonly property bool flake: frozen && level < 2
     property bool active: false
     property int size: theme.markSize
 
@@ -13,17 +17,18 @@ Item {
     // With Ctrl held: the row opens the Property Inspector instead.
     signal ctrlClicked()
 
-    visible: level > 0
+    visible: level > 0 || frozen
     implicitWidth: size
     implicitHeight: size
 
     onLevelChanged: canvas.item && canvas.item.requestPaint()
+    onFlakeChanged: canvas.item && canvas.item.requestPaint()
 
     // Painted only when there is something to mark.
     Loader {
         id: canvas
         anchors.fill: parent
-        active: mark.level > 0
+        active: mark.visible
         sourceComponent: Component {
             Canvas {
                 anchors.fill: parent
@@ -33,11 +38,35 @@ Item {
                 onPaint: {
                     var ctx = getContext("2d");
                     ctx.reset();
-                    if (mark.level <= 0)
-                        return;
-
                     var c = width / 2;
                     var r = width * 0.40;
+
+                    if (mark.flake) {
+                        // Three strokes through the centre, a short barb
+                        // near each end.
+                        ctx.strokeStyle = theme.link;
+                        ctx.lineWidth = Math.max(1.2, width * 0.11);
+                        ctx.lineCap = "round";
+                        for (var k = 0; k < 6; ++k) {
+                            var a = k * Math.PI / 3;
+                            var ex = c + r * Math.cos(a), ey = c + r * Math.sin(a);
+                            ctx.beginPath();
+                            ctx.moveTo(c, c);
+                            ctx.lineTo(ex, ey);
+                            var bx = c + r * 0.6 * Math.cos(a);
+                            var by = c + r * 0.6 * Math.sin(a);
+                            for (var side = -1; side <= 1; side += 2) {
+                                var b = a + side * Math.PI / 4;
+                                ctx.moveTo(bx, by);
+                                ctx.lineTo(bx + r * 0.3 * Math.cos(b),
+                                           by + r * 0.3 * Math.sin(b));
+                            }
+                            ctx.stroke();
+                        }
+                        return;
+                    }
+                    if (mark.level <= 0)
+                        return;
 
                     if (mark.level === 1) {
                         ctx.strokeStyle = theme.textDim;

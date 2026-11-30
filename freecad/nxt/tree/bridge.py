@@ -121,8 +121,33 @@ class TreeBridge(QtCore.QObject):
         self._active_timer.timeout.connect(self._sync_active)
         self._active_timer.start()
         self.auto_rename = auto_rename.AutoRename(self, self._rename_new)
+        #: The freeze command's actions already watched.
+        self._freeze_actions: set[int] = set()
+        self._watch_freeze()
 
         self.rebuild()
+
+    #: FreeCAD's command that freezes; it emits no document signal.
+    FREEZE_COMMAND = "Std_ToggleFreeze"
+
+    def _watch_freeze(self) -> None:
+        """Rebuild after a freeze or thaw, which only the command shows.
+
+        Its action is made when a menu first shows it: polled for until
+        then (the Nxt menu's own runs rebuild anyway).
+        """
+        try:
+            actions = Gui.Command.get(self.FREEZE_COMMAND).getAction() or ()
+        except Exception:
+            return
+        for action in actions:
+            if id(action) in self._freeze_actions:
+                continue
+            self._freeze_actions.add(id(action))
+            # Queued: the command runs after its action's triggered.
+            action.triggered.connect(
+                lambda *_: self.invalidate(),
+                QtCore.Qt.ConnectionType.QueuedConnection)
 
     #: getActiveObject keys, most specific first.
     ACTIVE_KEYS: tuple[str, ...] = ("pdbody", "assembly", "part")
@@ -204,6 +229,8 @@ class TreeBridge(QtCore.QObject):
                 gui_doc.toggleTreeItem(obj, 2 if want else 1)
 
     def _sync_active(self) -> None:
+        if not self._freeze_actions:
+            self._watch_freeze()
         part = self._read_active(self.OUTER_KEYS)
         if part != self._active_part:
             self._active_part = part

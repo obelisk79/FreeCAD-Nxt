@@ -2896,6 +2896,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Click for the Property Inspector</source>
         <translation>Щёлкните для инспектора свойств</translation>
     </message>
+    <message>
+        <source>Frozen: not recomputed</source>
+        <translation>Заморожен: не пересчитывается</translation>
+    </message>
 </context>
 <context>
     <name>TreeSettings</name>
