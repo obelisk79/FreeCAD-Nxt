@@ -711,6 +711,12 @@ class Section:
         frame.addChild(fill)
         return frame
 
+    def see_through(self, transparency: float) -> None:
+        """Let what lies behind the caps show through them, 0-1."""
+        for capper in (self._capper, self._capper_b):
+            capper.transparency = transparency
+            capper.paint()
+
     def refresh(self) -> None:
         """Re-read the solids: after a recompute or a visibility change."""
         solids = cut_instances(self.doc,

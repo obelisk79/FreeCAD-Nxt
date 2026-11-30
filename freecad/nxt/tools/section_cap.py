@@ -360,6 +360,8 @@ class Cap:
         #: Solid names selected, and the one preselected.
         self.selected: set[str] = set()
         self.preselected = ""
+        #: How much of what lies behind the cap shows through, 0-1.
+        self.transparency = 0.0
 
     def trim_by(self, clips: list[Any]) -> None:
         self.trims.removeAllChildren()
@@ -427,6 +429,7 @@ class Cap:
                       else chosen if piece.name in self.selected
                       else piece.diffuse)
             piece.material.diffuseColor = colour
+            piece.material.transparency = self.transparency
 
 
 def cap_mesh(cut: list[Any]) -> Any:

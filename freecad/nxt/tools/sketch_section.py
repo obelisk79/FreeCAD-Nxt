@@ -29,6 +29,9 @@ COMMAND = "Sketcher_SectionView"
 #: How often an edited sketch's SectionView is looked at, in ms: it can
 #: change from the property view or a macro as well as the command.
 POLL_MS = 150
+#: How much of the model behind the cap shows through it, 0-1: enough to
+#: see and pick its edges, as for external geometry.
+SEE_THROUGH = 0.3
 
 
 def edited_sketch_view() -> Any:
@@ -68,6 +71,7 @@ def _new_section(view: Any, doc: Any, gui_doc: Any) -> Any:
     section = section_view.Section(view, doc, keep, exact_cut=False)
     section.set_plane(keep, point, x_axis)
     section.set_editing(False)
+    section.see_through(SEE_THROUGH)
     return section
 
 
