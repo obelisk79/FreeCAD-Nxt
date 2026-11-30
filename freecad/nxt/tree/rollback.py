@@ -477,6 +477,54 @@ class Rollback:
         except TypeError:
             doc.recompute()     # older signature, no object list
 
+    def _bar_child(self, name: str) -> Any:
+        """The Body whose bar can rest below this row, else None.
+
+        A sketch, datum or binder in a Body; a feature sets the tip.
+        """
+        node = self._snapshot.nodes.get(name)
+        body = self._snapshot.nodes.get(getattr(node, "body", "") or "")
+        if node is None or body is None or body.is_model \
+                or node.is_feature or not node.is_lifted or not body.stack:
+            return None
+        return body
+
+    def rests_below(self, name: str) -> bool | None:
+        """Whether the bar rests right below this row; None if it can't."""
+        body = self._bar_child(name)
+        row = self._tree.row_of(name)
+        if body is None or row < 0:
+            return None
+        pos = next((bar["pos"] for bar in self.bars()
+                    if bar["body"] == body.name), None)
+        return pos == row
+
+    def place_below(self, name: str) -> None:
+        """Drop the bar below this row, as a drag there would."""
+        body = self._bar_child(name)
+        row = self._tree.row_of(name)
+        tip = self.tip_for_row(body.name, row) if body is not None \
+            and row >= 0 else None
+        doc = App.ActiveDocument
+        if body is None or tip is None or doc is None:
+            return
+        if tip != (body.tip or NO_TIP):
+            try:
+                doc.openTransaction("Move tip")
+                if self._apply_tip(body.name, tip):
+                    doc.commitTransaction()
+                    self._toast_tip(doc, body.name, tip)
+                else:
+                    doc.abortTransaction()
+                    return
+            except Exception:
+                doc.abortTransaction()
+                log.error("could not move the tip of %s" % body.name)
+                return
+        self._bar_anchor[body.name] = name
+        self._bridge.invalidate(icons=True)
+        self.publish()
+
     def set_tip(self, body_name: str, feature_name: str) -> None:
         """Roll a Body's history to end at `feature_name`.
 

@@ -19,6 +19,9 @@ FLAGS = frozenset({
     "failed", "past_tip", "is_tip", "solver_issues", "has_expression",
     "has_dependents", "has_inputs", "out_of_date", "editable_placement",
     "suppressible", "has_shape", "shown_in_3d", "editing", "attachable",
+    # A Body's sketch, datum or binder the rollback bar can rest below,
+    # and whether it does now.
+    "bar_target", "bar_here",
 })
 
 #: FreeCAD's ViewProvider::EditMode values for `edit:` items.

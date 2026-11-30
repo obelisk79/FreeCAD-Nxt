@@ -164,6 +164,11 @@ id = "in-body"
 when = { in_body = true }
 
 [menu.section]
+# The rollback bar below a sketch, datum or binder, as dropped there.
+Model = [
+    { command = "nxt:set_tip", count = 1, flags = ["bar_target", "!bar_here", "!past_tip"] },
+    { command = "nxt:roll_forward", count = 1, flags = ["bar_target", "past_tip"] },
+]
 Relations = [{ command = "nxt:select_same_type", count = 1 }]
 # Part Design's moves take shapes only (features, sketches, datums,
 # binders): on a VarSet they do nothing.

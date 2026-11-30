@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 import FreeCAD as App
@@ -28,7 +29,8 @@ def build(bridge: TreeBridge, names: list[str]) -> dict[str, Any]:
     objects = [o for o in (doc.getObject(n) for n in names) if o is not None]
     if not objects:
         return {}
-    selection = [facts.of(o, nodes.get(o.Name), nodes) for o in objects]
+    selection = [_with_bar(bridge, facts.of(o, nodes.get(o.Name), nodes),
+                           o.Name) for o in objects]
     resolved = menus.for_selection(selection)
     subject = present.Subject(
         title=(objects[0].Label if len(objects) == 1
@@ -318,9 +320,22 @@ def _select_support(bridge: TreeBridge, objects: list[Any]) -> None:
     _select(bridge, names)
 
 
+def _with_bar(bridge: TreeBridge, found: Any, name: str) -> Any:
+    """The rollback bar's facts, which only the tree knows."""
+    here = bridge._rollback.rests_below(name)
+    if here is None:
+        return found
+    flags = {"bar_target", *(("bar_here",) if here else ())}
+    return replace(found, flags=found.flags | flags)
+
+
 def _set_tip(bridge: TreeBridge, objects: list[Any]) -> None:
     node = bridge._snapshot.nodes.get(objects[0].Name)
-    if node is not None and node.body:
+    if node is None or not node.body:
+        return
+    if bridge._rollback.rests_below(node.name) is not None:
+        bridge._rollback.place_below(node.name)
+    else:
         bridge.setTip(node.body, node.name)
 
 
