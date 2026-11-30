@@ -177,7 +177,7 @@ class InspectorBridge(QtCore.QObject):
             self._groups = [g for g in self._groups if g.get("template")]
             if len(objects) == 1:
                 lists = task_sync.combos(objects[0])
-                self._follow_picks(objects, lists)
+                self._follow_picks(lists)
                 task_sync.as_combo(
                     self._groups, lists,
                     {p: pick["picked"] for p, pick in self._picks.items()})
@@ -458,32 +458,16 @@ class InspectorBridge(QtCore.QObject):
         else:
             self._picks.pop(prop, None)
 
-    @staticmethod
-    def _pick_again(objects: list[Any], prop: str,
-                    select: str) -> Callable[[], None]:
-        def again() -> None:
-            task_sync.set_in_task(objects, prop, select)
-        return again
+    def _follow_picks(self, lists: dict[str, tuple[list[str], str]]
+                      ) -> None:
+        """A pick the panel took ends the picking, as in FreeCAD (#264).
 
-    def _follow_picks(self, objects: list[Any],
-                      lists: dict[str, tuple[list[str], str]]) -> None:
-        """A pick the panel took: hold it, and pick on until ticked.
-
-        The panel leaves picking once it takes one; it is sent back to
-        "Select reference..." so a different pick can replace it.
+        The panel leaves picking once it takes one and lists the pick;
+        sent back to "Select reference...", OK would keep no reference.
         """
         for prop, pick in list(self._picks.items()):
-            if prop not in lists:
+            if prop not in lists or lists[prop][1] != pick["select"]:
                 self._picks.pop(prop)
-                continue
-            items, current = lists[prop]
-            if current == pick["select"]:
-                continue
-            pick["picked"] = current
-            select = task_sync.select_item(items)
-            if select:
-                pick["select"] = select
-                self._defer(self._pick_again(objects, prop, select))
 
     @staticmethod
     def _recompute(objects: list[Any]) -> None:

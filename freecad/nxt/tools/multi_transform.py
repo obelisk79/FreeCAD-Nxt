@@ -169,8 +169,10 @@ COUNT_CARD = "Instances"
 
 
 def instances(obj: Any) -> int:
-    """How many instances a pattern makes, the original included; 0 if
-    its settings don't say (a circular or point pattern's)."""
+    """How many instances a pattern makes, the original included.
+
+    0 if its settings don't say (a circular or point pattern's).
+    """
     if is_multi(obj):
         return occurrences(steps(obj))
     return occurrences([obj])
@@ -178,8 +180,10 @@ def instances(obj: Any) -> int:
 
 def with_count(obj: Any, groups: list[dict[str, Any]]
                ) -> list[dict[str, Any]]:
-    """`groups` with a strip saying how many instances there are, above
-    the result: the count multiplies as fast as a pattern's settings."""
+    """`groups`, with a strip above the result: how many instances.
+
+    The count multiplies as fast as a pattern's settings do.
+    """
     if str(getattr(obj, "TypeId", "")) not in COUNTED:
         return groups
     total = instances(obj)

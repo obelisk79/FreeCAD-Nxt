@@ -137,7 +137,8 @@ class TreeBridge(QtCore.QObject):
         then (the Nxt menu's own runs rebuild anyway).
         """
         try:
-            actions = Gui.Command.get(self.FREEZE_COMMAND).getAction() or ()
+            actions: list[Any] = list(
+                Gui.Command.get(self.FREEZE_COMMAND).getAction() or ())
         except Exception:
             return
         for action in actions:

@@ -117,6 +117,13 @@ class Services(QtCore.QObject):
             log.error("could not install Space in the 3D view")
             self._space = None
         try:
+            from ..tools.sketch_section import SketchSection
+            self._sketch_section: Any = SketchSection(self)
+            self._sketch_section.install()
+        except Exception:
+            log.error("could not install the sketch section view")
+            self._sketch_section = None
+        try:
             from ..tools.drag_guard import StaleDragGuard
             self._drag_guard: Any = StaleDragGuard(self)
             self._drag_guard.install()
@@ -157,7 +164,8 @@ class Services(QtCore.QObject):
                      self._face_snap, self._space,
                      getattr(self, "_task_layout", None),
                      getattr(self, "_attach_panels", None),
-                     getattr(self, "_drag_guard", None)):
+                     getattr(self, "_drag_guard", None),
+                     getattr(self, "_sketch_section", None)):
             if part is not None:
                 try:
                     part.remove()
@@ -167,6 +175,7 @@ class Services(QtCore.QObject):
         self._sketch_repair = self._sketch_attach = None
         self._face_snap = self._space = None
         self._task_layout = self._drag_guard = None
+        self._sketch_section = None
         self._attach_panels = None
         with contextlib.suppress(RuntimeError):
             self._main_window.removeEventFilter(self)

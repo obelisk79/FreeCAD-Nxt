@@ -414,7 +414,7 @@ Rectangle {
                 Repeater {
                     model: group.opened && group.modelData.sections
                            ? group.modelData.sections : []
-                    Section {
+                    StepCard {
                         required property var modelData
                         spec: modelData
                         width: groupBody.width
@@ -435,7 +435,9 @@ Rectangle {
             inspector.moveStep(slot.step.name, to);
     }
 
-    component Section: Column {
+    // Not "Section": PySide takes a QML type by that name for a Qt enum,
+    // and hands back the enum for its items (test_inspector_qml crashed).
+    component StepCard: Column {
         id: section
         property var spec: ({})
         readonly property bool headed: spec.heading !== false

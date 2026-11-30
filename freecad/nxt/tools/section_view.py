@@ -546,12 +546,15 @@ class Section:
     """One section plane in one 3D view."""
 
     def __init__(self, view: Any, doc: Any, normal: App.Vector,
-                 obj: Any = None) -> None:
+                 obj: Any = None, exact_cut: bool = True) -> None:
         from pivy import coin
         self.view = view
         self.doc = doc
         #: The section object this draws, if any; it keeps the plane.
         self.obj = obj
+        #: Whether the exact cut goes in the document, to pick and
+        #: measure; a temporary section (sketch_section.py) adds nothing.
+        self.exact_cut = exact_cut
         self.normal = App.Vector(normal)
         self.normal.normalize()
         #: The frame's own in-plane axes; tilts turn them with the plane.
@@ -997,6 +1000,8 @@ class Section:
         its edges draw the cut's outline. Made outside any transaction,
         so moving the plane leaves nothing to undo.
         """
+        if not self.exact_cut:
+            return
         import Part
 
         from . import section_wedge
