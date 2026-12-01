@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import Nxt.Controls as Nxt
 
 // Quick Mass at the bottom centre of the 3D view (quick_mass.py): material,
 // unit system, and the selection's mass. Sized to its content.
@@ -244,43 +245,37 @@ Rectangle {
             Accessible.name: qsTr("Material")
         }
 
-        // A density of one's own, for a material not listed.
-        Rectangle {
+        // A density of one's own, for a material not listed: Nxt's number
+        // field. The bar has no label column, so nothing scrubs it.
+        Nxt.TextField {
+            id: densityField
             visible: quickMass.custom
             anchors.verticalCenter: parent.verticalCenter
-            width: 110
+            width: 130
             height: Math.round(bar.height * 0.72)
-            radius: 3
-            color: theme.background
-            border.width: 1
-            border.color: densityInput.activeFocus ? theme.accent : theme.border
+            suffix: "kg/m³"
+            stepFor: stepsIn("")
+            Component.onCompleted: text = quickMass.customDensity
+            Accessible.name: qsTr("Density")
 
-            TextInput {
-                id: densityInput
-                anchors.left: parent.left
-                anchors.right: densityUnit.left
-                anchors.margins: 6
-                anchors.verticalCenter: parent.verticalCenter
-                text: quickMass.customDensity
-                font.pixelSize: theme.fontSmall
-                color: theme.text
-                selectByMouse: true
-                clip: true
-                onEditingFinished: {
-                    if (text !== quickMass.customDensity
-                            && !quickMass.setCustomDensity(text))
-                        text = quickMass.customDensity;
-                }
-                Accessible.name: qsTr("Density")
+            function apply() {
+                if (text !== quickMass.customDensity
+                        && !quickMass.setCustomDensity(text))
+                    text = quickMass.customDensity;
             }
-            Text {
-                id: densityUnit
-                anchors.right: parent.right
-                anchors.rightMargin: 6
-                anchors.verticalCenter: parent.verticalCenter
-                text: "kg/m³"
-                font.pixelSize: theme.fontAside
-                color: theme.textDim
+            onAccepted: apply()
+            onStepped: apply()
+            onDismissed: {
+                text = quickMass.customDensity;
+                input.focus = false;
+            }
+            input.onActiveFocusChanged: if (!input.activeFocus) apply()
+            Connections {
+                target: quickMass
+                function onChanged() {
+                    if (!densityField.input.activeFocus)
+                        densityField.text = quickMass.customDensity;
+                }
             }
         }
 

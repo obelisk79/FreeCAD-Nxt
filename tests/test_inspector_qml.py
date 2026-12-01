@@ -193,7 +193,9 @@ def items_of(root: Any, class_prefix: str) -> list[Any]:
 
 
 def texts(root: Any) -> set[str]:
-    return {i.property("text") for i in items_of(root, "QQuickText")}
+    """Every text shown, a number field's ScrubLabel among them."""
+    return {i.property("text") for prefix in ("QQuickText", "ScrubLabel")
+            for i in items_of(root, prefix)}
 
 
 def click(view: QtGui.QWindow, item: Any) -> None:
@@ -375,9 +377,7 @@ check("the choice reached the bridge",
       ("value", "Type", "UpToFace", "") in bridge.calls)
 check("the list closed though its field was rebuilt",
       not open_lists())
-check("the panel still takes clicks",
-      any(i.property("text") == "Offset"
-          for i in items_of(root, "QQuickText")))
+check("the panel still takes clicks", "Offset" in texts(root))
 finish(view, bridge)
 
 # --- a VarSet: its variables by name, edited in place -------------------- #

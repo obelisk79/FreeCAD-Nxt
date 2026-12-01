@@ -98,6 +98,8 @@ class InspectorBridge(QtCore.QObject):
         #: What is wrong with the object, shown above its cards.
         self._notice = ""
         self._focused = ""
+        #: The objects last laid out, by name.
+        self._shown: tuple[str, ...] = ()
         #: Per panel list picking its reference: the item chosen before,
         #: its "Select reference..." item, and what has been picked.
         self._picks: dict[str, dict[str, str]] = {}
@@ -171,6 +173,11 @@ class InspectorBridge(QtCore.QObject):
         A rebuild while typing would take the field away.
         """
         objects = self._objects() if objects is None else objects
+        laid_out = tuple(str(getattr(o, "Name", "")) for o in objects)
+        if laid_out != self._shown:
+            # Another object: no field of the last one's is given back.
+            self._shown = laid_out
+            self._set_focused("")
         before = self._groups
         self._groups = inspector.describe(objects, self._tab, self._filter)
         if self._task:

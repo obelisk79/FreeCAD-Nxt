@@ -15,6 +15,26 @@ class QmlLoadError(RuntimeError):
     """A QML file failed to load; the message lists QML's errors."""
 
 
+class NumberSteps(QtCore.QObject):
+    """A number field's step, as the drag handles step (TextField)."""
+
+    @QtCore.Slot(str, int, result=float)
+    def wheelStep(self, unit: str, modifiers: int) -> float:  # noqa: N802
+        from ..tools import gizmos
+        return gizmos.wheel_step(gizmos.read(), unit, modifiers)
+
+
+_number_steps: NumberSteps | None = None
+
+
+def number_steps() -> NumberSteps:
+    """The one NumberSteps every view is given, as `numberSteps`."""
+    global _number_steps
+    if _number_steps is None:
+        _number_steps = NumberSteps()
+    return _number_steps
+
+
 def make_view(parent: QtWidgets.QWidget | None, source: str,
               context: Mapping[str, Any], *, floating: bool = False,
               prepare: Callable[[Any], None] | None = None) -> Any:
@@ -33,6 +53,7 @@ def make_view(parent: QtWidgets.QWidget | None, source: str,
         view.setClearColor(QtGui.QColor(0, 0, 0, 0))
     view.engine().addImportPath(str(resources.QML))
     root_context = view.rootContext()
+    root_context.setContextProperty("numberSteps", number_steps())
     for name, value in context.items():
         root_context.setContextProperty(name, value)
     if prepare is not None:

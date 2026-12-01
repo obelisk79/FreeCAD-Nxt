@@ -57,6 +57,7 @@ Stub = type("Stub", (QtCore.QObject,), {
     "changed": changed,
     "radiusText": _value(str, "3 mm"), "radius": _value(float, 3.0),
     "radiusNumber": _value(str, "3"), "radiusUnit": _value(str, "mm"),
+    "owner": _value(str, "Doc#Fillet"), "radiusExpression": _value(str, ""),
     "fits": _value(float, 2.53),
     "fitsText": _value(str, "2.53 mm"), "failing": _value(int, 1),
     "source": _value(str, "Pad004"), "useAllEdges": _value(bool, False),

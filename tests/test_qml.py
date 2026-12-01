@@ -624,8 +624,9 @@ def run(overlay):
             problems.append("overlay=%s: no field showing %r"
                             % (overlay, text))
             continue
+        # In the text, clear of the fx glyph and steppers at the end.
         spot = field.mapToScene(QtCore.QPointF(
-            field.property("width") - 2, field.property("height") / 2))
+            field.property("width") / 3, field.property("height") / 2))
         QTest.mouseClick(view, QtCore.Qt.MouseButton.LeftButton,
                          QtCore.Qt.KeyboardModifier.NoModifier,
                          spot.toPoint())

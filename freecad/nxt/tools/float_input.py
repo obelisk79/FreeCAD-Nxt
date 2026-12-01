@@ -786,7 +786,9 @@ class FloatingInput(QtCore.QObject):
         kind = event.type()
         if kind == QtCore.QEvent.Type.Wheel:
             widget = self._box_at(event.globalPosition().toPoint())
-            if widget is None:
+            # A box takes the wheel once it has the keyboard, as every
+            # number field; over one that has not, the view zooms.
+            if widget is None or not widget.hasFocus():
                 return False
             # Taken here, so the 3D view underneath does not zoom.
             self._send_wheel(widget, event.angleDelta().y(), bool(

@@ -341,6 +341,7 @@ class PropertyInspector(QtWidgets.QFrame):
             self._save_geometry()
         _app().removeEventFilter(self)
         self._title_timer.stop()
+        self._let_go()
         if self._inspector_bridge is not None:
             self._inspector_bridge.stop()
         self.hide()
@@ -389,8 +390,19 @@ class PropertyInspector(QtWidgets.QFrame):
         self._back.hide()
         if self._inspector is None:
             return
+        self._let_go()
         self._pages.setCurrentWidget(self._inspector)
         self._inspector_bridge.start()
+
+    def _let_go(self) -> None:
+        """No field keeps the keyboard, nor takes it back on opening.
+
+        Focus in the inspector is only ever the user's click or Tab.
+        """
+        from ..ui import quick_host
+        if self._inspector is not None:
+            with contextlib.suppress(RuntimeError):
+                quick_host.let_go(self._inspector)
 
     def show_native(self, prop: str = "") -> None:
         """FreeCAD's own editor, for a property the QML cannot edit."""
@@ -398,6 +410,7 @@ class PropertyInspector(QtWidgets.QFrame):
             self._mark_table(False)
             return
         self._mark_table(True)
+        self._let_go()
         if self._inspector_bridge is not None:
             self._inspector_bridge.stop()
         self._back.setVisible(self._inspector is not None)

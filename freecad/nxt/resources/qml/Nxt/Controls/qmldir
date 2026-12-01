@@ -1,6 +1,7 @@
 module Nxt.Controls
 Chip 1.0 Chip.qml
 TextField 1.0 TextField.qml
+ScrubLabel 1.0 ScrubLabel.qml
 ChoiceList 1.0 ChoiceList.qml
 ValueEditor 1.0 ValueEditor.qml
 ContextMenu 1.0 ContextMenu.qml

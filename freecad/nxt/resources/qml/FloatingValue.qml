@@ -33,10 +33,13 @@ Rectangle {
 
     // Only the text changes while the wheel turns; the value is set once it
     // rests, so the model is not recomputed on every notch.
+    // Once the box has the keyboard, as every number field; before, the
+    // wheel is the 3D view's.
     WheelHandler {
         id: wheel
         property real pending: 0
         property int steps: 0
+        enabled: input.activeFocus
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: function (event) {
             box.turn(event.angleDelta.y,
@@ -44,6 +47,9 @@ Rectangle {
         }
     }
     // Called by float_input.py, which takes the wheel so the 3D view does not zoom.
+    //: One wheel notch, in angleDelta units.
+    readonly property int notch: 120
+
     function turn(angle, tenfold) {
         wheel.pending += angle / 120;
         var notches = wheel.pending > 0 ? Math.floor(wheel.pending)
@@ -116,6 +122,15 @@ Rectangle {
                 field.commit(text);
         }
         // The panel's formatting is shown back first, so focus loss finds nothing changed.
+        // Up and Down step it, as every number field: a notch each.
+        Keys.onUpPressed: function (event) {
+            if (!assist.handleKey(event))
+                box.turn(box.notch, (event.modifiers & Qt.ControlModifier) !== 0);
+        }
+        Keys.onDownPressed: function (event) {
+            if (!assist.handleKey(event))
+                box.turn(-box.notch, (event.modifiers & Qt.ControlModifier) !== 0);
+        }
         Keys.onReturnPressed: function (event) {
             if (assist.handleKey(event))
                 return;

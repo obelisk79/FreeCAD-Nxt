@@ -2,6 +2,13 @@ import QtQuick
 
 // A single-line text field, drawn by hand so the host's QtQuick.Controls
 // style cannot reach it. Keys are surfaced as signals for the owner.
+//
+// Nxt's one number field: with `stepFor`, the wheel steps it once it has
+// the keyboard (never on hover alone), Up/Down step it, steppers show on
+// hover or focus, and a ScrubLabel naming it scrubs it. Each change rests
+// before `stepped`: one recompute, one undo step. With an `owner` it takes
+// "=" expressions, offered by an fx glyph; `bound` marks a value that one
+// sets.
 Item {
     id: field
 
@@ -22,12 +29,22 @@ Item {
     readonly property alias styledTruncated: styledLabel.truncated
     //: Room kept at the start for something drawn over the field.
     property real leading: 0
-    //: The wheel's step on the number, given its modifiers; null: none.
+    //: The step on the number, given the modifiers; null: not a number.
     property var stepFor: null
-    //: The wheel can step: once focused, or the pointer has rested on
-    //: it, so scrolling a card past the field leaves it alone.
-    property bool wheelReady: false
+    //: The value comes from an expression: drawn in the accent, fx lit.
+    property bool bound: false
+    //: Read only: no steppers, no fx.
+    property bool readOnly: false
     property real wheelPending: 0
+    //: The text a scrub started from, and the steps so far.
+    property string scrubBase: ""
+    //: A bound value is the expression's: stepping it would replace it.
+    readonly property bool stepping: field.stepFor !== null
+                                     && !field.readOnly && !field.bound
+    readonly property bool steppersShown: field.stepping
+        && (fieldHover.hovered || input.activeFocus)
+    readonly property bool fxShown: field.owner.length > 0 && !field.readOnly
+        && (field.bound || fieldHover.hovered || input.activeFocus)
 
     signal edited(string value)
     signal accepted()
@@ -36,6 +53,39 @@ Item {
     signal downPressed()
     //: The wheel changed the number and came to rest.
     signal stepped()
+
+    //: A stepFor for a number in `unit`, stepping as the drag handles do
+    //: (numberSteps, given to every view); by one where there is none.
+    function stepsIn(unit) {
+        return function (modifiers) {
+            return typeof numberSteps !== "undefined" && numberSteps
+                ? numberSteps.wheelStep(unit || "", modifiers) : 1;
+        };
+    }
+
+    //: One step up (1) or down (-1), as the steppers and Up/Down make it.
+    function stepOnce(direction, modifiers) {
+        if (field.stepping && field.step(direction * field.stepFor(modifiers)))
+            wheelRest.restart();
+    }
+
+    function scrubStart() {
+        field.scrubBase = input.text;
+    }
+
+    //: `steps` from where the scrub started; the value rests on release.
+    function scrubTo(steps, modifiers) {
+        if (!field.stepping)
+            return;
+        input.text = field.scrubBase;
+        if (steps !== 0)
+            field.step(steps * field.stepFor(modifiers));
+    }
+
+    function scrubEnd() {
+        if (field.stepping && input.text !== field.scrubBase)
+            field.stepped();
+    }
 
     readonly property var numberAtStart:
         /^(\s*)([-+]?(?:\d+[.,]?\d*|[.,]\d+)(?:[eE][-+]?\d+)?)/
@@ -80,20 +130,6 @@ Item {
     HoverHandler {
         id: fieldHover
         cursorShape: Qt.IBeamCursor
-        onHoveredChanged: {
-            if (hovered) {
-                wheelDwell.restart();
-            } else {
-                wheelDwell.stop();
-                field.wheelReady = false;
-            }
-        }
-    }
-
-    Timer {
-        id: wheelDwell
-        interval: 300
-        onTriggered: field.wheelReady = true
     }
 
     // Only the text changes while the wheel turns; the value is set once
@@ -104,9 +140,10 @@ Item {
         onTriggered: field.stepped()
     }
 
+    // Only once the field has the keyboard: over a form, the wheel
+    // scrolls the form (#265).
     WheelHandler {
-        enabled: field.stepFor !== null
-                 && (field.wheelReady || input.activeFocus)
+        enabled: field.stepping && input.activeFocus
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: function (event) {
             field.wheelPending += event.angleDelta.y / 120;
@@ -116,8 +153,6 @@ Item {
             if (notches === 0)
                 return;
             field.wheelPending -= notches;
-            if (!input.activeFocus)
-                input.forceActiveFocus();
             if (field.step(notches * field.stepFor(event.modifiers)))
                 wheelRest.restart();
             input.selectAll();
@@ -143,12 +178,13 @@ Item {
         id: input
         anchors.fill: parent
         anchors.leftMargin: 6 + field.leading
-        anchors.rightMargin: (clearButton.visible ? 20 : 6)
+        anchors.rightMargin: field.trailing
                              + (suffixLabel.visible ? suffixLabel.width + 4
                                                     : 0)
         verticalAlignment: TextInput.AlignVCenter
         font.pixelSize: theme.fontSmall
-        color: theme.text
+        // At rest, a value an expression gives is in the accent.
+        color: field.bound && !activeFocus ? theme.accent : theme.text
         opacity: field.styledShown ? 0 : 1
         selectionColor: theme.accent
         selectedTextColor: theme.accentText
@@ -176,10 +212,20 @@ Item {
             if (!assist.handleKey(event)) field.dismissed();
         }
         Keys.onUpPressed: function (event) {
-            if (!assist.handleKey(event)) field.upPressed();
+            if (assist.handleKey(event))
+                return;
+            if (field.stepping)
+                field.stepOnce(1, event.modifiers);
+            else
+                field.upPressed();
         }
         Keys.onDownPressed: function (event) {
-            if (!assist.handleKey(event)) field.downPressed();
+            if (assist.handleKey(event))
+                return;
+            if (field.stepping)
+                field.stepOnce(-1, event.modifiers);
+            else
+                field.downPressed();
         }
     }
 
@@ -201,11 +247,18 @@ Item {
         owner: field.owner
     }
 
+    //: Room the glyphs at the end take: clear, fx, steppers.
+    readonly property real glyphSize: 14
+    readonly property real trailing: 6
+        + (clearButton.visible ? 14 : 0)
+        + (fxButton.visible ? field.glyphSize : 0)
+        + (steppers.visible ? field.glyphSize : 0)
+
     Text {
         id: suffixLabel
         visible: field.suffix.length > 0
         anchors.right: parent.right
-        anchors.rightMargin: clearButton.visible ? 20 : 6
+        anchors.rightMargin: field.trailing
         anchors.verticalCenter: parent.verticalCenter
         text: field.suffix
         font.pixelSize: theme.fontSmall
@@ -251,4 +304,94 @@ Item {
             }
         }
     }
+
+    // Expressions: "=" in the field, offered here; lit while one is bound.
+    Text {
+        id: fxButton
+        visible: field.fxShown
+        width: field.glyphSize
+        anchors.right: steppers.visible ? steppers.left : parent.right
+        anchors.rightMargin: steppers.visible ? 0
+                             : (clearButton.visible ? 18 : 3)
+        anchors.verticalCenter: parent.verticalCenter
+        horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.StyledText
+        text: "<i>f</i>x"
+        font.pixelSize: theme.fontSmall
+        color: field.bound ? theme.accent
+             : fxHover.hovered ? theme.text : theme.textDim
+        HoverHandler { id: fxHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler {
+            onTapped: {
+                input.forceActiveFocus();
+                if (input.text.trim().charAt(0) !== "=")
+                    input.text = "=";
+                input.cursorPosition = input.text.length;
+            }
+        }
+    }
+
+    // Up and down a step, for a pointer without a wheel; held, it repeats.
+    Column {
+        id: steppers
+        visible: field.steppersShown
+        width: field.glyphSize
+        anchors.right: parent.right
+        anchors.rightMargin: 2
+        anchors.verticalCenter: parent.verticalCenter
+
+        Repeater {
+            model: [1, -1]
+            Item {
+                id: arrow
+                required property int modelData
+                width: field.glyphSize
+                height: (field.height - 4) / 2
+
+                Canvas {
+                    anchors.fill: parent
+                    antialiasing: true
+                    opacity: arrowHover.hovered ? 1.0 : 0.75
+                    onPaint: {
+                        var ctx = getContext("2d");
+                        ctx.reset();
+                        var c = width / 2, m = height / 2;
+                        var a = Math.min(width, height) * 0.42;
+                        ctx.fillStyle = theme.textDim;
+                        ctx.beginPath();
+                        ctx.moveTo(c - a, m + arrow.modelData * a / 2);
+                        ctx.lineTo(c + a, m + arrow.modelData * a / 2);
+                        ctx.lineTo(c, m - arrow.modelData * a / 2);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                }
+                HoverHandler { id: arrowHover; cursorShape: Qt.ArrowCursor }
+                MouseArea {
+                    anchors.fill: parent
+                    property int modifiers: 0
+                    onPressed: function (mouse) {
+                        modifiers = mouse.modifiers;
+                        field.stepOnce(arrow.modelData, modifiers);
+                        repeat.interval = field.repeatDelayMs;
+                        repeat.start();
+                    }
+                    onReleased: repeat.stop()
+                    onCanceled: repeat.stop()
+                    Timer {
+                        id: repeat
+                        repeat: true
+                        onTriggered: {
+                            interval = field.repeatMs;
+                            field.stepOnce(arrow.modelData, parent.modifiers);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    //: A held stepper: the wait before it repeats, then its pace.
+    readonly property int repeatDelayMs: 400
+    readonly property int repeatMs: 70
 }

@@ -36,8 +36,10 @@ Row {
         height: theme.fieldHeight
         spacing: 3
 
-        Text {
+        // Dragged, it scrubs a number; a number field shows its own fx.
+        ScrubLabel {
             anchors.verticalCenter: parent.verticalCenter
+            target: editor.isField ? editor.numberField : null
             width: Math.min(implicitWidth, field.labelWidth - (marker.visible ? 10 : 0))
             text: field.spec.label || ""
             font.pixelSize: theme.fontSmall
@@ -48,6 +50,7 @@ Row {
             id: marker
             anchors.verticalCenter: parent.verticalCenter
             visible: !!field.spec.expression && field.spec.expression.length > 0
+                     && !editor.isField
             text: "ƒ"
             font.pixelSize: theme.fontAside
             font.italic: true

@@ -6,6 +6,8 @@ Item {
     id: editor
 
     property var spec: ({})
+    //: The number field, for a ScrubLabel beside the editor.
+    readonly property alias numberField: field
     property bool editable: true
     //: "Document#Name" for expression help; empty for none.
     property string owner: ""
@@ -32,7 +34,8 @@ Item {
         var parts = [];
         for (var i = 0; i < partFields.length; ++i) {
             var field = partFields[i];
-            if (field === entered || field.text !== field.shown)
+            if (field === entered || (field.text !== field.shown
+                                      && field.text !== field.rest))
                 parts.push([field.path, field.text]);
         }
         if (parts.length === 1)
@@ -280,6 +283,8 @@ Item {
             TextField {
                 id: field
                 owner: editor.kind === "text" ? "" : editor.owner
+                bound: editor.hasExpression && !editor.spec.mixed
+                readOnly: editor.locked
                 width: parent.width
                 leading: leadBox.visible ? leadBox.width : 0
                 // The unit sits inside the field, after the number.
@@ -294,7 +299,7 @@ Item {
                         : ""
                 placeholder: editor.spec.mixed ? qsTr("— mixed") : ""
                 stepFor: (editor.kind === "quantity" || editor.kind === "number")
-                         && !editor.hasExpression && !editor.spec.mixed
+                         && !editor.spec.mixed
                          ? editor.wheelFor(editor.spec.unit) : null
                 onStepped: editor.edited(field.text)
                 Component.onCompleted: field.text = editor.spec.mixed
@@ -538,8 +543,9 @@ Item {
                             spacing: 3
                             height: theme.fieldHeight
 
-                            Text {
+                            ScrubLabel {
                                 anchors.verticalCenter: parent.verticalCenter
+                                target: partField
                                 text: part.modelData.label
                                 font.pixelSize: theme.fontAside
                                 font.bold: true
@@ -547,11 +553,23 @@ Item {
                             }
                             TextField {
                                 id: partField
+                                owner: editor.owner
+                                bound: !!part.modelData.expression
+                                readOnly: editor.locked
                                 readonly property string path:
                                     part.modelData.path
+                                //: Edited: the expression ("= ..."), if
+                                //: one is bound, else the value.
                                 readonly property string shown:
+                                    partField.bound
+                                    ? "= " + part.modelData.expression
+                                    : part.modelData.text
+                                //: Shown while not edited: the value.
+                                readonly property string rest:
                                     part.modelData.text
-                                width: 58
+                                //: Room for a short number and, on hover,
+                                //: the fx glyph and the steppers.
+                                width: 72
                                 Component.onCompleted: {
                                     partField.text = part.modelData.text;
                                     editor.partFields =
@@ -565,8 +583,11 @@ Item {
                                                part.modelData.path,
                                                partField.text)
                                 input.onActiveFocusChanged: {
-                                    if (partField.input.activeFocus)
-                                        Qt.callLater(partField.input.selectAll);
+                                    if (!partField.input.activeFocus)
+                                        return;
+                                    if (partField.bound)
+                                        partField.text = partField.shown;
+                                    Qt.callLater(partField.input.selectAll);
                                 }
                                 onAccepted: {
                                     editor.sendParts(partField);

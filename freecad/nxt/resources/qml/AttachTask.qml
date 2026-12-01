@@ -11,6 +11,8 @@ Item {
 
     readonly property int gap: 10
     readonly property int labelWidth: 78
+    //: The "Along path" fraction's step.
+    readonly property real pathStep: 0.05
     readonly property var picks: attach.references
     property bool offsetOpen: attach.offsetUsed
 
@@ -206,9 +208,19 @@ Item {
                 height: theme.fieldHeight
                 spacing: 6
 
-                Label { text: qsTr("Along path") }
+                ScrubLabel {
+                    width: root.labelWidth
+                    target: pathField
+                    text: qsTr("Along path")
+                    font.pixelSize: theme.fontSmall
+                    color: theme.textDim
+                    anchors.verticalCenter: parent.verticalCenter
+                }
                 NumberField {
+                    id: pathField
                     width: (parent.width - root.labelWidth - 6) / 2
+                    //: A fraction of the path: steps of a twentieth.
+                    stepFor: function (_modifiers) { return root.pathStep; }
                     shown: attach.pathText
                     send: function (text) { return attach.setPath(text); }
                 }
@@ -405,6 +417,8 @@ Item {
         id: offsetRow
         property string label: ""
         property int first: 0
+        //: A move is a length, a turn an angle.
+        readonly property string unit: first === 0 ? "mm" : "°"
         readonly property real each: (width - root.labelWidth - 6 - 2 * 6) / 3
 
         width: column.width - 2 * root.gap
@@ -421,16 +435,19 @@ Item {
                 width: offsetRow.each
                 height: parent.height
                 spacing: 4
-                Text {
+                ScrubLabel {
                     id: axisName
                     anchors.verticalCenter: parent.verticalCenter
+                    target: axisField
                     text: axisCell.modelData
                     font.pixelSize: theme.fontSmall
                     font.bold: true
                     color: theme.textDim
                 }
                 NumberField {
+                    id: axisField
                     width: axisCell.width - axisName.width - 4
+                    stepFor: stepsIn(offsetRow.unit)
                     shown: attach.offset[offsetRow.first + axisCell.index] || ""
                     send: function (text) {
                         return attach.setOffset(offsetRow.first + axisCell.index,
@@ -461,6 +478,10 @@ Item {
 
         onEdited: if (input.activeFocus) typed = text !== shown
         onAccepted: apply()
+        onStepped: {
+            typed = true;
+            apply();
+        }
         onDismissed: {
             text = shown;
             typed = false;

@@ -392,9 +392,15 @@ class TabKeyTests(unittest.TestCase):
                 QtCore.QPoint(0, -120), QtCore.Qt.MouseButton.NoButton,
                 modifiers, QtCore.Qt.ScrollPhase.NoScrollPhase, False)
 
-        # Taken whichever object it is on its way to: FreeCAD's overlay
-        # manager hands it to the 3D view before the box sees it.
+        # A box without the keyboard leaves the wheel to the view, as
+        # every number field does.
         view = QtWidgets.QWidget()
+        self.assertFalse(floating.eventFilter(
+            view, wheel(QtCore.Qt.KeyboardModifier.NoModifier)))
+        self.assertEqual(turned, [])
+        # With it, taken whichever object it is on its way to: FreeCAD's
+        # overlay manager hands it to the 3D view before the box sees it.
+        widget.hasFocus = lambda: True  # type: ignore[method-assign]
         plain = wheel(QtCore.Qt.KeyboardModifier.NoModifier)
         plain.ignore()
         self.assertTrue(floating.eventFilter(view, plain))
@@ -519,6 +525,8 @@ class QmlTests(unittest.TestCase):
     def test_the_wheel_shows_at_once_and_sets_when_it_rests(self) -> None:
         start = self.spin._raw()
         root = self.view.rootObject()
+        # Only once the box has the keyboard, as every number field.
+        self.input.forceActiveFocus()
         centre = QtCore.QPointF(root.property("width") / 2,
                                 root.property("height") / 2)
         wheel = QtGui.QWheelEvent(

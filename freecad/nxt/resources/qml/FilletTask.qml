@@ -26,8 +26,10 @@ Item {
         Card {
             Row {
                 width: parent.width
-                Text {
+                // Dragged, it scrubs the radius, as every number's label.
+                ScrubLabel {
                     width: parent.width / 2
+                    target: radiusField
                     text: task.flat ? qsTr("Distance") : qsTr("Radius")
                     color: theme.textDim
                     font.pixelSize: theme.fontSmall
@@ -44,14 +46,20 @@ Item {
                 id: radiusField
                 width: parent.width
                 height: theme.fieldHeight
-                suffix: task.radiusUnit
-                Component.onCompleted: text = task.radiusNumber
+                suffix: bound ? "" : task.radiusUnit
+                owner: task.owner
+                bound: task.radiusExpression.length > 0
+                stepFor: stepsIn(task.radiusUnit)
+                Component.onCompleted: text = shown
 
                 // Typed and not yet applied: kept over outside changes.
                 property bool typed: false
+                //: Edited: the expression ("= ..."), if one is bound.
+                readonly property string shown: input.activeFocus && bound
+                    ? "= " + task.radiusExpression : task.radiusNumber
 
                 function revert() {
-                    text = task.radiusNumber
+                    text = shown
                     typed = false
                 }
                 function apply() {
@@ -60,17 +68,18 @@ Item {
                     typed = false
                 }
 
-                onEdited: if (input.activeFocus) typed = text !== task.radiusNumber
+                onEdited: if (input.activeFocus) typed = text !== shown
 
                 onAccepted: { apply(); input.selectAll() }
                 onDismissed: { revert(); input.focus = false }
-                onUpPressed: { apply(); task.step(1, false) }
-                onDownPressed: { apply(); task.step(-1, false) }
+                onStepped: { typed = true; apply() }
                 input.onActiveFocusChanged: {
-                    if (input.activeFocus)
+                    if (input.activeFocus) {
+                        revert()
                         Qt.callLater(input.selectAll)
-                    else
+                    } else {
                         apply()
+                    }
                 }
 
                 Connections {
@@ -81,19 +90,6 @@ Item {
                         radiusField.revert()
                         if (radiusField.input.activeFocus)
                             radiusField.input.selectAll()
-                    }
-                }
-                WheelHandler {
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    onWheel: function (event) {
-                        var steps = event.angleDelta.y > 0 ? 1 : event.angleDelta.y < 0 ? -1 : 0
-                        if (steps === 0)
-                            return
-                        radiusField.apply()
-                        // As a drag handle steps: fine, coarse with its key.
-                        task.stepBy(steps, event.modifiers)
-                        radiusField.input.forceActiveFocus()
-                        Qt.callLater(radiusField.input.selectAll)
                     }
                 }
                 Rectangle {

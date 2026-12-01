@@ -357,7 +357,7 @@ Rectangle {
                         id: valueField
 
                         property bool typed: false
-                        readonly property bool bound: line.expression.length > 0
+                        bound: line.expression.length > 0
                         //: What the field edits: the expression after its
                         //: "=", else the value.
                         readonly property string stored: bound
@@ -385,16 +385,17 @@ Rectangle {
                         height: Math.round(theme.rowHeight * 0.85)
                         owner: sketch.owner
                         // At rest: the value an expression gives, in the
-                        // accent, marked fx as FreeCAD marks a bound
-                        // field; the field edits the expression.
+                        // accent (the field's fx is lit); the field edits
+                        // the expression.
                         styled: bound
-                            ? "<font color=\"%1\">%2</font> <font color=\"%3\"><i>f</i>x</font>"
-                              .arg(theme.accent).arg(line.value).arg(theme.textDim)
+                            ? "<font color=\"%1\">%2</font>"
+                              .arg(theme.accent).arg(line.value)
                             : ""
-                        // As the 3D handles step: fine, coarse with Shift.
-                        stepFor: bound ? null : function (modifiers) {
-                            return modifiers & Qt.ShiftModifier ? 10 : 1;
-                        }
+                        // As every number field: the drag handles' step.
+                        // A row, not a form: its title selects it, so
+                        // there is no label to scrub.
+                        stepFor: stepsIn(line.value.indexOf("°") >= 0
+                                         ? "°" : "mm")
                         onEdited: if (input.activeFocus) typed = true
                         onAccepted: apply()
                         onStepped: {

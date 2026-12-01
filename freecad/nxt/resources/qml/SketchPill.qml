@@ -60,13 +60,17 @@ Item {
 
         property alias label: caption.text
         property string stored: ""
+        //: Its number's unit, for the step ("mm", "°").
+        property string unit: ""
         signal changedTo(string text)
 
         width: parent.width
         height: theme.fieldHeight
 
-        Text {
+        // Dragged, it scrubs the value, as every number's label.
+        ScrubLabel {
             id: caption
+            target: field
             anchors.verticalCenter: parent.verticalCenter
             font.pixelSize: theme.fontSmall
             color: theme.text
@@ -90,8 +94,13 @@ Item {
             width: Math.round(parent.width * 0.42)
             height: parent.height
             Component.onCompleted: revert()
+            stepFor: stepsIn(value.unit)
             onEdited: if (input.activeFocus) typed = true
             onAccepted: apply()
+            onStepped: {
+                typed = true;
+                apply();
+            }
             onDismissed: {
                 revert();
                 input.focus = false;
@@ -130,6 +139,7 @@ Item {
             Value {
                 visible: root.values.spacing !== undefined
                 label: qsTr("Spacing")
+                unit: "mm"
                 stored: root.values.spacing || ""
                 onChangedTo: function (text) { sketch.setSpacing(text); }
             }
@@ -139,6 +149,7 @@ Item {
             Toggle { key: "snapToObjects"; text: qsTr("Snap to objects") }
             Value {
                 label: qsTr("Snap angle")
+                unit: "°"
                 stored: root.values.snapAngle || ""
                 onChangedTo: function (text) { sketch.setSnapAngle(text); }
             }

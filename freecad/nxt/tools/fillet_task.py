@@ -89,6 +89,43 @@ def base_element(base: Any, picked: Any) -> str:
     return found
 
 
+def size_expression(task: FilletTask) -> str:
+    """The expression bound to the size, or ""."""
+    bound = {path.lstrip("."): expression for path, expression
+             in getattr(task.obj, "ExpressionEngine", None) or ()}
+    return str(bound.get(task.kind.size, ""))
+
+
+def type_size(task: FilletTask, text: str, unit: str) -> bool:
+    """Set the size from typed text; "=..." binds an expression to it.
+
+    A plain value replaces the expression. False if it reads as neither.
+    """
+    source = text.strip()
+    obj = task.obj
+    if source.startswith("="):
+        try:
+            expression = expressions.strip_marker(source)
+            obj.setExpression(task.kind.size, expression)
+            value = obj.evalExpression(expression)
+            value = float(getattr(value, "Value", value))
+        except Exception as exc:
+            App.Console.PrintWarning(
+                "Nxt: could not bind %r: %s\n" % (text, exc))
+            return False
+    else:
+        parsed = units.internal_value(text, unit)
+        if parsed is None or parsed <= 0:
+            App.Console.PrintWarning(
+                "Nxt: %r is not a length FreeCAD can read\n" % text)
+            return False
+        if size_expression(task):
+            obj.setExpression(task.kind.size, None)
+        value = parsed
+    task.set_radius(value)
+    return True
+
+
 class RadiusField(Field):
     """The size, as the floating box at the arrow's tip reads and sets it.
 
@@ -108,27 +145,7 @@ class RadiusField(Field):
             self.textChanged.emit()
 
     def _type(self, text: str) -> bool:
-        source = text.strip()
-        if source.startswith("="):
-            obj = self._task.obj
-            try:
-                expression = expressions.strip_marker(source)
-                obj.setExpression(self._task.kind.size, expression)
-                value = obj.evalExpression(expression)
-                value = float(getattr(value, "Value", value))
-            except Exception as exc:
-                App.Console.PrintWarning(
-                    "Nxt: could not bind %r: %s\n" % (text, exc))
-                return False
-        else:
-            parsed = units.internal_value(text, "mm")
-            if parsed is None or parsed <= 0:
-                App.Console.PrintWarning(
-                    "Nxt: %r is not a length FreeCAD can read\n" % text)
-                return False
-            value = parsed
-        self._task.set_radius(value)
-        return True
+        return type_size(self._task, text, "mm")
 
     @QtCore.Slot(str)
     def finish(self, text: str) -> None:
@@ -249,31 +266,20 @@ class FilletBridge(QtCore.QObject):
 
     @QtCore.Slot(str, result=bool)
     def setRadiusText(self, text: str) -> bool:  # noqa: N802 - QML API
-        value = units.internal_value(
-            text, units.split_number_and_unit(self._radius_text)[1])
-        if value is None or value <= 0:
-            return False
-        self._task.set_radius(value)
-        return True
+        ok = type_size(self._task, text,
+                       units.split_number_and_unit(self._radius_text)[1])
+        self.changed.emit()     # bound or not
+        return ok
 
-    @QtCore.Slot(int, bool)
-    def step(self, steps: int, fine: bool) -> None:
-        """Up or down by a whole unit, or a tenth with `fine`."""
-        unit = units.split_number_and_unit(self._radius_text)[1]
-        one = units.internal_value("1", unit) or 1.0
-        size = one * (0.1 if fine else 1.0)
-        value = round((self._task.radius + steps * size) / size) * size
-        if value > 0:
-            self._task.set_radius(round(value, 6))
+    @QtCore.Property(str, constant=True)
+    def owner(self) -> str:
+        """The feature, for expressions: "Document#Name"."""
+        obj = self._task.obj
+        return "%s#%s" % (obj.Document.Name, obj.Name)
 
-    @QtCore.Slot(int, int)
-    def stepBy(self, steps: int, modifiers: int) -> None:  # noqa: N802
-        """A wheel turn, by the drag handles' fine or coarse step."""
-        from . import gizmos
-        size = gizmos.wheel_step(gizmos.read(), "mm", modifiers)
-        value = round((self._task.radius + steps * size) / size) * size
-        if value > 0:
-            self._task.set_radius(round(value, 6))
+    @QtCore.Property(str, notify=changed)
+    def radiusExpression(self) -> str:  # noqa: N802 - QML API
+        return size_expression(self._task)
 
     @QtCore.Slot()
     def useFits(self) -> None:  # noqa: N802 - QML API

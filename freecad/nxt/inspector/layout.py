@@ -208,6 +208,7 @@ def _entry(container: Any, prop: str, expressions: dict[str, str]
             {"path": axis, "label": axis.upper(),
              "text": _number(getattr(value, axis)), "unit": unit}
             for axis in AXES]
+        _part_expressions(entry["parts"], container, prop)
     elif kind == "placement":
         base, rotation = value.Base, value.Rotation
         axis = shown_axis(container, prop, rotation)
@@ -221,6 +222,7 @@ def _entry(container: Any, prop: str, expressions: dict[str, str]
             + [{"path": "Angle", "label": "Angle",
                 "text": _number(math.degrees(rotation.Angle)),
                 "unit": ANGLE_UNIT}])
+        _part_expressions(entry["parts"], container, prop)
     else:
         entry["text"] = str(value)
     return entry
@@ -403,20 +405,44 @@ def _parse_colour(text: str) -> tuple[float, float, float] | None:
     return red, green, blue
 
 
+def _part_expressions(parts: list[dict[str, Any]], container: Any,
+                      prop: str) -> None:
+    for part in parts:
+        part["expression"] = part_expression(container, prop, part["path"])
+
+
+def part_path(prop: str, path: str) -> str:
+    """The expression path of a component: "Placement.Rotation.Angle"."""
+    if path.startswith("Axis."):
+        return "%s.Rotation.%s" % (prop, path)
+    if path == "Angle":
+        return "%s.Rotation.Angle" % prop
+    return "%s.%s" % (prop, path)
+
+
+def part_expression(container: Any, prop: str, path: str) -> str:
+    """The expression bound to a component, or ""."""
+    bound = {key.lstrip("."): expression for key, expression
+             in getattr(container, "ExpressionEngine", None) or ()}
+    return str(bound.get(part_path(prop, path), ""))
+
+
 def _assign_part(container: Any, prop: str, path: str, text: str) -> None:
-    """Set one component of a vector or placement."""
-    value = getattr(container, prop)
-    if path in AXES and text.strip().startswith("="):
-        # A component bound to an expression, as FreeCAD's own panels do.
+    """Set one component of a vector or placement.
+
+    "=..." binds an expression to it, as FreeCAD's own panels do; a
+    number replaces one.
+    """
+    if text.strip().startswith("="):
         expression = property_kinds.expression_of(text)
         container.evalExpression(expression)
-        container.setExpression("%s.%s" % (prop, path), expression)
+        container.setExpression(part_path(prop, path), expression)
         return
+    if part_expression(container, prop, path):
+        container.setExpression(part_path(prop, path), None)
+    value = getattr(container, prop)
     number = units.number_value(text)
     if path in AXES:
-        if (".%s.%s" % (prop, path)) in dict(
-                getattr(container, "ExpressionEngine", None) or ()):
-            container.setExpression("%s.%s" % (prop, path), None)
         setattr(value, path, number)
     elif path.startswith("Base."):
         setattr(value.Base, path[len("Base."):], number)
