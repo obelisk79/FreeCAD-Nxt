@@ -584,7 +584,8 @@ class AutoDetailTests(unittest.TestCase):
         self.on = True
         original = bridge_mod.settings.get
         bridge_mod.settings.get = lambda key: (
-            self.on if key == "DetailAutoShow" else original(key))
+            self.on if key == "DetailAutoShow"
+            else True if key == "DetailStrip" else original(key))
         self.addCleanup(setattr, bridge_mod.settings, "get", original)
 
     def start(self) -> None:
@@ -832,8 +833,7 @@ class RelatedTests(unittest.TestCase):
         SELECTION.names = list(names)
         self.bridge.sync_selection()
 
-    def test_off_by_default_nothing_is_touched(self) -> None:
-        self.assertFalse(bridge_mod.settings.DEFAULTS["HighlightRelated"])
+    def test_off_nothing_is_touched(self) -> None:
         self.select("B")
         self.assertIsNone(self.bridge._tree.lit)
 

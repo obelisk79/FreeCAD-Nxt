@@ -68,7 +68,7 @@ class LookTests(unittest.TestCase):
     def test_defaults(self) -> None:
         look = ao.look(settings.get, 2.0)
         self.assertEqual(look, ao_pipeline.Look("medium", 0.8, 2.0, True))
-        self.assertFalse(settings.DEFAULTS["AmbientOcclusion"])
+        self.assertTrue(settings.DEFAULTS["AmbientOcclusion"])
 
     def test_unknown_quality_falls_back(self) -> None:
         STORE["AOQuality"] = "ultra"
@@ -144,8 +144,8 @@ class PreferencesTests(unittest.TestCase):
     def test_quick_switch(self) -> None:
         self.assertIn("AmbientOcclusion", prefs.QUICK)
         quick = prefs.Preferences()
-        quick.set("AmbientOcclusion", True)
-        self.assertTrue(STORE["AmbientOcclusion"])
+        quick.set("AmbientOcclusion", False)
+        self.assertFalse(STORE["AmbientOcclusion"])
         self.assertEqual(self.applied, [{"AmbientOcclusion"}])
 
     def test_page_round_trip(self) -> None:

@@ -135,6 +135,8 @@ LEAVING = (QtCore.Qt.FocusReason.TabFocusReason,
 
 def let_go(view: Any) -> None:
     """No item in `view` has the keyboard, nor gets it back."""
+    if not isinstance(view, qtquick.modules()[2].QQuickWidget):
+        return
     root = view.rootObject()
     if root is None:
         return
