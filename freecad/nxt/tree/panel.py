@@ -745,6 +745,10 @@ def show() -> ModelPanel | None:
             if existing is not None:
                 mw.tabifyDockWidget(existing, _panel)
                 settings_mod.put("Configured", True)
+        if first_run:
+            # A fresh install: the panel and Inspector stand in for them.
+            from ..ui import stock_docks
+            stock_docks.hide_on_fresh_install(mw)
 
         _panel.apply_saved_state(mw)
 

@@ -59,7 +59,7 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     # What ("first-row,left,right") is the same in every workbench.
     "ToolStripLocked": "",
     # A new sketch, container or feature opens in rename.
-    "AutoRename": False,
+    "AutoRename": True,
     # Look for addon updates after startup (app/update_check.py).
     "CheckAddonUpdates": True,
     # JSON of the Report view pop-up settings the check turned off.
@@ -72,15 +72,15 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     "ForeignOriginals": "",
     "FloatingValues": True,
     "TreeEditHidesHandles": False,
-    "TreeLines": False,
+    "TreeLines": True,
     "DetailAutoShow": False,
-    "DetailStrip": True,
-    "HighlightRelated": False,
+    "DetailStrip": False,
+    "HighlightRelated": True,
     "DependencyArrows": False,
     # Which relationship hints the user has learned (tree/hints.py).
     "RelationHints": "",
     # Quick Mass at the bottom of the 3D view (ui/quick_mass.py).
-    "QuickMass": False,
+    "QuickMass": True,
     "QuickMassMaterial": "Steel-Generic",
     # kg/m³, used when the material is "Custom".
     "QuickMassDensity": 1000.0,
@@ -90,7 +90,7 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     "HeaderMinWidth": 220,
     # Real-time ambient occlusion in the 3D views
     # (tools/ambient_occlusion.py); the choices are listed there.
-    "AmbientOcclusion": False,
+    "AmbientOcclusion": True,
     "AOQuality": "medium",
     "AOIntensity": 0.8,
     # Model units; 0 is automatic, from the size of the model.
@@ -111,7 +111,29 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     "InspectorY": 0,
     "InspectorWidth": 0,
     "InspectorHeight": 0,
+    # Which defaults this installation has (DEFAULTS_VERSION).
+    "DefaultsVersion": 0,
+    # JSON list of FreeCAD's docks a fresh install hid (the stock tree and
+    # property view), shown again when Nxt is disabled or removed.
+    "HiddenStockDocks": "",
 }
+
+#: Raised with each change of defaults that existing installs keep.
+DEFAULTS_VERSION = 2
+#: The defaults before version 2: an installation from before keeps them
+#: for every setting it never changed (keep_earlier_defaults).
+EARLIER_DEFAULTS: dict[str, bool | int | float | str] = {
+    "TreeLines": False,
+    "DetailStrip": True,
+    "HighlightRelated": False,
+    "QuickMass": False,
+    "AutoRename": False,
+    "AmbientOcclusion": False,
+}
+
+#: Nxt has never run here (no settings) as this FreeCAD started; set by
+#: init_gui before anything writes one.
+fresh = False
 
 
 #: Settings that are FreeCAD's own: key -> (group, name). Nxt's page
@@ -170,3 +192,26 @@ def put(key: str, value: object) -> None:
     except Exception:
         App.Console.PrintError("Nxt: could not write preference %r\n" % key)
         App.Console.PrintError(traceback.format_exc())
+
+
+def stored(key: str) -> bool:
+    """Whether `key` has a value of its own, not its default."""
+    try:
+        params, name = _params(key)
+        return any(entry[1] == name for entry in params.GetContents() or ())
+    except Exception:
+        return False
+
+
+def keep_earlier_defaults() -> None:
+    """New defaults are for new installs: an earlier one keeps its own.
+
+    Each setting it never changed is pinned to the default it had; once.
+    """
+    if get("DefaultsVersion") >= DEFAULTS_VERSION:
+        return
+    if not fresh:
+        for key, value in EARLIER_DEFAULTS.items():
+            if not stored(key):
+                put(key, value)
+    put("DefaultsVersion", DEFAULTS_VERSION)

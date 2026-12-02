@@ -28,6 +28,27 @@ def remove_all() -> None:
     App.ParamGet(MOD).RemGroup(NAME)
 
 
+def leaving(root: Path) -> bool:
+    """Whether Nxt is disabled or removed, and so leaves at this quit."""
+    return (not (root / gizmos.MANIFEST).exists()
+            or (root / gizmos.DISABLED).exists())
+
+
+def before_close(root: Path) -> None:
+    """Leaving, show again the stock docks a fresh install hid.
+
+    Called as the window closes, before FreeCAD saves its layout.
+    """
+    if not leaving(root):
+        return
+    import FreeCADGui as Gui
+
+    from ..ui import stock_docks
+    main = Gui.getMainWindow()
+    if main is not None:
+        stock_docks.show_hidden(main)
+
+
 def at_quit(root: Path) -> None:
     """Clean up if Nxt is gone; only restore FreeCAD's if just disabled."""
     if not (root / gizmos.MANIFEST).exists():

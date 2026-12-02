@@ -60,7 +60,10 @@ def _leaving() -> None:
 # Before any setting is written: a first run is told by none being there.
 try:
     from .app import welcome as _welcome
+    from .core import settings as _settings
+    _settings.fresh = _welcome.first_run()
     _welcome.schedule()
+    _settings.keep_earlier_defaults()
 except Exception:
     App.Console.PrintError("Nxt: could not schedule the welcome\n")
 try:
@@ -71,6 +74,26 @@ except Exception:
 _app = QtCore.QCoreApplication.instance()
 if _app is not None:
     _app.aboutToQuit.connect(_leaving)
+
+
+class _Closing(QtCore.QObject):
+    """The main window closing: FreeCAD saves its layout after this."""
+
+    def eventFilter(self, _watched: object, event: QtCore.QEvent) -> bool:  # noqa: N802
+        if event.type() == QtCore.QEvent.Type.Close:
+            try:
+                from .app import cleanup
+                cleanup.before_close(ROOT)
+            except Exception:
+                App.Console.PrintError("Nxt: could not show FreeCAD's "
+                                       "panels again\n")
+        return False
+
+
+_main = Gui.getMainWindow()
+if _main is not None:
+    _closing = _Closing(_main)
+    _main.installEventFilter(_closing)
 try:
     from .ui import prefs as _prefs
     Gui.addPreferencePage(_prefs.NxtPreferencesPage, _prefs.GROUP)
