@@ -211,6 +211,11 @@ class Expressions(QtCore.QObject):
         return [s.as_dict() for s in suggest(
             token, objects, _visible_properties(obj), properties_of)]
 
+    @QtCore.Slot(str, int, result=bool)
+    def naming(self, text: str, cursor: int) -> bool:
+        """Whether the letters of a name come right before the cursor."""
+        return bool(token_at(text, cursor).prefix)
+
     @QtCore.Slot(str, int, str, result="QVariantMap")
     def complete(self, text: str, cursor: int,  # noqa: N802
                  insert: str) -> dict[str, Any]:
