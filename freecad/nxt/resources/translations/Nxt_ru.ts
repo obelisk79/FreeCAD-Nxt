@@ -1379,8 +1379,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Выбрать все экземпляры</translation>
     </message>
     <message>
-        <source>Select all of this type in the Body</source>
-        <translation>Весь этот тип в теле</translation>
+        <source>Suppress</source>
+        <translation>Подавить</translation>
+    </message>
+    <message>
+        <source>Unsuppress</source>
+        <translation>Отменить подавление</translation>
     </message>
     <message>
         <source>Expand all</source>

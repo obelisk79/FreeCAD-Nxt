@@ -1370,7 +1370,11 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Select all of this type in the Body</source>
+        <source>Suppress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Unsuppress</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

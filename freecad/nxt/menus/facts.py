@@ -60,6 +60,10 @@ def of(obj: Any, node: Any = None, nodes: dict[str, Any] | None = None
         flags.add("editable_placement")
     if _guard(lambda: hasattr(obj, "Suppressed")):
         flags.add("suppressible")
+    if _guard(lambda: bool(obj.Suppressed)):
+        flags.add("suppressed")
+    if _guard(lambda: _linked(obj)):
+        flags.add("linked")
     if _guard(lambda: hasattr(obj, "Shape")):
         flags.add("has_shape")
     if _guard(lambda: bool(obj.ViewObject.Visibility)):
@@ -72,6 +76,12 @@ def of(obj: Any, node: Any = None, nodes: dict[str, Any] | None = None
     return ObjectFacts(types=type_chain(type_id),
                        proxy_module=_proxy_module(obj),
                        in_body=in_body, flags=frozenset(flags))
+
+
+def _linked(obj: Any) -> bool:
+    """Some link shows `obj`; a link depends on it, so it is in InList."""
+    return any(other.getLinkedObject(True) is obj for other in obj.InList
+               if other is not obj)
 
 
 def _guard(test: Any) -> bool:

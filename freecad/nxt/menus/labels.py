@@ -24,14 +24,14 @@ ACTIONS: dict[str, str] = {
     "nxt:select_support": QT_TRANSLATE_NOOP(
         "NxtMenu", "Select what it's built from"),
     "nxt:set_tip": QT_TRANSLATE_NOOP("NxtMenu", "Roll back to here"),
+    "nxt:suppress": QT_TRANSLATE_NOOP("NxtMenu", "Suppress"),
+    "nxt:unsuppress": QT_TRANSLATE_NOOP("NxtMenu", "Unsuppress"),
     "nxt:roll_forward": QT_TRANSLATE_NOOP("NxtMenu", "Roll forward to here"),
     "nxt:make_active": QT_TRANSLATE_NOOP("NxtMenu", "Make active"),
     "nxt:select_group_contents": QT_TRANSLATE_NOOP(
         "NxtMenu", "Select group contents"),
     "nxt:select_instances": QT_TRANSLATE_NOOP(
         "NxtMenu", "Select all instances"),
-    "nxt:select_same_type": QT_TRANSLATE_NOOP(
-        "NxtMenu", "Select all of this type in the Body"),
     "nxt:expand_all": QT_TRANSLATE_NOOP("NxtMenu", "Expand all"),
     "nxt:show_all": QT_TRANSLATE_NOOP("NxtMenu", "Show all objects"),
     "nxt:show_contents": QT_TRANSLATE_NOOP("NxtMenu", "Show all"),
@@ -64,7 +64,8 @@ BAR: dict[str, str] = {
 #: Labels that show a count for several objects: "Delete 3".
 COUNTED: frozenset[str] = frozenset({
     "Std_Delete", "Std_DuplicateSelection", "Std_Cut", "Std_Copy",
-    "Std_ToggleVisibility", "Std_ToggleSuppress", "Std_ToggleFreeze",
+    "Std_ToggleVisibility", "Std_ToggleFreeze", "nxt:suppress",
+    "nxt:unsuppress",
     "Std_ToggleTransparency", "Std_ToggleSelectability",
     "Std_SetAppearance", "Std_SetMaterial", "Std_RandomColor",
     "Std_MarkToRecompute", "nxt:isolate", "nxt:recompute_object",

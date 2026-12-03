@@ -155,13 +155,14 @@ class DefaultFileTests(unittest.TestCase):
         organize = section(varset, "Organize")
         self.assertNotIn("PartDesign_MoveFeature", organize)
         self.assertNotIn("PartDesign_MoveFeatureInTree", organize)
-        self.assertIn("nxt:select_same_type", section(varset, "Relations"))
 
     def test_select_all_instances_is_nxts_own(self) -> None:
-        body = self.resolve(obj("PartDesign::Body", "Part::BodyBase",
-                                "Part::Feature", flags=SHAPED))
+        kind = ("PartDesign::Body", "Part::BodyBase", "Part::Feature")
+        body = self.resolve(obj(*kind, flags=(*SHAPED, "linked")))
         self.assertIn("nxt:select_instances", section(body, "Relations"))
         self.assertNotIn("Std_TreeSelectAllInstances", body.commands())
+        alone = self.resolve(obj(*kind, flags=SHAPED))
+        self.assertNotIn("nxt:select_instances", alone.commands())
 
     def test_attachable_objects_offer_the_attachment_editor(self) -> None:
         menu = self.resolve(obj(*SKETCH, flags=SHAPED + ("attachable",)))
@@ -249,16 +250,18 @@ class PresentTests(unittest.TestCase):
             resolved, present.Subject(title="%d objects" % count,
                                       count=count), self.lookup)
 
-    def test_one_in_a_body_can_select_its_kind(self) -> None:
-        def relations(*objects: d.ObjectFacts) -> list[str]:
+    def test_suppress_and_unsuppress_follow_the_state(self) -> None:
+        def model(*objects: d.ObjectFacts) -> list[str]:
             menu = d.resolve(d.load(DEFAULT), list(objects))
             return [i.command for n, items in menu.sections
-                    if n == "Relations" for i in items]
-        inside = obj(*SKETCH, flags=SHAPED, in_body=True)
-        self.assertIn("nxt:select_same_type", relations(inside))
-        self.assertNotIn("nxt:select_same_type", relations(inside, inside))
-        self.assertNotIn("nxt:select_same_type",
-                         relations(obj(*SKETCH, flags=SHAPED)))
+                    if n == "Model" for i in items]
+        live = obj(*SKETCH, flags=(*SHAPED, "suppressible"))
+        off = obj(*SKETCH, flags=(*SHAPED, "suppressible", "suppressed"))
+        self.assertIn("nxt:suppress", model(live))
+        self.assertNotIn("nxt:unsuppress", model(live))
+        self.assertIn("nxt:unsuppress", model(off))
+        self.assertNotIn("nxt:suppress", model(off))
+        self.assertNotIn("nxt:suppress", model(obj(*SKETCH, flags=SHAPED)))
 
     def test_several_say_how_many(self) -> None:
         sketch = obj(*SKETCH, flags=SHAPED)

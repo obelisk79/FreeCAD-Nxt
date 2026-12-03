@@ -1379,8 +1379,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Alle Instanzen auswählen</translation>
     </message>
     <message>
-        <source>Select all of this type in the Body</source>
-        <translation>Alle dieses Typs im Körper wählen</translation>
+        <source>Suppress</source>
+        <translation>Unterdrücken</translation>
+    </message>
+    <message>
+        <source>Unsuppress</source>
+        <translation>Unterdrückung aufheben</translation>
     </message>
     <message>
         <source>Expand all</source>

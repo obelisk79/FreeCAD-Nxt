@@ -362,18 +362,24 @@ def _select_instances(bridge: TreeBridge, objects: list[Any]) -> None:
     _select(bridge, [i.Name for o in objects for i in instances(o)])
 
 
-def _select_same_type(bridge: TreeBridge, objects: list[Any]) -> None:
-    obj = objects[0]
-    body = None
-    with contextlib.suppress(Exception):
-        parent = obj.getParentGeoFeatureGroup()
-        if parent is not None and parent.TypeId == "PartDesign::Body":
-            body = parent
-    if body is None:
+def _set_suppressed(objects: list[Any], on: bool) -> None:
+    changed = [o for o in objects
+               if hasattr(o, "Suppressed") and bool(o.Suppressed) != on]
+    if not changed:
         return
-    kind = obj.TypeId
-    _select(bridge, [member.Name for member in body.Group
-                     if getattr(member, "TypeId", None) == kind])
+    with transaction(changed[0].Document,
+                     "Suppress" if on else "Unsuppress"):
+        for obj in changed:
+            obj.Suppressed = on
+    recompute_bodies(changed)
+
+
+def _suppress(bridge: TreeBridge, objects: list[Any]) -> None:
+    _set_suppressed(objects, True)
+
+
+def _unsuppress(bridge: TreeBridge, objects: list[Any]) -> None:
+    _set_suppressed(objects, False)
 
 
 def _select_group_contents(bridge: TreeBridge, objects: list[Any]) -> None:
@@ -544,7 +550,8 @@ _ACTIONS: dict[str, Action] = {
     "make_active": _make_active,
     "select_group_contents": _select_group_contents,
     "select_instances": _select_instances,
-    "select_same_type": _select_same_type,
+    "suppress": _suppress,
+    "unsuppress": _unsuppress,
     "expand_all": _expand_all,
     "collapse_all": _collapse_all,
     "show_all": _show_all,

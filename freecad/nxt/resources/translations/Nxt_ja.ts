@@ -1379,8 +1379,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>すべてのインスタンスを選択</translation>
     </message>
     <message>
-        <source>Select all of this type in the Body</source>
-        <translation>ボディ内の同じ種類をすべて選択</translation>
+        <source>Suppress</source>
+        <translation>抑制</translation>
+    </message>
+    <message>
+        <source>Unsuppress</source>
+        <translation>抑制を解除</translation>
     </message>
     <message>
         <source>Expand all</source>

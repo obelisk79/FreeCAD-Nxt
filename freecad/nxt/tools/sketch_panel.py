@@ -650,6 +650,8 @@ class SketchPanel(TaskLayout):
         #: The status pill, for what is stacked under it.
         self.pill = Pill(self._bridge, theme, above, self)
         self._cards: Any = None
+        #: The cards failed to load; FreeCAD's dialog stays until next edit.
+        self._failed = False
         touch = self._bridge.touch
         self._observers = (
             (Gui.Selection.addObserver, Gui.Selection.removeObserver,
@@ -663,6 +665,7 @@ class SketchPanel(TaskLayout):
         self._bridge.browsed.connect(self._later.start)
 
     def install(self) -> None:
+        self._failed = False
         self.pill.install()
         self._watch_sketch(True)
         super().install()
@@ -692,6 +695,8 @@ class SketchPanel(TaskLayout):
 
     def _swap(self) -> None:
         """FreeCAD's boxes hidden, the cards in the solver message's place."""
+        if self._failed:
+            return
         self._busy = True
         try:
             boxes = self._boxes()
@@ -703,6 +708,8 @@ class SketchPanel(TaskLayout):
                 self._insert(boxes[LEAD])
         except Exception:  # noqa: BLE001 - called from a Qt timer
             log.error("could not lay out the sketch task panel")
+            self._failed = True
+            self._restore()
         finally:
             self._busy = False
         self._bridge.touch()

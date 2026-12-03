@@ -112,7 +112,8 @@ Items that apply to any object, whatever its type.
 | Recompute Object | tree action | Model | |
 | Mark to Recompute | tree action | More | |
 | Toggle Freeze | `Std_ToggleFreeze` | More | |
-| Toggle Suppressed | `Std_ToggleSuppress` | Model | suppressible |
+| Suppress | `nxt:suppress` | Model | suppressible, !suppressed |
+| Unsuppress | `nxt:unsuppress` | Model | suppressed |
 | Add Dependent Objects to Selection | tree action | Relations, as "Select what uses it" | has dependents |
 | — | `nxt:select_support` | Relations, "Select what it's built from" | has inputs |
 | Select All Instances | `Std_TreeSelectAllInstances` | Relations | object appears more than once (linked) |
@@ -269,7 +270,8 @@ Everything above is expressible with:
   wildcards (`draftobjects.*`).
 - `flags`: `failed`, `past_tip`, `is_tip`, `solver_issues`, `has_expression`,
   `has_dependents`, `has_inputs`, `out_of_date`, `editable_placement`,
-  `suppressible`, `has_shape`, `shown_in_3d`, `editing`.
+  `suppressible`, `suppressed`, `has_shape`, `shown_in_3d`, `editing`,
+  `linked`.
 
 Commands also pass through FreeCAD's `isActive()`, so a definition never has
 to restate what the command already checks.

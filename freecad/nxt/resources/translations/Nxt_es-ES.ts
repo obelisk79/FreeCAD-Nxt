@@ -1379,8 +1379,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Seleccionar todas las instancias</translation>
     </message>
     <message>
-        <source>Select all of this type in the Body</source>
-        <translation>Todo este tipo en el cuerpo</translation>
+        <source>Suppress</source>
+        <translation>Suprimir</translation>
+    </message>
+    <message>
+        <source>Unsuppress</source>
+        <translation>Dejar de suprimir</translation>
     </message>
     <message>
         <source>Expand all</source>

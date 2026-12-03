@@ -1379,8 +1379,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>选择所有实例</translation>
     </message>
     <message>
-        <source>Select all of this type in the Body</source>
-        <translation>在实体中选择所有此类型对象</translation>
+        <source>Suppress</source>
+        <translation>抑制</translation>
+    </message>
+    <message>
+        <source>Unsuppress</source>
+        <translation>取消抑制</translation>
     </message>
     <message>
         <source>Expand all</source>
