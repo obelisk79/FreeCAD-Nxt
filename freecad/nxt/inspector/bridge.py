@@ -10,6 +10,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..app import i18n
+from ..core import property_kinds
 from ..core.qt import QtCore, QtWidgets
 from ..tools import multi_transform, task_sync, variant
 from . import layout as inspector
@@ -409,13 +410,14 @@ class InspectorBridge(QtCore.QObject):
             self._refresh_later()
         return why
 
-    @QtCore.Slot(str, str, str, result=str)
-    def addVariable(self, type_id: str, name: str, tip: str) -> str:
+    @QtCore.Slot(str, str, "QVariant", str, result=str)
+    def addVariable(self, type_id: str, name: str, value: str | bool,
+                    tip: str) -> str:
         """Add a variable to the selected VarSet; "" or why not."""
         obj = self._sole()
         if obj is None:
             return "Select one variable set."
-        why = variables.add(obj, type_id, name, tip)
+        why = variables.add(obj, type_id, name, value, tip)
         if not why:
             self._refresh_later()
         return why
@@ -437,7 +439,9 @@ class InspectorBridge(QtCore.QObject):
     @QtCore.Slot(result="QVariantList")
     def variableTypes(self) -> list[dict[str, str]]:
         """The types a new variable may have."""
-        return [{"id": t, "label": label} for t, label in variables.TYPES]
+        return [{"id": t, "label": label, "example": example,
+                 "kind": property_kinds.kind_of(t)}
+                for t, label, example in variables.TYPES]
 
     @QtCore.Slot(str, int, result=float)
     def wheelStep(self, unit: str, modifiers: int) -> float:  # noqa: N802

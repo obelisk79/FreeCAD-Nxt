@@ -3173,6 +3173,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Tipo</translation>
     </message>
     <message>
+        <source>Value</source>
+        <translation>Valore</translation>
+    </message>
+    <message>
         <source>Tooltip</source>
         <translation>Suggerimento</translation>
     </message>

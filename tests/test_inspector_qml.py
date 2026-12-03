@@ -131,15 +131,18 @@ class Bridge(QtCore.QObject):
         self.changed.emit()
         return ""
 
-    @QtCore.Slot(str, str, str, result=str)
-    def addVariable(self, type_id: str, name: str, tip: str) -> str:
-        self.calls.append(("add", type_id, name, tip))
+    @QtCore.Slot(str, str, "QVariant", str, result=str)
+    def addVariable(self, type_id: str, name: str, value: object,
+                    tip: str) -> str:
+        self.calls.append(("add", type_id, name, value, tip))
         return ""
 
     @QtCore.Slot(result="QVariantList")
     def variableTypes(self) -> list[dict[str, str]]:
-        return [{"id": "App::PropertyLength", "label": "Length"},
-                {"id": "App::PropertyBool", "label": "Yes/no"}]
+        return [{"id": "App::PropertyLength", "label": "Length",
+                 "example": "20 mm", "kind": "quantity"},
+                {"id": "App::PropertyBool", "label": "Yes/no",
+                 "example": "", "kind": "bool"}]
 
 
 app = QtWidgets.QApplication(sys.argv)
@@ -449,6 +452,39 @@ if adders:
     check("the add form opens with a type chosen",
           adders[0].property("expanded")
           and adders[0].property("typeId") == "App::PropertyLength")
+    inputs = {f.property("placeholder"): f
+              for f in items_of(adders[0], "TextField") if f.isVisible()}
+    check("the add form asks for a value, with an example",
+          "20 mm" in inputs)
+    if {"FrameWidth", "20 mm"} <= inputs.keys():
+        inputs["FrameWidth"].setProperty("text", "Depth")
+        inputs["20 mm"].setProperty("text", "12 mm")
+        QtCore.QMetaObject.invokeMethod(adders[0], "save")
+        settle()
+        check("adding sends the value with the name",
+              bridge.calls[-1] == ("add", "App::PropertyLength", "Depth",
+                                   "12 mm", ""))
+    QtCore.QMetaObject.invokeMethod(adders[0], "open")
+    adders[0].setProperty("typeId", "App::PropertyBool")
+    settle()
+    shown = {f.property("placeholder")
+             for f in items_of(adders[0], "TextField") if f.isVisible()}
+    check("a Yes/no value is a switch",
+          shown == {"FrameWidth", "What it sets"}
+          and any(s.isVisible() for s in items_of(adders[0], "NxtSwitch")))
+    switches = [s for s in items_of(adders[0], "NxtSwitch") if s.isVisible()]
+    names = [f for f in items_of(adders[0], "TextField")
+             if f.isVisible() and f.property("placeholder") == "FrameWidth"]
+    if switches and names:
+        names[0].setProperty("text", "Mirrored")
+        click(view, switches[0])
+        settle()
+        QtCore.QMetaObject.invokeMethod(adders[0], "save")
+        settle()
+        check("switching Yes/no on sends True",
+              bridge.calls[-1] == ("add", "App::PropertyBool", "Mirrored",
+                                   True, "")
+              and bridge.calls[-1][3] is True)
     QtCore.QMetaObject.invokeMethod(adders[0], "close")
 finish(view, bridge)
 

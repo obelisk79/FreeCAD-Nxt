@@ -5,6 +5,7 @@ Run with: python3 tests/test_variables.py
 
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -71,7 +72,11 @@ class FakeVarSet:
             raise NameError("Invalid property name '%s'" % name)
         self._types[name] = type_id
         self._docs[name], self._groups[name] = doc, group
-        setattr(self, name, Quantity("0 mm"))
+        setattr(self, name, {"App::PropertyFloat": 0.0,
+                             "App::PropertyInteger": 0,
+                             "App::PropertyBool": False,
+                             "App::PropertyString": ""}.get(
+                                 type_id, Quantity("0 mm")))
 
     def renameProperty(self, old: str, new: str) -> None:
         if new in self._types:
@@ -101,6 +106,19 @@ class FakeVarSet:
 
     def getEditorMode(self, prop: str) -> list[str]:
         return []
+
+    def evalExpression(self, expression: str) -> object:
+        """Names must be properties; FreeCAD's own check, roughly."""
+        if "(" in expression:
+            raise SyntaxError("Unbalanced parentheses")
+        for name in re.findall(r"[A-Za-z_]\w*", expression):
+            if name not in self._types:
+                raise NameError("%s not found" % name)
+        return 0
+
+    def setExpression(self, prop: str, expression: str | None) -> None:
+        """Binds anything, as FreeCAD does: names fail at recompute."""
+        self.ExpressionEngine.append((prop, expression or ""))
 
     def removeProperty(self, prop: str) -> None:
         del self._types[prop]
@@ -153,10 +171,62 @@ class VariableTests(unittest.TestCase):
     def test_a_new_variable_joins_the_others_group(self) -> None:
         obj = self.varset()
         self.assertEqual(variables.add(
-            obj, "App::PropertyBool", "Mirrored", "Flip it"), "")
+            obj, "App::PropertyBool", "Mirrored", tip="Flip it"), "")
         self.assertEqual(obj.getGroupOfProperty("Mirrored"), "Frame")
         self.assertEqual(obj.getTypeIdOfProperty("Mirrored"),
                          "App::PropertyBool")
+
+    def test_a_new_variable_takes_its_value_in_the_same_undo_step(
+            self) -> None:
+        obj = self.varset()
+        self.assertEqual(variables.add(
+            obj, "App::PropertyLength", "Depth", " 12 mm "), "")
+        self.assertEqual(obj.Depth, "12 mm")
+        self.assertEqual(obj.Document.log,
+                         ["open Add variable Depth", "commit", "recompute"])
+
+    def test_a_new_variable_can_start_as_an_expression(self) -> None:
+        obj = self.varset()
+        self.assertEqual(variables.add(
+            obj, "App::PropertyLength", "Half", "=Width / 2"), "")
+        self.assertIn(("Half", "Width / 2"), obj.ExpressionEngine)
+
+    def test_a_misspelled_name_is_refused_before_binding(self) -> None:
+        obj = self.varset()
+        why = variables.add(obj, "App::PropertyLength", "Half", "=Widht / 2")
+        self.assertIn("Widht not found", why)
+        self.assertEqual(obj.ExpressionEngine, [])
+        self.assertEqual(obj.Document.log[-1], "abort")
+
+    def test_numbers_read_a_decimal_comma(self) -> None:
+        obj = self.varset()
+        self.assertEqual(variables.add(
+            obj, "App::PropertyFloat", "Ratio", "1,5"), "")
+        self.assertEqual(obj.Ratio, 1.5)
+
+    def test_a_bare_number_takes_the_quantity_unit(self) -> None:
+        obj = self.varset()
+        self.assertEqual(variables.add(
+            obj, "App::PropertyLength", "Depth", "12"), "")
+        self.assertEqual(obj.Depth, "12 mm")
+
+    def test_yes_no_takes_the_switch(self) -> None:
+        obj = self.varset()
+        self.assertEqual(variables.add(
+            obj, "App::PropertyBool", "Mirrored", True), "")
+        self.assertIs(obj.Mirrored, True)
+
+    def test_a_value_the_type_cannot_take_adds_nothing(self) -> None:
+        obj = self.varset()
+        why = variables.add(obj, "App::PropertyFloat", "Ratio", "lots")
+        self.assertIn("Ratio", why)
+        self.assertEqual(obj.Document.log[-1], "abort")
+
+    def test_a_broken_expression_says_why(self) -> None:
+        obj = self.varset()
+        why = variables.add(obj, "App::PropertyLength", "Half", "=(Width")
+        self.assertIn("Unbalanced parentheses", why)
+        self.assertEqual(obj.Document.log[-1], "abort")
 
     def test_only_the_offered_types_can_be_added(self) -> None:
         self.assertEqual(variables.add(

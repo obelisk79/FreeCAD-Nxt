@@ -5,7 +5,7 @@ import Nxt.Controls
 // the fixed-width value leaves, with its tooltip on hover. Edit opens its
 // name and tooltip in place below; `adding` makes it the form for a new
 // variable, with a type to choose (fixed once made: FreeCAD can't change
-// it).
+// it) and an optional first value or =expression.
 Column {
     id: field
 
@@ -16,6 +16,8 @@ Column {
     property bool expanded: false
     property string error: ""
     property string typeId: ""
+    property bool checked: false
+    readonly property bool yesNo: field.typeOf(field.typeId).kind === "bool"
     //: The widest name in the card: names take the room first, so they
     //: line up and show whole; the value has the rest. -1: a fixed value.
     property real nameWidth: -1
@@ -41,12 +43,14 @@ Column {
     readonly property var types: field.adding ? inspector.variableTypes() : []
     readonly property real captionWidth:
         Math.max(nameCaption.implicitWidth, typeCaption.implicitWidth,
-                 tipCaption.implicitWidth)
+                 valueCaption.implicitWidth, tipCaption.implicitWidth)
     readonly property real formFieldWidth: form.width - captionWidth - 6
 
     function open() {
         field.error = "";
         nameField.text = field.adding ? "" : (field.spec.name || "");
+        valueField.text = "";
+        field.checked = false;
         tipField.text = field.adding ? "" : (field.spec.tip || "");
         if (field.adding && !field.typeId && field.types.length)
             field.typeId = field.types[0].id;
@@ -64,10 +68,12 @@ Column {
     // cards out again, and this field may not outlive the call.
     function save() {
         var name = nameField.text, tip = tipField.text;
+        var value = field.yesNo ? field.checked : valueField.text;
         var adding = field.adding, prop = field.spec.name;
         field.close();
-        var why = adding ? inspector.addVariable(field.typeId, name, tip)
-                         : inspector.editVariable(prop, name, tip);
+        var why = adding
+            ? inspector.addVariable(field.typeId, name, value, tip)
+            : inspector.editVariable(prop, name, tip);
         if (why) {
             field.expanded = true;
             field.error = why;
@@ -85,11 +91,15 @@ Column {
         }
     }
 
-    function labelOf(typeId) {
+    function typeOf(typeId) {
         for (var i = 0; i < field.types.length; ++i)
             if (field.types[i].id === typeId)
-                return field.types[i].label;
-        return "";
+                return field.types[i];
+        return {};
+    }
+
+    function labelOf(typeId) {
+        return field.typeOf(typeId).label || "";
     }
 
     spacing: 2
@@ -240,6 +250,39 @@ Column {
                             if (field.types[i].label === v)
                                 field.typeId = field.types[i].id;
                     }
+                }
+            }
+
+            Row {
+                visible: field.adding
+                spacing: 6
+                Text {
+                    id: valueCaption
+                    width: field.captionWidth
+                    height: theme.fieldHeight
+                    verticalAlignment: Text.AlignVCenter
+                    text: qsTr("Value")
+                    font.pixelSize: theme.fontSmall
+                    color: theme.textDim
+                }
+                ValueEditor {
+                    visible: field.yesNo
+                    width: field.formFieldWidth
+                    labelled: false
+                    spec: ({
+                        name: "value", kind: "bool", editor: "switch",
+                        checked: field.checked
+                    })
+                    onEdited: function (v) { field.checked = v; }
+                }
+                TextField {
+                    id: valueField
+                    visible: !field.yesNo
+                    width: field.formFieldWidth
+                    placeholder: field.typeOf(field.typeId).example || ""
+                    onAccepted: field.save()
+                    onDismissed: field.close()
+                    onEdited: field.error = ""
                 }
             }
 
