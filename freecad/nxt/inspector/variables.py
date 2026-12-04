@@ -14,23 +14,31 @@ from typing import Any
 
 import FreeCAD as App
 
+from ..core import property_kinds, units
 from ..core.transaction import transaction
+from . import layout
 
 #: In getPropertyStatus: a property added to the object, not built in.
 DYNAMIC_STATUS = 21
-#: Types a new variable may have: (type id, label).
+#: Types a new variable may have: (type id, label, an example value
+#: shown in the add form's empty Value field).
 TYPES = (
-    ("App::PropertyLength", "Length"),
-    ("App::PropertyAngle", "Angle"),
-    ("App::PropertyArea", "Area"),
-    ("App::PropertyVolume", "Volume"),
-    ("App::PropertyFloat", "Number"),
-    ("App::PropertyInteger", "Integer"),
-    ("App::PropertyBool", "Yes/no"),
-    ("App::PropertyString", "Text"),
+    ("App::PropertyLength", "Length", "20 mm"),
+    ("App::PropertyAngle", "Angle", "45 °"),
+    ("App::PropertyArea", "Area", "100 mm^2"),
+    ("App::PropertyVolume", "Volume", "1000 mm^3"),
+    ("App::PropertyFloat", "Number", "1.5"),
+    ("App::PropertyInteger", "Integer", "3"),
+    ("App::PropertyBool", "Yes/no", ""),
+    ("App::PropertyString", "Text", "Steel"),
 )
+LABELS = {type_id: label for type_id, label, _example in TYPES}
 #: FreeCAD's group for a VarSet's variables.
 GROUP = "Base"
+
+
+class RefusedError(Exception):
+    """Why a change was refused, in words for the user."""
 
 
 def added(obj: Any) -> tuple[str, ...]:
@@ -44,7 +52,7 @@ def added(obj: Any) -> tuple[str, ...]:
 
 
 def type_label(type_id: str) -> str:
-    return dict(TYPES).get(type_id, type_id.replace("App::Property", ""))
+    return LABELS.get(type_id, type_id.replace("App::Property", ""))
 
 
 def tip_of(obj: Any, prop: str) -> str:
@@ -73,6 +81,8 @@ def _changed(obj: Any, what: str, change: Callable[[], None]) -> str:
             change()
     except NameError as exc:
         return _why_not(exc)
+    except RefusedError as exc:
+        return str(exc)
     except Exception as exc:
         App.Console.PrintError(traceback.format_exc())
         return str(exc)
@@ -127,13 +137,36 @@ def remove(obj: Any, prop: str) -> str:
                     lambda: obj.removeProperty(prop))
 
 
-def add(obj: Any, type_id: str, name: str, tip: str) -> str:
-    """Add a variable, in the variables' group; "" or why not."""
+def add(obj: Any, type_id: str, name: str, value: str | bool = "",
+        tip: str = "") -> str:
+    """Add a variable, with its first value or "=expression" if given.
+
+    One undo step, in the variables' group; "" or why not.
+    """
     name = name.strip()
+    if isinstance(value, str):
+        value = value.strip()
     if not name:
         return "Enter a name."
-    if type_id not in dict(TYPES):
+    if type_id not in LABELS:
         return "Choose a type."
     group = next((obj.getGroupOfProperty(p) for p in added(obj)), GROUP)
-    return _changed(obj, "Add variable %s" % name,
-                    lambda: obj.addProperty(type_id, name, group, tip))
+
+    def change() -> None:
+        obj.addProperty(type_id, name, group, tip)
+        if value:
+            _set_first(obj, name, value)
+    return _changed(obj, "Add variable %s" % name, change)
+
+
+def _set_first(obj: Any, prop: str, value: str | bool) -> None:
+    """Set a new variable as the inspector sets a value typed into it."""
+    unit = ""
+    if property_kinds.kind_of(obj.getTypeIdOfProperty(prop)) == "quantity":
+        shown = getattr(obj, prop)
+        unit = units.split_number_and_unit(
+            getattr(shown, "UserString", str(shown)))[1]
+    try:
+        layout.assign(obj, obj, prop, value, unit)
+    except Exception as exc:
+        raise RefusedError(layout.problem(obj, prop, value, exc)) from exc

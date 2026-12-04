@@ -3168,6 +3168,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Value</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Tooltip</source>
         <translation type="unfinished"></translation>
     </message>

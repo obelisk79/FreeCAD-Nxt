@@ -3177,6 +3177,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>型</translation>
     </message>
     <message>
+        <source>Value</source>
+        <translation>値</translation>
+    </message>
+    <message>
         <source>Tooltip</source>
         <translation>ツールチップ</translation>
     </message>

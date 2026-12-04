@@ -3177,6 +3177,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Type</translation>
     </message>
     <message>
+        <source>Value</source>
+        <translation>Valeur</translation>
+    </message>
+    <message>
         <source>Tooltip</source>
         <translation>Infobulle</translation>
     </message>
