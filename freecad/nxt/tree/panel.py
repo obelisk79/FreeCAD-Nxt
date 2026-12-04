@@ -240,6 +240,7 @@ class ModelPanel(QtWidgets.QDockWidget):
         self.setTitleBarWidget(
                 self._title_bar)  # type: ignore[arg-type]
         self._hidden_title = QtWidgets.QWidget(self)
+        self._hidden_title.hide()
 
         # The host overlay is detected from reparenting; see eventFilter.
         self.installEventFilter(self)
