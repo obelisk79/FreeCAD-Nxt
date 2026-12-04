@@ -1379,6 +1379,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Scale</source>
         <translation>拡大縮小</translation>
     </message>
+    <message>
+        <source>Bind outside geometry</source>
+        <translation>外部ジオメトリをバインド</translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>

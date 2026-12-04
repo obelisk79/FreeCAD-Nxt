@@ -16,6 +16,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..core.qt import QtCore, QtGui
+from ..tools import outside_binder
 from .models import plain
 
 ALL = "all"
@@ -207,6 +208,7 @@ class StandIns(QtCore.QObject):
 def _runner(key: str) -> Callable[[], None]:
     def run(*_args: Any) -> None:
         try:
+            outside_binder.before(key)
             Gui.runCommand(key)
         except Exception:  # noqa: BLE001 - must not reach Qt's event loop
             App.Console.PrintError("Nxt: could not run %s\n" % key)

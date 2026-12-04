@@ -1379,6 +1379,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Scale</source>
         <translation>Skalowanie</translation>
     </message>
+    <message>
+        <source>Bind outside geometry</source>
+        <translation>Powiąż zewnętrzną geometrię</translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>

@@ -111,6 +111,8 @@ def run_command(name: str) -> bool:
         App.Console.PrintError("Nxt menu: %s is not run from here\n" % name)
         return False
     try:
+        from ..tools import outside_binder
+        outside_binder.before(name)
         Gui.runCommand(name)
         return True
     except Exception as exc:

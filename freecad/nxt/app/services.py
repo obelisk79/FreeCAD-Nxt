@@ -34,6 +34,7 @@ class Services(QtCore.QObject):
         self._floating: Any = None
         self._sketch_repair: Any = None
         self._sketch_attach: Any = None
+        self._outside_binder: Any = None
         self._face_snap: Any = None
         self._space: Any = None
         self._isolation: Any = None
@@ -88,6 +89,13 @@ class Services(QtCore.QObject):
         except Exception:
             log.error("could not install the new sketch attachment")
             self._sketch_attach = None
+        try:
+            from ..tools.outside_binder import OutsideBinder
+            self._outside_binder = OutsideBinder(self)
+            self._outside_binder.install()
+        except Exception:
+            log.error("could not install the outside geometry binder")
+            self._outside_binder = None
         try:
             from ..tools.face_snap import FaceSnap
             self._face_snap = FaceSnap(self)
@@ -161,7 +169,7 @@ class Services(QtCore.QObject):
         self._restyle_timer.stop()
         for part in (self._double_click, self._floating,
                      self._sketch_repair, self._sketch_attach,
-                     self._face_snap, self._space,
+                     self._outside_binder, self._face_snap, self._space,
                      getattr(self, "_task_layout", None),
                      getattr(self, "_attach_panels", None),
                      getattr(self, "_drag_guard", None),
@@ -173,6 +181,7 @@ class Services(QtCore.QObject):
                     log.error("could not remove %s" % type(part).__name__)
         self._double_click = self._floating = None
         self._sketch_repair = self._sketch_attach = None
+        self._outside_binder = None
         self._face_snap = self._space = None
         self._task_layout = self._drag_guard = None
         self._sketch_section = None

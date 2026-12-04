@@ -1370,6 +1370,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Scale</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Bind outside geometry</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>

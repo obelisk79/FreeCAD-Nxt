@@ -20,6 +20,7 @@ import FreeCAD as App
 from ..app.i18n import translate
 from ..core import log, settings
 from ..core.qt import QtCore, QtGui, QtWidgets
+from ..tools import outside_binder
 from . import catalog, groups, icons, layouts, models, source, state
 from .models import CatalogModel, ToolModel, last_member
 from .source import Kind
@@ -828,10 +829,10 @@ class ToolStripBridge(QtCore.QObject):
                 member = last_member(entry)
                 if member is not None and member.action is not None \
                         and member.action.isEnabled():
-                    member.action.trigger()
+                    _trigger(member.action)
             elif entry.kind is Kind.COMMAND and entry.action is not None \
                     and entry.action.isEnabled():
-                entry.action.trigger()
+                _trigger(entry.action)
             elif entry.kind is Kind.BUTTON and entry.widget.isEnabled():
                 with menus_opened_at(self._global(x, y, area)):
                     entry.widget.click()
@@ -926,3 +927,9 @@ class ToolStripBridge(QtCore.QObject):
                 chooser.activated.emit(index)
         except Exception:  # noqa: BLE001 - must not reach Qt's event loop
             log.error("tool strip could not switch the selector")
+
+
+def _trigger(action: Any) -> None:
+    """Trigger a command's action, its selection made ready first."""
+    outside_binder.before(action.objectName())
+    action.trigger()
