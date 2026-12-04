@@ -308,8 +308,8 @@ def describe(objects: list[DocObject], tab: str = DATA,
 
 # -- editing --
 
-def _assign(container: Any, obj: DocObject, prop: str, value: Any,
-            unit: str) -> None:
+def assign(container: Any, obj: DocObject, prop: str, value: Any,
+           unit: str) -> None:
     kind = property_kinds.kind_of(container.getTypeIdOfProperty(prop))
     if property_kinds.is_expression(value) and container is obj:
         expression = property_kinds.expression_of(value)
@@ -604,7 +604,7 @@ def apply_many(objects: list[DocObject],
                                          unit if part == EACH_PART else part,
                                          str(value))
                         else:
-                            _assign(container, obj, prop, value, unit)
+                            assign(container, obj, prop, value, unit)
                     except Exception as exc:
                         if problems is not None:
                             problems.append(problem(obj, prop, value, exc))
