@@ -11,6 +11,10 @@ from typing import Any
 from ..tree import health
 from .definitions import ObjectFacts
 
+SKETCH = "Sketcher::SketchObject"
+#: Containers hold sketches; they are not built from them.
+GROUP = "App::GroupExtension"
+
 
 def type_chain(type_id: str) -> tuple[str, ...]:
     """`type_id` followed by every type it derives from."""
@@ -64,6 +68,8 @@ def of(obj: Any, node: Any = None, nodes: dict[str, Any] | None = None
         flags.add("suppressed")
     if _guard(lambda: _linked(obj)):
         flags.add("linked")
+    if _guard(lambda: sketches(obj)):
+        flags.add("has_sketch")
     if _guard(lambda: hasattr(obj, "Shape")):
         flags.add("has_shape")
     if _guard(lambda: bool(obj.ViewObject.Visibility)):
@@ -76,6 +82,23 @@ def of(obj: Any, node: Any = None, nodes: dict[str, Any] | None = None
     return ObjectFacts(types=type_chain(type_id),
                        proxy_module=_proxy_module(obj),
                        in_body=in_body, flags=frozenset(flags))
+
+
+def sketches(obj: Any) -> list[Any]:
+    """The sketches `obj` is built from, its profile first.
+
+    A sketch it is only attached to gives no geometry, so is left out;
+    so is one a container merely holds.
+    """
+    if obj.isDerivedFrom(SKETCH) or obj.hasExtension(GROUP):
+        return []
+    attached = {target.Name for target, _ in
+                getattr(obj, "AttachmentSupport", None) or ()}
+    found = [o for o in obj.OutList
+             if o.isDerivedFrom(SKETCH) and o.Name not in attached]
+    profile = getattr(obj, "Profile", None)
+    lead = profile[0] if profile else None
+    return sorted(found, key=lambda o: o is not lead)
 
 
 def _linked(obj: Any) -> bool:

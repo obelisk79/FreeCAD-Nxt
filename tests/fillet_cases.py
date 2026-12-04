@@ -5,6 +5,7 @@ Run with FreeCAD's command line:
     freecadcmd tests/fillet_cases.py --pass record    # and record volumes
     freecadcmd tests/fillet_cases.py --pass timing    # and time each step
     freecadcmd tests/chamfer_cases.py                 # the same, chamfered
+    freecadcmd tests/g2_fillet_cases.py               # the same, G2
 
 Each body is a base solid with Nxt fillets (or chamfers) on it, built
 the way the feature is used. The check recomputes every feature and
@@ -36,11 +37,21 @@ V = App.Vector
 #: Chamfers instead of rounds, for parity: the same cases, sizes as
 #: chamfer distances (chamfer_cases.py sets this).
 FLAT = "chamfer" in sys.argv
-KIND = "chamfer" if FLAT else "fillet"
+#: Curvature-continuous rounds (g2_fillet_cases.py sets this): each is
+#: also checked for the curvature jump where it meets the faces.
+G2 = "g2" in sys.argv and not FLAT
+KIND = "chamfer" if FLAT else "g2_fillet" if G2 else "fillet"
 MODEL = ROOT / "tests" / "models" / ("%s_cases.FCStd" % KIND)
 RECORD = ROOT / "tests" / "models" / ("%s_cases.json" % KIND)
 #: Volumes may drift this much, relative, from the recorded ones.
 DRIFT = 1e-4
+#: Largest curvature jump across a G2 round's seam, per 1/radius (a
+#: tangent round's is about 1).
+G2_JUMP = 0.05
+#: G2 steps whose round runs out onto an earlier G2 round: the run-out
+#: rolls its ball on analytic rounds only, so it stops short, reported.
+G2_SHORT = {"Tangent_order_b/2", "Lever_pocket/2", "Lever_top_first/2",
+            "Kidney_pocket/2"}
 
 
 def edge_at(shape, point, kind=None):
@@ -82,6 +93,8 @@ class Case:
         # Kept as faces, as picked: the feature finds their edges.
         names += [face_at(shape, point) for point in faces]
         obj = bf.new_fillet(self.tip, names, size, flat)
+        if G2 and not flat:
+            obj.Continuity = "G2"
         obj.TangentEdges = tangent
         obj.Refine = True
         if corners is not None and hasattr(obj, "Corners"):
@@ -401,6 +414,40 @@ def build(doc):
     return cases
 
 
+def _across(face, point, tangent):
+    """The face's curvature across `tangent` at `point`, or None."""
+    for piece in face.slice(tangent, tangent.dot(point)):
+        for edge in piece.Edges:
+            if edge.distToShape(Part.Vertex(point))[0] < 1e-6:
+                return edge.curvatureAt(edge.Curve.parameter(point))
+    return None
+
+
+def seam_jump(obj, before):
+    """The largest curvature jump across the feature's seams, per 1/radius.
+
+    Where the faces it made meet the others, measured mid-seam.
+    """
+    shape = obj.Shape
+    made = bf.generated_faces(shape, before).Faces
+    worst = 0.0
+    for face in made:
+        for edge in face.Edges:
+            others = [f for f in shape.ancestorsOfType(edge, Part.Face)
+                      if not f.isSame(face)
+                      and not any(f.isSame(m) for m in made)]
+            if not others or edge.Length < 1e-6:
+                continue
+            u = (edge.FirstParameter + edge.LastParameter) / 2
+            point, tangent = edge.valueAt(u), edge.tangentAt(u)
+            mine, theirs = _across(face, point, tangent), _across(
+                others[0], point, tangent)
+            if mine is None or theirs is None:
+                continue
+            worst = max(worst, abs(mine - theirs) * obj.Radius.Value)
+    return worst
+
+
 def check(cases, record):
     old = json.loads(RECORD.read_text()) if RECORD.exists() else {}
     new = {}
@@ -414,8 +461,9 @@ def check(cases, record):
             # By case and step, not label: labels shift as cases are added.
             key = "%s/%d" % (c.name, step)
             problems = getattr(obj.Proxy, "problems", [])
+            short = G2 and key in G2_SHORT
             ok = (shape.isValid() and len(shape.Solids) == 1
-                  and (c.expect_problems or not problems))
+                  and (c.expect_problems or short or not problems))
             if obj.Refine and len(
                     bf._cones_joined(shape).Faces) < len(shape.Faces):
                 ok = False
@@ -429,6 +477,16 @@ def check(cases, record):
                 ok = False
                 problems = problems + ["BOP check: %s" % " ".join(
                     str(exc).split())[:120]]
+            kept = getattr(obj.Proxy, "kept_tangent", [])
+            if kept:
+                problems = problems + ["kept tangent (G1): %s"
+                                       % ", ".join(kept)]
+            if G2 and getattr(obj, "Continuity", "") == "G2" and not kept:
+                jump = seam_jump(obj, obj.BaseFeature.Shape)
+                if jump > G2_JUMP:
+                    ok = False
+                    problems = problems + ["seam curvature jump %.3f/r"
+                                           % jump]
             volume = shape.Volume
             new[key] = round(volume, 4)
             if key in old and abs(volume - old[key]) > DRIFT * old[key]:

@@ -317,6 +317,18 @@
         <translation>Касательные рёбра</translation>
     </message>
     <message>
+        <source>Curvature continuous (G2)</source>
+        <translation>Непрерывность кривизны (G2)</translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation>Касательная</translation>
+    </message>
+    <message>
+        <source>Curvature</source>
+        <translation>Кривизна</translation>
+    </message>
+    <message>
         <source>Triangular corners</source>
         <translation>Треугольные углы</translation>
     </message>
@@ -373,6 +385,22 @@
     <message>
         <source>No matching properties</source>
         <translation>Нет свойств</translation>
+    </message>
+    <message>
+        <source>Drag to reorder</source>
+        <translation>Перетащите для изменения порядка</translation>
+    </message>
+    <message>
+        <source>Move earlier</source>
+        <translation>Переместить раньше</translation>
+    </message>
+    <message>
+        <source>Move later</source>
+        <translation>Переместить позже</translation>
+    </message>
+    <message>
+        <source>Remove step</source>
+        <translation>Удалить шаг</translation>
     </message>
 </context>
 <context>
@@ -1315,6 +1343,42 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Show detail strips under rows</source>
         <translation>Показывать полосы сведений под строками</translation>
     </message>
+    <message>
+        <source>%1 instances</source>
+        <translation>%1 экземпляров</translation>
+    </message>
+    <message>
+        <source>Add a step…</source>
+        <translation>Добавить шаг…</translation>
+    </message>
+    <message>
+        <source>Circular pattern</source>
+        <translation>Круговой массив</translation>
+    </message>
+    <message>
+        <source>Linear pattern</source>
+        <translation>Линейный массив</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>Зеркало</translation>
+    </message>
+    <message>
+        <source>Path pattern</source>
+        <translation>Массив по траектории</translation>
+    </message>
+    <message>
+        <source>Point pattern</source>
+        <translation>Массив по точкам</translation>
+    </message>
+    <message>
+        <source>Polar pattern</source>
+        <translation>Полярный массив</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Масштаб</translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>
@@ -1385,6 +1449,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Unsuppress</source>
         <translation>Отменить подавление</translation>
+    </message>
+    <message>
+        <source>Edit associated sketch</source>
+        <translation>Редактировать связанный эскиз</translation>
     </message>
     <message>
         <source>Expand all</source>

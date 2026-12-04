@@ -317,6 +317,18 @@
         <translation>接線エッジを含む</translation>
     </message>
     <message>
+        <source>Curvature continuous (G2)</source>
+        <translation>曲率連続 (G2)</translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation>接線</translation>
+    </message>
+    <message>
+        <source>Curvature</source>
+        <translation>曲率</translation>
+    </message>
+    <message>
         <source>Triangular corners</source>
         <translation>三角コーナー</translation>
     </message>
@@ -373,6 +385,22 @@
     <message>
         <source>No matching properties</source>
         <translation>該当なし</translation>
+    </message>
+    <message>
+        <source>Drag to reorder</source>
+        <translation>ドラッグで並べ替え</translation>
+    </message>
+    <message>
+        <source>Move earlier</source>
+        <translation>前へ移動</translation>
+    </message>
+    <message>
+        <source>Move later</source>
+        <translation>後へ移動</translation>
+    </message>
+    <message>
+        <source>Remove step</source>
+        <translation>ステップを削除</translation>
     </message>
 </context>
 <context>
@@ -1315,6 +1343,42 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Show detail strips under rows</source>
         <translation>行の下に詳細ストリップを表示</translation>
     </message>
+    <message>
+        <source>%1 instances</source>
+        <translation>%1 個のインスタンス</translation>
+    </message>
+    <message>
+        <source>Add a step…</source>
+        <translation>ステップを追加…</translation>
+    </message>
+    <message>
+        <source>Circular pattern</source>
+        <translation>円形パターン</translation>
+    </message>
+    <message>
+        <source>Linear pattern</source>
+        <translation>直線パターン</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>ミラー</translation>
+    </message>
+    <message>
+        <source>Path pattern</source>
+        <translation>パスパターン</translation>
+    </message>
+    <message>
+        <source>Point pattern</source>
+        <translation>点パターン</translation>
+    </message>
+    <message>
+        <source>Polar pattern</source>
+        <translation>極座標パターン</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>拡大縮小</translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>
@@ -1385,6 +1449,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Unsuppress</source>
         <translation>抑制を解除</translation>
+    </message>
+    <message>
+        <source>Edit associated sketch</source>
+        <translation>関連スケッチを編集</translation>
     </message>
     <message>
         <source>Expand all</source>

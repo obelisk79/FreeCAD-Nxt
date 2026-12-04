@@ -16,6 +16,7 @@ its .ts compiles to. terms lists the text FreeCAD translates itself.
 from __future__ import annotations
 
 import argparse
+import ast
 import re
 import shutil
 import subprocess  # nosec B404  # runs Qt's own lupdate and lrelease
@@ -57,6 +58,56 @@ def find_tool(name: str) -> Path | None:
 def source_files() -> list[str]:
     return sorted(str(p) for ext in ("*.py", "*.qml")
                   for p in SRC_DIR.rglob(ext))
+
+
+#: A quoted QML literal, and a qsTr call's text: literals joined by +,
+#: as lupdate joins them.
+QML_LITERAL = r"""(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')"""
+QML_MARKED = re.compile(r"qsTr\(\s*(%s(?:\s*\+\s*%s)*)"
+                        % (QML_LITERAL, QML_LITERAL))
+#: Python calls whose first two literal arguments are (context, text).
+PY_MARKERS = frozenset({"translate", "QT_TRANSLATE_NOOP"})
+
+
+def marked_strings() -> Iterator[tuple[str, str]]:
+    """(context, text) for every literal string the code marks.
+
+    QML's qsTr takes the file's name as its context; Python's translate
+    and QT_TRANSLATE_NOOP state theirs. Calls built from variables are
+    not lupdate's to find, nor this.
+    """
+    for path in sorted(SRC_DIR.rglob("*.qml")):
+        for joined in QML_MARKED.findall(path.read_text(encoding="utf-8")):
+            yield path.stem, "".join(
+                ast.literal_eval(part)
+                for part in re.findall(QML_LITERAL, joined))
+    for path in sorted(SRC_DIR.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call) or not _marker(node.func):
+                continue
+            texts = [a.value for a in node.args[:2]
+                     if isinstance(a, ast.Constant)
+                     and isinstance(a.value, str)]
+            if len(texts) == 2:
+                yield texts[0], texts[1]
+
+
+def _marker(func: ast.expr) -> bool:
+    name = func.attr if isinstance(func, ast.Attribute) else getattr(
+        func, "id", "")
+    return name in PY_MARKERS
+
+
+def ts_strings(ts: Path) -> set[tuple[str, str]]:
+    """(context, text) of every live message in a .ts file."""
+    return {(context.findtext("name") or "", message.findtext("source")
+             or "")
+            for context in parse(ts).getroot().iter("context")
+            for message in context.iter("message")
+            if (message.find("translation") is None
+                or message.find("translation").get("type")
+                not in ("vanished", "obsolete"))}
 
 
 def template_strings() -> Iterator[tuple[str, str]]:

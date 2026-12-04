@@ -31,8 +31,8 @@ the flagged line, with the reason.
   in a real view, and animations need real time to pass.
 - **QML reference audit**: `audit_qml_refs.py` checks every component a
   QML file uses exists.
-- **Translations**: `test_translations.py` (`.qm` matches `.ts`,
-  placeholders, file names), `test_i18n_live.py` (language change).
+- **Translations**: `test_translations.py` (every marked string in every
+  `.ts`, `.qm` matches `.ts`, placeholders, file names), `test_i18n_live.py` (language change).
 - **Headless FreeCAD**: `QT_QPA_PLATFORM=offscreen freecadcmd` for geometry
   and document behaviour. No GUI there.
 - **Running FreeCAD**: the only check for look and feel, overlay mode,
@@ -44,6 +44,13 @@ the flagged line, with the reason.
 - Test the behaviour a user would notice (the bar lands on the right
   boundary when a row above is taller), not the implementation.
 - A bug fix comes with the test that would have caught it.
+- A fake must do what FreeCAD does on the path under test. If a test
+  relies on FreeCAD refusing something, confirm in headless freecadcmd
+  that it does: a fake stricter than FreeCAD hides bugs.
+- Input and key handling: test the edges, not only the usual case:
+  empty text, an empty token after an operator or space, a complete
+  valid value, a value that is the start of a longer one, comma
+  decimals.
 - Per-feature test classes (`LoftTests`, `AssemblyTests`).
 - Local, untracked FreeCAD documents for manual checks live in `local/`,
   built by a script so they can be regenerated.

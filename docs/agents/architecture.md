@@ -59,6 +59,11 @@ placement helpers.
 - **Reload-safe**: `Reload Nxt` tears down inspector, services and panel
   before reloading modules. New long-lived objects (observers, filters,
   timers) need a teardown path.
+- **Typed text to a property value goes through one path**:
+  `inspector/layout._assign`. It checks an expression with
+  `evalExpression` before binding it, reads comma decimals through
+  `core/units`, and applies units. Never `float()`/`int()` on what a
+  user typed.
 - **Feature flags by detection, not version numbers**: a property or method
   FreeCAD lacks is skipped (`getattr`/`hasattr`), so one code path serves
   several FreeCAD versions.

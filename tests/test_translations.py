@@ -1,4 +1,4 @@
-"""Translations: each .qm is its .ts compiled, placeholders survive.
+"""Translations: all marked text in every .ts, each .qm its .ts compiled.
 
 Run with: python3 tests/test_translations.py
 """
@@ -42,6 +42,15 @@ class TranslationTests(unittest.TestCase):
         for ts in i18n.locale_files():
             with self.subTest(ts.name):
                 self.assertEqual(i18n.placeholder_problems(ts), [])
+
+    def test_every_marked_string_is_in_every_ts(self) -> None:
+        # A string missing here shows in English, whatever the language.
+        marked = set(i18n.marked_strings())
+        for ts in [i18n.TRANSLATIONS_DIR / "Nxt.ts", *i18n.locale_files()]:
+            with self.subTest(ts.name):
+                missing = sorted(marked - i18n.ts_strings(ts))
+                self.assertEqual(missing, [], "add these to %s, then run: "
+                                 "python scripts/i18n.py build" % ts.name)
 
     def test_template_text_is_extracted(self) -> None:
         source = ROOT / "freecad/nxt/resources/translations/Nxt.ts"

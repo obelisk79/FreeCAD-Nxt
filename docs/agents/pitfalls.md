@@ -79,5 +79,8 @@ each, is "Decisions" and "Gotchas" in `freecad/nxt/tree/DESIGN.md`.
 - FreeCAD keys Python preference pages by class name: give yours a unique
   one (`NxtPreferencesPage`).
 - Workbench commands don't exist until their Gui module is imported.
+- `setExpression` accepts a name that doesn't exist: the property binds,
+  the transaction commits, and the object goes Invalid only at
+  recompute. Call `obj.evalExpression(expression)` first.
 - `getPointOnViewport` has y up from the bottom.
 - Prefer detection (`hasattr`) to version checks; FreeCAD versions differ.

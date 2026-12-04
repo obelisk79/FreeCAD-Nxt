@@ -374,6 +374,12 @@ def _set_suppressed(objects: list[Any], on: bool) -> None:
     recompute_bodies(changed)
 
 
+def _edit_sketch(bridge: TreeBridge, objects: list[Any]) -> None:
+    found = facts.sketches(objects[0])
+    if found:
+        runner.run_edit(found[0], "edit:default")
+
+
 def _suppress(bridge: TreeBridge, objects: list[Any]) -> None:
     _set_suppressed(objects, True)
 
@@ -551,6 +557,7 @@ _ACTIONS: dict[str, Action] = {
     "select_group_contents": _select_group_contents,
     "select_instances": _select_instances,
     "suppress": _suppress,
+    "edit_sketch": _edit_sketch,
     "unsuppress": _unsuppress,
     "expand_all": _expand_all,
     "collapse_all": _collapse_all,

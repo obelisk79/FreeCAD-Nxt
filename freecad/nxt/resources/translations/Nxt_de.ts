@@ -317,6 +317,18 @@
         <translation>Tangentiale Kanten</translation>
     </message>
     <message>
+        <source>Curvature continuous (G2)</source>
+        <translation>Krümmungsstetig (G2)</translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation>Tangente</translation>
+    </message>
+    <message>
+        <source>Curvature</source>
+        <translation>Krümmung</translation>
+    </message>
+    <message>
         <source>Triangular corners</source>
         <translation>Dreieckige Ecken</translation>
     </message>
@@ -373,6 +385,22 @@
     <message>
         <source>No matching properties</source>
         <translation>Keine Treffer</translation>
+    </message>
+    <message>
+        <source>Drag to reorder</source>
+        <translation>Ziehen zum Umordnen</translation>
+    </message>
+    <message>
+        <source>Move earlier</source>
+        <translation>Nach vorne</translation>
+    </message>
+    <message>
+        <source>Move later</source>
+        <translation>Nach hinten</translation>
+    </message>
+    <message>
+        <source>Remove step</source>
+        <translation>Schritt entfernen</translation>
     </message>
 </context>
 <context>
@@ -1315,6 +1343,42 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Show detail strips under rows</source>
         <translation>Detailleisten unter Zeilen zeigen</translation>
     </message>
+    <message>
+        <source>%1 instances</source>
+        <translation>%1 Exemplare</translation>
+    </message>
+    <message>
+        <source>Add a step…</source>
+        <translation>Schritt hinzufügen…</translation>
+    </message>
+    <message>
+        <source>Circular pattern</source>
+        <translation>Kreismuster</translation>
+    </message>
+    <message>
+        <source>Linear pattern</source>
+        <translation>Lineares Muster</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>Spiegeln</translation>
+    </message>
+    <message>
+        <source>Path pattern</source>
+        <translation>Pfadmuster</translation>
+    </message>
+    <message>
+        <source>Point pattern</source>
+        <translation>Punktmuster</translation>
+    </message>
+    <message>
+        <source>Polar pattern</source>
+        <translation>Polares Muster</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Skalieren</translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>
@@ -1385,6 +1449,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Unsuppress</source>
         <translation>Unterdrückung aufheben</translation>
+    </message>
+    <message>
+        <source>Edit associated sketch</source>
+        <translation>Zugehörige Skizze bearbeiten</translation>
     </message>
     <message>
         <source>Expand all</source>

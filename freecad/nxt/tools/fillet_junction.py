@@ -20,6 +20,7 @@ import FreeCAD as App
 import Part
 
 from . import blend_fillet as bf
+from . import fillet_g2 as g2
 
 #: Extra setback past where the rounds stop touching, per radius.
 MARGIN = 0.25
@@ -447,8 +448,9 @@ def _face_beside(curve: Any, side: list[Any], middle: App.Vector,
 
 #: How far outside the hole the tangency strips reach, per radius.
 RAIL = 0.3
-#: Surface::Filling's code for tangent continuity.
+#: Surface::Filling's codes for tangent and curvature continuity.
 G1 = 1
+G2 = 2
 #: Spans the patch may use along each direction.
 FILL_SEGMENTS = 24
 #: Points along each boundary curve the patch is fitted to.
@@ -457,7 +459,18 @@ FILL_POINTS = 15
 
 def patch(junction: Junction,
           parts: list[tuple[Any, Any]] | None = None) -> Any:
-    """The face filling the hole, tangent to all round it."""
+    """The face filling the hole, tangent to all round it.
+
+    Rounding G2, matching curvature too where the filling manages it.
+    """
+    if bf.curving():
+        with contextlib.suppress(ValueError):
+            return _filled(junction, parts, G2)
+    return _filled(junction, parts, G1)
+
+
+def _filled(junction: Junction, parts: list[tuple[Any, Any]] | None,
+            order: int) -> Any:
     import Surface  # noqa: F401 - registers Surface::Filling
 
     if parts is None:
@@ -481,7 +494,7 @@ def patch(junction: Junction,
         filling = doc.addObject("Surface::Filling", "Patch")
         filling.BoundaryEdges = [(holder, name) for name in edges]
         filling.BoundaryFaces = faces
-        filling.BoundaryOrder = [G1] * len(edges)
+        filling.BoundaryOrder = [order] * len(edges)
         filling.PointsOnCurve = FILL_POINTS
         filling.Tolerance3d = radius * 1e-5
         filling.MaximumSegments = FILL_SEGMENTS
@@ -502,7 +515,8 @@ def applied(shape: Any, junction: Junction) -> Any:
     outline is printed onto the part's faces; the faces it encloses give
     way to the patch, and the rest is sewn to it.
     """
-    if junction.centre is not None:
+    # A sphere meets G2 rounds only tangent: they take the patch.
+    if junction.centre is not None and not bf.curving():
         with bf.timed("sphere corner"):
             return _sphere_corner(shape, junction)
     with contextlib.suppress(Exception):  # the fitted patch next
@@ -633,8 +647,9 @@ def _middles(side1: Piece, side2: Piece) -> list[list[App.Vector]]:
             continue
         leave = _into(side1[1], one, p, q)
         arrive = -_into(side2[1], two, q, p)
-        out.append(_hermite(p, leave * gap, q, arrive * gap,
-                            SECTION_POINTS))
+        # G2: leaving and arriving without curvature, as the rounds do.
+        curve = g2.hermite if bf.curving() else _hermite
+        out.append(curve(p, leave * gap, q, arrive * gap, SECTION_POINTS))
     return out
 
 

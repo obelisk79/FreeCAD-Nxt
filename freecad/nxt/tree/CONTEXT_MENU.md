@@ -271,7 +271,7 @@ Everything above is expressible with:
 - `flags`: `failed`, `past_tip`, `is_tip`, `solver_issues`, `has_expression`,
   `has_dependents`, `has_inputs`, `out_of_date`, `editable_placement`,
   `suppressible`, `suppressed`, `has_shape`, `shown_in_3d`, `editing`,
-  `linked`.
+  `linked`, `has_sketch`.
 
 Commands also pass through FreeCAD's `isActive()`, so a definition never has
 to restate what the command already checks.

@@ -14,10 +14,25 @@ Text {
     //: Pixels of drag per step, and how far a press may wander first.
     readonly property real stepPixels: 4
     readonly property real dragStart: 3
+    //: How far the hover highlight reaches past the text.
+    readonly property real highlightPad: 3
+
+    // Lit under the pointer, where dragging it scrubs.
+    Rectangle {
+        z: -1
+        x: -label.highlightPad
+        y: -label.highlightPad
+        width: Math.min(label.contentWidth, label.width) + 2 * label.highlightPad
+        height: label.height + 2 * label.highlightPad
+        radius: 3
+        color: drag.pressed ? theme.pressed : theme.hover
+        visible: label.scrubs && (drag.containsMouse || drag.pressed)
+    }
 
     MouseArea {
         id: drag
         anchors.fill: parent
+        hoverEnabled: true
         enabled: label.scrubs
         cursorShape: Qt.SizeHorCursor
         preventStealing: true
@@ -29,6 +44,8 @@ Text {
             scrubbing = false;
         }
         onPositionChanged: function (mouse) {
+            if (!pressed)
+                return;         // hovering, for the highlight
             var moved = mouse.x - startX;
             if (!scrubbing) {
                 if (Math.abs(moved) < label.dragStart)

@@ -26,6 +26,7 @@ ACTIONS: dict[str, str] = {
     "nxt:set_tip": QT_TRANSLATE_NOOP("NxtMenu", "Roll back to here"),
     "nxt:suppress": QT_TRANSLATE_NOOP("NxtMenu", "Suppress"),
     "nxt:unsuppress": QT_TRANSLATE_NOOP("NxtMenu", "Unsuppress"),
+    "nxt:edit_sketch": QT_TRANSLATE_NOOP("NxtMenu", "Edit associated sketch"),
     "nxt:roll_forward": QT_TRANSLATE_NOOP("NxtMenu", "Roll forward to here"),
     "nxt:make_active": QT_TRANSLATE_NOOP("NxtMenu", "Make active"),
     "nxt:select_group_contents": QT_TRANSLATE_NOOP(

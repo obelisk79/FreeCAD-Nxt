@@ -22,6 +22,7 @@ import FreeCAD as App
 import Part
 
 from ..resources import ICONS
+from . import fillet_g2 as g2
 
 FEATURE_NAME = "NxtFillet"
 #: Part Design's Python feature that Mirrored and the patterns accept:
@@ -103,6 +104,16 @@ _flat: list[bool] = []
 _held: list[bool] = []
 #: While chamfering an edge, its distance per unit of ball radius.
 _scale: list[float] = []
+#: Set while rounding G2: where the section's control rows lie.
+_rows: list[g2.Rows | None] = []
+#: Rounding G2: the edges (by index) left tangent, as no G2 round would
+#: go in there.
+_kept_tangent: list[set[int]] = []
+
+
+def curving() -> bool:
+    """Whether the round being solved is curvature continuous (G2)."""
+    return bool(_rows and _rows[-1] is not None)
 
 
 def _noun() -> str:
@@ -115,10 +126,21 @@ def _shown(radius: float) -> float:
 
 
 def _blend(touch1: App.Vector, touch2: App.Vector, centre: App.Vector,
-           radius: float) -> Any:
-    """The ball's arc between its contacts, or its chord for a chamfer."""
+           radius: float,
+           bends: tuple[App.Vector | None, App.Vector | None]
+           = (None, None)) -> Any:
+    """The ball's arc between its contacts, or its chord for a chamfer.
+
+    Rounding G2, the curve between them that matches each face's bend
+    (its centre of curvature across the edge, in `bends`).
+    """
     if _flat and _flat[-1]:
         return Part.LineSegment(touch1, touch2).toShape()
+    rows = _rows[-1] if _rows else None
+    if rows is not None:
+        made = g2.section(touch1, touch2, centre, radius, rows, bends)
+        if made is not None:
+            return made
     halfway = (touch1 - centre) + (touch2 - centre)
     halfway.normalize()
     return Part.Arc(touch1, centre + halfway * radius, touch2).toShape()
@@ -485,6 +507,12 @@ def _along(profile: Profile, start: App.Vector, end: App.Vector) -> Any:
     return Part.Arc(start, mid, end).toShape()
 
 
+def _station_blend(station: Station, radius: float) -> Any:
+    """`_blend` at a station, its faces' bends from their profiles."""
+    return _blend(station.contact1, station.contact2, station.centre,
+                  radius, (station.profile1.centre, station.profile2.centre))
+
+
 def _section(station: Station, radius: float) -> Any:
     """The edge's corner, its two contact points, and the arc between.
 
@@ -493,7 +521,7 @@ def _section(station: Station, radius: float) -> Any:
     """
     return Part.Wire([
         _along(station.profile1, station.point, station.contact1),
-        _blend(station.contact1, station.contact2, station.centre, radius),
+        _station_blend(station, radius),
         _along(station.profile2, station.contact2, station.point),
     ])
 
@@ -513,7 +541,7 @@ def _wide_section(station: Station, radius: float,
     corner = station.point + outward * reach
     return Part.Wire([
         Part.LineSegment(corner, station.contact1).toShape(),
-        _blend(station.contact1, station.contact2, station.centre, radius),
+        _station_blend(station, radius),
         Part.LineSegment(station.contact2, corner).toShape(),
     ])
 
@@ -806,6 +834,14 @@ def _part_of(leg: Leg, end: App.Vector, tolerance: float) -> Any:
     return curve.toShape(min(a, b), max(a, b))
 
 
+def _bend_at(leg: Leg, touch: App.Vector, fit: float) -> App.Vector | None:
+    """The outline's centre of curvature at `touch`; None where straight."""
+    try:
+        return _form(leg.edge, fit, leg.edge.Curve.parameter(touch))[0]
+    except Exception:  # noqa: BLE001 - taken as straight there
+        return None
+
+
 def _outline(whole1: list[Leg], last1: Leg, touch1: App.Vector,
              whole2: list[Leg], last2: Leg, touch2: App.Vector,
              centre: App.Vector, radius: float, fit: float) -> Any:
@@ -813,7 +849,9 @@ def _outline(whole1: list[Leg], last1: Leg, touch1: App.Vector,
     for leg, end in ((last1, touch1), (last2, touch2)):
         if (leg.start - end).Length > radius * WALK_TOLERANCE:
             pieces.append(_part_of(leg, end, fit))
-    pieces.append(_blend(touch1, touch2, centre, radius))
+    bends = (_bend_at(last1, touch1, fit), _bend_at(last2, touch2, fit)) \
+        if curving() else (None, None)
+    pieces.append(_blend(touch1, touch2, centre, radius, bends))
     wire = Part.Wire(Part.__sortEdges__(pieces))
     if not wire.isClosed():
         raise ValueError("the cut outline does not close (%d pieces, "
@@ -1721,17 +1759,29 @@ def _ball_for(shape: Any, edge: Any, distance: float) -> float:
 def fillet(shape: Any, edges: list[Any], radius: float | list[float],
            flat: bool = False, refine: bool = True,
            limits: dict[int, float] | None = None,
-           mended: bool = True) -> tuple[Any, list[str]]:
+           mended: bool = True,
+           rows: g2.Rows | None = None) -> tuple[Any, list[str]]:
     """The shape with every edge it can fillet rounded, and what failed.
 
     With `flat`, a chamfer instead, `radius` being its distance; one
     for all edges, or one per edge. Each edge that failed for want of
     room gets, in `limits`, the largest size that stays on its own
     faces, 0 where none does. Without `mended`, a quick preview: the
-    finished faces' tolerances are not mended.
+    finished faces' tolerances are not mended. With `rows`, rounds are
+    curvature continuous (G2), and OCCT's own fillet, only tangent, is
+    never tried in their place.
     """
-    result, problems = _ours(shape, edges, radius, flat, refine, limits,
-                             mended)
+    _rows.append(None if flat else rows)
+    _kept_tangent.append(set())
+    try:
+        result, problems = _ours(shape, edges, radius, flat, refine,
+                                 limits, mended)
+    finally:
+        _rows.pop()
+        kept = _kept_tangent.pop()
+    if rows is not None and not flat:
+        return _tangent_if_better(shape, edges, radius, refine, limits,
+                                  mended, result, problems, kept)
     if not problems or flat:
         return result, problems
     # Ours left a round short (it would not run out over curved faces,
@@ -1748,6 +1798,52 @@ def fillet(shape: Any, edges: list[Any], radius: float | list[float],
     return rescued, []
 
 
+def _tangent_if_better(shape: Any, edges: list[Any],
+                       radius: float | list[float], refine: bool,
+                       limits: dict[int, float] | None, mended: bool,
+                       result: Any, problems: list[str], kept: set[int]
+                       ) -> tuple[Any, list[str]]:
+    """A G2 result, or the tangent one where G2 alone fell short.
+
+    OCCT meets a G2 section's surface, in contact with its faces to
+    second order, less surely than the ball's: where a round would not
+    join, or run out, the whole feature is solved tangent too, and that
+    taken if it leaves fewer edges short. Not while a handle is held.
+    """
+    # A run-out onto an earlier G2 round fails tangent too: not retried.
+    retry = (NO_JOIN,) if _has_g2_rounds(shape) else (NO_JOIN, NO_RUN_OUT)
+    if mended and any(r in p for p in problems for r in retry):
+        found: dict[int, float] = {}
+        tangent, short = fillet(shape, edges, radius, False, refine,
+                                found if limits is not None else None,
+                                mended)
+        if len(short) < len(problems):
+            if limits is not None:
+                limits.clear()
+                limits.update(found)
+            _note_tangent(set(range(len(edges))))
+            return tangent, short
+    _note_tangent(kept)
+    return result, problems
+
+
+#: Surfaces only a G2 round leaves on a part.
+G2_SURFACES = (Part.SurfaceOfExtrusion, Part.SurfaceOfRevolution)
+
+
+def _has_g2_rounds(shape: Any) -> bool:
+    return any(isinstance(f.Surface, G2_SURFACES) for f in shape.Faces)
+
+
+#: Per feature solved, the edges it left tangent rounding G2.
+_noted_tangent: list[set[int]] = []
+
+
+def _note_tangent(kept: set[int]) -> None:
+    if _noted_tangent:
+        _noted_tangent[-1].update(kept)
+
+
 def _ours(shape: Any, edges: list[Any], radius: float | list[float],
           flat: bool, refine: bool, limits: dict[int, float] | None,
           mended: bool) -> tuple[Any, list[str]]:
@@ -1758,7 +1854,7 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
     fading = [i for i, e in enumerate(edges)
               if not flat and fade.fades(shape, e)]
     kept = [i for i in range(len(edges)) if i not in fading]
-    if "occt_first" in SPEED and not fading:
+    if "occt_first" in SPEED and not fading and not curving():
         quick = _occt_made(shape, edges, sizes, flat, refine)
         if quick is not None:
             return quick, []
@@ -2368,6 +2464,7 @@ def _rounded_all(shape: Any, edges: list[Any], sizes: list[float],
     edge, and an edge that will not go in at all is skipped.
     """
     built: dict[int, tuple[Any, bool, list[str]]] = {}
+    radii = dict(order)
     for index, radius in order:
         try:
             made = _finished_tool(shape, edges[index], sizes[index], radius)
@@ -2405,12 +2502,39 @@ def _rounded_all(shape: Any, edges: list[Any], sizes: list[float],
             tool = built[i][0]
             one = _applied(result, tool if convex
                            else _within(tool, shape), convex)
+            if one is None and curving():
+                one = _tangent_applied(shape, result, edges[i], sizes[i],
+                                       radii[i], convex)
+                if one is not None and _kept_tangent:
+                    _kept_tangent[-1].add(i)
             if one is None:
                 problems.append("edge %d: %s" % (i + 1, NO_JOIN))
                 continue
             result = one
             problems += ["edge %d: %s" % (i + 1, n) for n in built[i][2]]
     return result, problems, failed
+
+
+def _tangent_applied(shape: Any, result: Any, edge: Any, size: float,
+                     radius: float, convex: bool) -> Any:
+    """`result` with the edge's tangent (G1) round; None if not that.
+
+    For a G2 round that will not go in: OCCT meets the ball's analytic
+    surfaces where it cannot a G2 section's, in contact with a face to
+    second order.
+    """
+    _rows.append(None)
+    try:
+        made = _finished_tool(shape, edge, size, radius)
+        if made is None:
+            return None
+        tool = made[0]
+        return _applied(result, tool if convex else _within(tool, shape),
+                        convex)
+    except Exception:  # noqa: BLE001 - skipped as before then
+        return None
+    finally:
+        _rows.pop()
 
 
 def _stopped_at_chamfers(shape: Any, edges: list[Any],
@@ -2838,6 +2962,8 @@ def _applied(shape: Any, tool: Any, cutting: bool) -> Any:
                     else shape.fuse(tool, tolerance))
             result = _without_slivers(done, len(shape.Solids),
                                       tool.Volume * 1e-4)
+            if curving():
+                result = _without_strips(result, fuzz)
             change = (shape.Volume - result.Volume if cutting
                       else result.Volume - shape.Volume)
             if (len(result.Solids) == len(shape.Solids)
@@ -2857,6 +2983,29 @@ def _applied(shape: Any, tool: Any, cutting: bool) -> Any:
     return None
 
 
+def _without_strips(shape: Any, width: float) -> Any:
+    """`shape` less faces narrower than `width`, or as it was.
+
+    A G2 round meets its faces in second-order contact: where two meet
+    the same face, OCCT can trace the contact twice, a hair apart, and
+    leave a face of no width between.
+    """
+    # No longer than the part, so no larger than this: else none to fix.
+    most = width * shape.BoundBox.DiagonalLength
+    if not any(f.Area < most for f in shape.Faces):
+        return shape
+    fix = Part.ShapeFix.FixSmallFace()  # type: ignore[attr-defined]
+    fix.init(shape)
+    fix.Precision = width
+    try:
+        fix.perform()
+        fixed = fix.shape()
+    except Exception:  # noqa: BLE001 - kept as it was
+        return shape
+    return fixed if fixed.isValid() and len(fixed.Solids) == len(
+        shape.Solids) else shape
+
+
 def refine_by_default() -> bool:
     """Part Design's "Automatically refine model after operation"."""
     return App.ParamGet("User parameter:BaseApp/Preferences/Mod/"
@@ -2872,7 +3021,9 @@ def _same_kind(feature: Any, like: Any) -> bool:
     size = mine.size(like)
     if abs(proxy.size(feature) - size) > size * 1e-6:
         return False
-    return getattr(feature, "Corners", None) == getattr(like, "Corners", None)
+    return (getattr(feature, "Corners", None)
+            == getattr(like, "Corners", None)
+            and mine.rows(like) == proxy.rows(feature))
 
 
 def _on_earlier(edge: Any, earlier: Any) -> Any:
@@ -2947,6 +3098,13 @@ def _with_earlier(obj: Any, shape: Any, edges: list[Any]
     return shape, edges
 
 
+#: A round's continuity with its faces: tangent (the ball's arc), or
+#: curvature continuous.
+CONTINUITY = ("G1", "G2")
+#: The task panel's and property editor's step for a G2 row.
+ROW_STEP = 0.05
+
+
 class BlendFillet:
     """Document object proxy for the Nxt fillet feature."""
 
@@ -2954,6 +3112,14 @@ class BlendFillet:
 
     def size(self, obj: Any) -> float:
         return float(obj.Radius)
+
+    def rows(self, obj: Any) -> g2.Rows | None:
+        """Where a G2 round's control rows lie; None for the ball's arc."""
+        if self.FLAT or getattr(obj, "Continuity", CONTINUITY[0]) \
+                != CONTINUITY[1]:
+            return None
+        return g2.Rows(float(obj.TangentRatio),
+                       float(obj.CurvatureRatio)).clamped()
 
     GROUP = "Fillet"
 
@@ -2983,6 +3149,25 @@ class BlendFillet:
             obj.addProperty("App::PropertyBool", "Refine", self.GROUP,
                             "Merge faces left split by the booleans")
             obj.Refine = refine_by_default()
+        if not self.FLAT and not hasattr(obj, "Continuity"):
+            obj.addProperty("App::PropertyEnumeration", "Continuity",
+                            self.GROUP, "G1: the rolling ball's arc, "
+                            "tangent to the faces. G2: a curve whose "
+                            "curvature also runs on from theirs")
+            obj.Continuity = list(CONTINUITY)
+            obj.addProperty("App::PropertyFloatConstraint", "TangentRatio",
+                            self.GROUP, "G2: the first row of control "
+                            "points, as a fraction of the way from the "
+                            "contact to the corner")
+            obj.TangentRatio = (g2.TANGENT, g2.LOWEST, g2.HIGHEST,
+                                ROW_STEP)
+            obj.addProperty("App::PropertyFloatConstraint",
+                            "CurvatureRatio", self.GROUP,
+                            "G2: the second row of control points, as a "
+                            "fraction of the way from the contact to the "
+                            "corner; no nearer than the first")
+            obj.CurvatureRatio = (g2.CURVATURE, g2.LOWEST, g2.HIGHEST,
+                                  ROW_STEP)
         if hasattr(obj, "Operation"):
             # Set from the result: whether it adds or removes material.
             obj.setEditorMode("Operation", 2)
@@ -3028,6 +3213,7 @@ class BlendFillet:
         dragging = editing and getattr(self, "dragging", False)
         found: dict[int, float] = {}
         _tools.append([])
+        _noted_tangent.append(set())
         try:
             with timed("%s: all" % obj.Label):
                 result, problems = fillet(
@@ -3035,10 +3221,18 @@ class BlendFillet:
                     getattr(obj, "Refine", True) and not editing,
                     found if editing and not dragging and shape is own
                     else None,
-                    mended=not dragging)
+                    mended=not dragging, rows=self.rows(obj))
         finally:
             tools = _tools.pop()
+            tangent = _noted_tangent.pop()
         self.problems = problems
+        #: Rounding G2, the edges left tangent: no G2 round went in there.
+        self.kept_tangent = [names[i] for i in sorted(tangent)
+                             if i < len(names)]
+        if self.kept_tangent and not dragging:
+            App.Console.PrintWarning(
+                "%s: rounded tangent (G1) at %s; a G2 round would not go "
+                "in there\n" % (obj.Label, ", ".join(self.kept_tangent)))
         if not dragging:
             #: Edges left sharp: the largest size that fits each, 0 if none.
             self.limits = {names[i]: value for i, value in found.items()}

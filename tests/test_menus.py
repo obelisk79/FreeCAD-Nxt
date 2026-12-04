@@ -164,6 +164,15 @@ class DefaultFileTests(unittest.TestCase):
         alone = self.resolve(obj(*kind, flags=SHAPED))
         self.assertNotIn("nxt:select_instances", alone.commands())
 
+    def test_features_from_a_sketch_offer_to_edit_it(self) -> None:
+        pocket = obj(*POCKET, flags=(*SHAPED, "has_sketch"), in_body=True)
+        self.assertIn("nxt:edit_sketch",
+                      section(self.resolve(pocket), "Model"))
+        self.assertNotIn("nxt:edit_sketch",
+                         self.resolve(pocket, pocket).commands())
+        self.assertNotIn("nxt:edit_sketch",
+                         self.resolve(obj(*POCKET, flags=SHAPED)).commands())
+
     def test_attachable_objects_offer_the_attachment_editor(self) -> None:
         menu = self.resolve(obj(*SKETCH, flags=SHAPED + ("attachable",)))
         self.assertIn("nxt:edit_attachment", section(menu, "Model"))

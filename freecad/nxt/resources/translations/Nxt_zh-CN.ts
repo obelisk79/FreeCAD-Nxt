@@ -317,6 +317,18 @@
         <translation>包含相切边</translation>
     </message>
     <message>
+        <source>Curvature continuous (G2)</source>
+        <translation>曲率连续 (G2)</translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation>切线</translation>
+    </message>
+    <message>
+        <source>Curvature</source>
+        <translation>曲率</translation>
+    </message>
+    <message>
         <source>Triangular corners</source>
         <translation>三角角点</translation>
     </message>
@@ -373,6 +385,22 @@
     <message>
         <source>No matching properties</source>
         <translation>无匹配属性</translation>
+    </message>
+    <message>
+        <source>Drag to reorder</source>
+        <translation>拖动以重新排序</translation>
+    </message>
+    <message>
+        <source>Move earlier</source>
+        <translation>前移</translation>
+    </message>
+    <message>
+        <source>Move later</source>
+        <translation>后移</translation>
+    </message>
+    <message>
+        <source>Remove step</source>
+        <translation>移除步骤</translation>
     </message>
 </context>
 <context>
@@ -1315,6 +1343,42 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Show detail strips under rows</source>
         <translation>在行下显示详细信息条</translation>
     </message>
+    <message>
+        <source>%1 instances</source>
+        <translation>%1 个实例</translation>
+    </message>
+    <message>
+        <source>Add a step…</source>
+        <translation>添加步骤…</translation>
+    </message>
+    <message>
+        <source>Circular pattern</source>
+        <translation>圆形阵列</translation>
+    </message>
+    <message>
+        <source>Linear pattern</source>
+        <translation>线性阵列</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>镜像</translation>
+    </message>
+    <message>
+        <source>Path pattern</source>
+        <translation>路径阵列</translation>
+    </message>
+    <message>
+        <source>Point pattern</source>
+        <translation>点阵列</translation>
+    </message>
+    <message>
+        <source>Polar pattern</source>
+        <translation>极坐标阵列</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>缩放</translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>
@@ -1385,6 +1449,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Unsuppress</source>
         <translation>取消抑制</translation>
+    </message>
+    <message>
+        <source>Edit associated sketch</source>
+        <translation>编辑关联草图</translation>
     </message>
     <message>
         <source>Expand all</source>

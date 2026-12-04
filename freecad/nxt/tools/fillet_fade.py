@@ -602,7 +602,18 @@ def applied(shape: Any, result: Any, edge: Any, radius: float) -> Any:
     Its faces are each checked, and mended where their edges stray; not
     against each other, which in practice never found a fault and cost
     more than the rest of the round.
+
+    Always the ball's arc, even rounding G2: the ball shrinks to nothing
+    at the run-out, where no curvature can carry on.
     """
+    bf._rows.append(None)
+    try:
+        return _applied(shape, result, edge, radius)
+    finally:
+        bf._rows.pop()
+
+
+def _applied(shape: Any, result: Any, edge: Any, radius: float) -> Any:
     fade = plan(shape, edge, radius)
     if fade is None:
         raise FadeError("the crease does not fade out")
@@ -875,7 +886,10 @@ def _corner_faces(solid: Any, crease: Any, walls: list[Any],
             for other in solid.ancestorsOfType(edge, Part.Face):
                 if not any(other.isSame(f) for f in reached):
                     reached.append(other)
-                    waiting.append(other)
+                    # A face of no width (a G2 contact traced twice) is
+                    # dropped, but leads nowhere: it may span a wall.
+                    if other.Area > tolerance * tolerance:
+                        waiting.append(other)
     return reached
 
 

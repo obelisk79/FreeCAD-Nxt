@@ -317,6 +317,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Curvature continuous (G2)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Curvature</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Triangular corners</source>
         <translation type="unfinished"></translation>
     </message>
@@ -372,6 +384,22 @@
     </message>
     <message>
         <source>No matching properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Drag to reorder</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move earlier</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Move later</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove step</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1306,6 +1334,42 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Show detail strips under rows</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>%1 instances</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add a step…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circular pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Linear pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Path pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Point pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Polar pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>
@@ -1375,6 +1439,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>Unsuppress</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Edit associated sketch</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

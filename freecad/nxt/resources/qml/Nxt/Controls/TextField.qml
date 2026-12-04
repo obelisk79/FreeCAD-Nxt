@@ -53,6 +53,9 @@ Item {
     signal downPressed()
     //: The wheel changed the number and came to rest.
     signal stepped()
+    //: A step, scrub or wheel notch moved the number; it rests later
+    //: (stepped). For a live preview.
+    signal previewed()
 
     //: A stepFor for a number in `unit`, stepping as the drag handles do
     //: (numberSteps, given to every view); by one where there is none.
@@ -108,6 +111,7 @@ Item {
         if (comma)
             shown = shown.replace(".", ",");
         input.text = match[1] + shown + input.text.slice(match[0].length);
+        field.previewed();
         return true;
     }
 
@@ -348,16 +352,23 @@ Item {
                 width: field.glyphSize
                 height: (field.height - 4) / 2
 
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 2
+                    color: press.pressed ? theme.pressed
+                         : arrowHover.hovered ? theme.hover : "transparent"
+                }
                 Canvas {
                     anchors.fill: parent
                     antialiasing: true
-                    opacity: arrowHover.hovered ? 1.0 : 0.75
+                    readonly property bool lit: arrowHover.hovered
+                    onLitChanged: requestPaint()
                     onPaint: {
                         var ctx = getContext("2d");
                         ctx.reset();
                         var c = width / 2, m = height / 2;
                         var a = Math.min(width, height) * 0.42;
-                        ctx.fillStyle = theme.textDim;
+                        ctx.fillStyle = lit ? theme.text : theme.textDim;
                         ctx.beginPath();
                         ctx.moveTo(c - a, m + arrow.modelData * a / 2);
                         ctx.lineTo(c + a, m + arrow.modelData * a / 2);
@@ -368,6 +379,7 @@ Item {
                 }
                 HoverHandler { id: arrowHover; cursorShape: Qt.ArrowCursor }
                 MouseArea {
+                    id: press
                     anchors.fill: parent
                     property int modifiers: 0
                     onPressed: function (mouse) {

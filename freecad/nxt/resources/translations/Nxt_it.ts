@@ -317,6 +317,18 @@
         <translation>Spigoli tangenti</translation>
     </message>
     <message>
+        <source>Curvature continuous (G2)</source>
+        <translation>Continuità di curvatura (G2)</translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation>Tangente</translation>
+    </message>
+    <message>
+        <source>Curvature</source>
+        <translation>Curvatura</translation>
+    </message>
+    <message>
         <source>Triangular corners</source>
         <translation>Angoli triangolari</translation>
     </message>
@@ -373,6 +385,22 @@
     <message>
         <source>No matching properties</source>
         <translation>Nessuna proprietà</translation>
+    </message>
+    <message>
+        <source>Drag to reorder</source>
+        <translation>Trascina per riordinare</translation>
+    </message>
+    <message>
+        <source>Move earlier</source>
+        <translation>Sposta prima</translation>
+    </message>
+    <message>
+        <source>Move later</source>
+        <translation>Sposta dopo</translation>
+    </message>
+    <message>
+        <source>Remove step</source>
+        <translation>Rimuovi passo</translation>
     </message>
 </context>
 <context>
@@ -1315,6 +1343,42 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Show detail strips under rows</source>
         <translation>Mostra le strisce di dettaglio sotto le righe</translation>
     </message>
+    <message>
+        <source>%1 instances</source>
+        <translation>%1 istanze</translation>
+    </message>
+    <message>
+        <source>Add a step…</source>
+        <translation>Aggiungi un passo…</translation>
+    </message>
+    <message>
+        <source>Circular pattern</source>
+        <translation>Serie circolare</translation>
+    </message>
+    <message>
+        <source>Linear pattern</source>
+        <translation>Serie lineare</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>Specchio</translation>
+    </message>
+    <message>
+        <source>Path pattern</source>
+        <translation>Serie su percorso</translation>
+    </message>
+    <message>
+        <source>Point pattern</source>
+        <translation>Serie su punti</translation>
+    </message>
+    <message>
+        <source>Polar pattern</source>
+        <translation>Serie polare</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Scala</translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>
@@ -1385,6 +1449,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Unsuppress</source>
         <translation>Ripristina</translation>
+    </message>
+    <message>
+        <source>Edit associated sketch</source>
+        <translation>Modifica schizzo associato</translation>
     </message>
     <message>
         <source>Expand all</source>

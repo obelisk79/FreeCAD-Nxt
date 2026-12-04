@@ -245,6 +245,25 @@ Item {
                 }
                 NxtSwitch {
                     width: parent.width
+                    visible: !task.flat
+                    text: qsTr("Curvature continuous (G2)")
+                    stored: task.curvature
+                    onChangedTo: function (on) { task.setCurvature(on) }
+                }
+                RatioField {
+                    visible: !task.flat && task.curvature
+                    label: qsTr("Tangent")
+                    name: "TangentRatio"
+                    value: task.tangentRatio
+                }
+                RatioField {
+                    visible: !task.flat && task.curvature
+                    label: qsTr("Curvature")
+                    name: "CurvatureRatio"
+                    value: task.curvatureRatio
+                }
+                NxtSwitch {
+                    width: parent.width
                     visible: task.flat
                     text: qsTr("Triangular corners")
                     stored: task.triangleCorners
@@ -281,6 +300,50 @@ Item {
             width: parent.width - 24
             spacing: 10
         }
+    }
+
+    // A G2 row of control points: how far along from the contact to the
+    // corner, 0 to 1. Its label scrubs it.
+    component RatioField: Row {
+        id: ratio
+        property string label
+        property string name
+        property string value
+        width: parent.width
+        spacing: 8
+        ScrubLabel {
+            width: (parent.width - parent.spacing) / 2
+            anchors.verticalCenter: parent.verticalCenter
+            target: field
+            text: ratio.label
+            color: theme.textDim
+            font.pixelSize: theme.fontSmall
+        }
+        TextField {
+            id: field
+            width: (parent.width - parent.spacing) / 2
+            height: theme.fieldHeight
+            stepFor: function (modifiers) { return task.ratioStep }
+            Component.onCompleted: text = ratio.value
+
+            // Typed and not yet applied: kept over outside changes.
+            property bool typed: false
+
+            function apply() {
+                if (typed && !task.setRatioText(ratio.name, text))
+                    text = ratio.value
+                typed = false
+            }
+
+            onEdited: if (input.activeFocus) typed = text !== ratio.value
+            onAccepted: { apply(); input.selectAll() }
+            onDismissed: { text = ratio.value; typed = false; input.focus = false }
+            onStepped: { typed = true; apply() }
+            // Previewed at once, quickly; worked out fully once it rests.
+            onPreviewed: task.previewRatioText(ratio.name, text)
+            input.onActiveFocusChanged: if (!input.activeFocus) apply()
+        }
+        onValueChanged: if (!field.typed) field.text = value
     }
 
     // A small outlined text button.

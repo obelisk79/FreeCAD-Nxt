@@ -21,12 +21,15 @@ When these conflict, present the options and let the maintainer choose.
   Prefer a well-named small function to a comment.
 - **Comments are rare.** Write one only where the code can't say it: a
   FreeCAD or Qt behaviour being worked around, a non-obvious reason, a
-  unit. Never narrate what the next line does.
+  unit. Never narrate what the next line does. Comments are sentences
+  and end with a full stop, in Python and QML alike.
 - **Docstrings:** a one-line summary saying what the thing *is* or
   gives ("The second plane's normal: the wedge cut away opens `degrees`.").
   Module docstrings explain the idea in a short paragraph.
 - **No magic numbers.** Name them as module constants with a `#:` comment
   when the reason isn't obvious (`RESTORE_ROUNDS = 4`, `MOST = 180.0`).
+- **One table for data that belongs together.** No second dict keyed
+  like the first: add a field to the existing entries instead.
 - Fewer lines when clarity doesn't suffer: comprehensions, early returns,
   tables (dicts of field maps) instead of if-chains.
 - `except Exception:` only at a boundary FreeCAD or Qt calls into, with

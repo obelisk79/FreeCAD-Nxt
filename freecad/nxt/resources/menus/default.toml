@@ -45,7 +45,7 @@
 #                 failed past_tip is_tip solver_issues has_expression
 #                 has_dependents has_inputs out_of_date editable_placement
 #                 suppressible suppressed has_shape shown_in_3d editing
-#                 attachable linked
+#                 attachable linked has_sketch
 #   count         a number, "N+" or "any" (the default), against the
 #                 selection's size
 #
@@ -88,6 +88,7 @@ Model = [
     { command = "Std_TransformManip", count = 1, flags = ["editable_placement"] },
     { command = "Std_Placement", count = 1, flags = ["editable_placement"] },
     { command = "nxt:edit_attachment", count = 1, flags = ["attachable"] },
+    { command = "nxt:edit_sketch", count = 1, flags = ["has_sketch"] },
 ]
 Organize = [
     { command = "nxt:rename", count = 1 },

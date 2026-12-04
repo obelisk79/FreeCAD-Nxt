@@ -22,6 +22,7 @@ from ..core import units, view3d
 from ..core.qt import QtCore, QtWidgets
 from ..ui import quick_host
 from . import blend_fillet, expressions
+from . import fillet_g2 as g2
 from .float_input import Field, ShownBox
 
 #: One wheel notch on the floating radius box, in mm.
@@ -45,6 +46,26 @@ CHAMFER = Kind(True, "Nxt chamfer", "Size", "Distance")
 
 def kind_of(obj: Any) -> Kind:
     return CHAMFER if getattr(obj.Proxy, "FLAT", False) else FILLET
+
+
+#: The G2 rows the panel sets, and how many places they are shown to.
+RATIOS = ("TangentRatio", "CurvatureRatio")
+RATIO_PLACES = 2
+
+
+def _ratio_text(value: float) -> str:
+    return "%.*f" % (RATIO_PLACES, value)
+
+
+def _ratio(name: str, text: str) -> float | None:
+    """A G2 row typed as text, within bounds; None if not one."""
+    if name not in RATIOS:
+        return None
+    try:
+        value = float(text.strip().replace(",", "."))
+    except ValueError:
+        return None
+    return min(max(value, g2.LOWEST), g2.HIGHEST)
 
 
 def length_text(value: float) -> str:
@@ -255,6 +276,49 @@ class FilletBridge(QtCore.QObject):
     @QtCore.Property(bool, notify=changed)
     def refine(self) -> bool:
         return bool(getattr(self._task.obj, "Refine", True))
+
+    @QtCore.Property(bool, notify=changed)
+    def curvature(self) -> bool:
+        """Whether the rounds are curvature continuous (G2)."""
+        return getattr(self._task.obj, "Continuity", "") \
+            == blend_fillet.CONTINUITY[1]
+
+    @QtCore.Slot(bool)
+    def setCurvature(self, on: bool) -> None:  # noqa: N802 - QML API
+        self._task.set_property("Continuity",
+                                blend_fillet.CONTINUITY[1 if on else 0])
+
+    @QtCore.Property(str, notify=changed)
+    def tangentRatio(self) -> str:  # noqa: N802 - QML API
+        return _ratio_text(getattr(self._task.obj, "TangentRatio",
+                                   g2.TANGENT))
+
+    @QtCore.Property(str, notify=changed)
+    def curvatureRatio(self) -> str:  # noqa: N802 - QML API
+        return _ratio_text(getattr(self._task.obj, "CurvatureRatio",
+                                   g2.CURVATURE))
+
+    @QtCore.Property(float, constant=True)
+    def ratioStep(self) -> float:  # noqa: N802 - QML API
+        return blend_fillet.ROW_STEP
+
+    @QtCore.Slot(str, str, result=bool)
+    def setRatioText(self, name: str, text: str) -> bool:  # noqa: N802
+        """Set a G2 row (TangentRatio or CurvatureRatio) from typed text."""
+        value = _ratio(name, text)
+        if value is None:
+            return False
+        self._task.set_property(name, value)
+        self._task.hold(False)
+        return True
+
+    @QtCore.Slot(str, str)
+    def previewRatioText(self, name: str, text: str) -> None:  # noqa: N802
+        """A G2 row on its way somewhere: previewed as a handle drag is."""
+        value = _ratio(name, text)
+        if value is not None:
+            self._task.hold(True)
+            self._task.set_property(name, value)
 
     @QtCore.Property(bool, notify=changed)
     def preview(self) -> bool:
@@ -506,6 +570,10 @@ class FilletTask:
         # A throttle, not a debounce: a steady drag still previews.
         if not self._timer.isActive():
             self._timer.start()
+
+    def hold(self, holding: bool) -> None:
+        """Preview quickly while a value is on its way; fully once it rests."""
+        self._held(holding)
 
     def _held(self, holding: bool) -> None:
         """While a handle is held, previews skip what only matters at rest.

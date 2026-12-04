@@ -317,6 +317,18 @@
         <translation>Krawędzie styczne</translation>
     </message>
     <message>
+        <source>Curvature continuous (G2)</source>
+        <translation>Ciągłość krzywizny (G2)</translation>
+    </message>
+    <message>
+        <source>Tangent</source>
+        <translation>Styczna</translation>
+    </message>
+    <message>
+        <source>Curvature</source>
+        <translation>Krzywizna</translation>
+    </message>
+    <message>
         <source>Triangular corners</source>
         <translation>Trójkątne narożniki</translation>
     </message>
@@ -373,6 +385,22 @@
     <message>
         <source>No matching properties</source>
         <translation>Brak właściwości</translation>
+    </message>
+    <message>
+        <source>Drag to reorder</source>
+        <translation>Przeciągnij, aby zmienić kolejność</translation>
+    </message>
+    <message>
+        <source>Move earlier</source>
+        <translation>Przesuń wcześniej</translation>
+    </message>
+    <message>
+        <source>Move later</source>
+        <translation>Przesuń później</translation>
+    </message>
+    <message>
+        <source>Remove step</source>
+        <translation>Usuń krok</translation>
     </message>
 </context>
 <context>
@@ -1315,6 +1343,42 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Show detail strips under rows</source>
         <translation>Pokaż paski szczegółów pod wierszami</translation>
     </message>
+    <message>
+        <source>%1 instances</source>
+        <translation>%1 wystąpień</translation>
+    </message>
+    <message>
+        <source>Add a step…</source>
+        <translation>Dodaj krok…</translation>
+    </message>
+    <message>
+        <source>Circular pattern</source>
+        <translation>Szyk kołowy</translation>
+    </message>
+    <message>
+        <source>Linear pattern</source>
+        <translation>Szyk liniowy</translation>
+    </message>
+    <message>
+        <source>Mirror</source>
+        <translation>Odbicie lustrzane</translation>
+    </message>
+    <message>
+        <source>Path pattern</source>
+        <translation>Szyk wzdłuż ścieżki</translation>
+    </message>
+    <message>
+        <source>Point pattern</source>
+        <translation>Szyk punktowy</translation>
+    </message>
+    <message>
+        <source>Polar pattern</source>
+        <translation>Szyk biegunowy</translation>
+    </message>
+    <message>
+        <source>Scale</source>
+        <translation>Skalowanie</translation>
+    </message>
 </context>
 <context>
     <name>NxtMenu</name>
@@ -1385,6 +1449,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Unsuppress</source>
         <translation>Przywróć</translation>
+    </message>
+    <message>
+        <source>Edit associated sketch</source>
+        <translation>Edytuj powiązany szkic</translation>
     </message>
     <message>
         <source>Expand all</source>
