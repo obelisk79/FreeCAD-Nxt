@@ -18,8 +18,10 @@ Item {
                                    && input.text.trim().charAt(0) === "="
     property var suggestions: []
     property int current: 0
-    //: Return accepts the suggestion.
+    //: Set by the arrows. Return then takes it, even in a valid expression.
     property bool picked: false
+    //: A name is being typed: its letters come right before the cursor.
+    property bool naming: false
     //: Hidden by Escape until the text changes.
     property bool hushed: false
     property var result: ({ok: false, text: ""})
@@ -36,6 +38,7 @@ Item {
             assist.owner, input.text, input.cursorPosition);
         assist.current = 0;
         assist.picked = false;
+        assist.naming = expressions.naming(input.text, input.cursorPosition);
         assist.result = expressions.evaluate(assist.owner, input.text);
         if (assist.hushed) {
             popup.close();
@@ -60,17 +63,28 @@ Item {
         input.cursorPosition = done.cursor;
     }
 
+    function hush() {
+        assist.hushed = true;
+        popup.close();
+    }
+
+    // Return finishes the name being typed while the expression doesn't
+    // evaluate yet, like FreeCAD's completer. Otherwise, as after an
+    // operator or a space, the field gets Return and the list closes.
     function handleKey(event) {
         if (!assist.typing || !popup.visible)
             return false;
         var count = assist.suggestions.length;
+        var enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
         if (event.key === Qt.Key_Escape) {
-            assist.hushed = true;
-            popup.close();
+            assist.hush();
             return true;
         }
-        if (count === 0)
+        if (count === 0) {
+            if (enter)
+                assist.hush();
             return false;
+        }
         if (event.key === Qt.Key_Down) {
             assist.current = (assist.current + 1) % count;
             assist.picked = true;
@@ -82,11 +96,13 @@ Item {
             return true;
         }
         if (event.key === Qt.Key_Tab
-                || ((event.key === Qt.Key_Return
-                     || event.key === Qt.Key_Enter) && assist.picked)) {
+                || (enter && (assist.picked
+                             || (assist.naming && !assist.result.ok)))) {
             assist.accept(assist.current);
             return true;
         }
+        if (enter)
+            assist.hush();
         return false;
     }
 

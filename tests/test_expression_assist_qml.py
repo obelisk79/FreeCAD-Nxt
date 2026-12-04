@@ -162,13 +162,32 @@ Item {
         self.key(QtCore.Qt.Key.Key_Return)
         self.assertEqual(self.input.property("text"), "=Pad.Length2")
 
-    def test_return_without_a_pick_is_the_fields(self) -> None:
+    def test_return_finishes_a_name_still_being_typed(self) -> None:
         accepted: list[bool] = []
         self.on(self.field, "accepted", lambda: accepted.append(True))
         self.type("=Pad.Len")
         self.key(QtCore.Qt.Key.Key_Return)
+        self.assertEqual(accepted, [])
+        self.assertEqual(self.input.property("text"), "=Pad.Length")
+
+    def test_return_in_a_valid_expression_goes_to_the_field(self) -> None:
+        accepted: list[bool] = []
+        self.on(self.field, "accepted", lambda: accepted.append(True))
+        self.type("=Params.Thickness * 2")
+        self.key(QtCore.Qt.Key.Key_Return)
         self.assertEqual(accepted, [True])
-        self.assertEqual(self.input.property("text"), "=Pad.Len")
+        self.assertEqual(self.input.property("text"),
+                         "=Params.Thickness * 2")
+        self.assertTrue(self.assist.property("hushed"))
+
+    def test_return_after_an_operator_goes_to_the_field(self) -> None:
+        accepted: list[bool] = []
+        self.on(self.field, "accepted", lambda: accepted.append(True))
+        self.type("=Params.Thickness * ")
+        self.assertIn("Pad", self.suggestions())
+        self.key(QtCore.Qt.Key.Key_Return)
+        self.assertEqual(accepted, [True])
+        self.assertEqual(self.input.property("text"), "=Params.Thickness * ")
 
     def test_the_result_shows(self) -> None:
         self.type("=Params.Thickness * 2")
