@@ -1,6 +1,7 @@
 {
  "Boss/1": 59055.2645,
  "Boss/2": 58875.1466,
+ "Boss_corner_torus/1": 34016.0833,
  "Box_all/1": 22524.0,
  "Box_chamfer/1": 23730.6667,
  "Box_corner/1": 23322.6667,
@@ -48,7 +49,7 @@
  "Tangent_boss/1": 66400.1963,
  "Tangent_chain/1": 34355.1029,
  "Tangent_order_a/1": 65996.6843,
- "Tangent_order_a/2": 66559.5283,
+ "Tangent_order_a/2": 66502.1044,
  "Tangent_order_b/1": 67037.3861,
  "Tangent_order_b/2": 66780.6904
 }

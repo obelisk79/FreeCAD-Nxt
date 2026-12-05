@@ -286,6 +286,13 @@ def build(doc):
              "(two swept corridor blends).")
     c.add([], 1.0, faces=[V(-30, 0, 10)])
 
+    c = case("Boss_corner_torus", plate(60, 50, 10).fuse(
+        plate(20, 20, 10, V(10, 10, 10))).removeSplitter(),
+             "A block's upright edge and its two feet meeting it, r 1: "
+             "the feet turn round the upright round on a torus, as in "
+             "PartDesign Fillet.")
+    c.add([V(20, 30, 10), V(30, 20, 10), V(30, 30, 15)], 1.0)
+
     c = case("Tangent_order_a", tangent_boss,
              "Same boss: top edge first, then the boss's foot, r 3.")
     c.add([V(-20, -24.1, 10)], 3.0)

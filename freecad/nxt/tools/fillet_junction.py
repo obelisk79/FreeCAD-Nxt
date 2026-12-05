@@ -70,6 +70,10 @@ class Junction:
     shared: list[list[Any]]
     #: The ball's centre, where the junction is a sphere corner.
     centre: Any = None
+    #: Where an outer round stands on a floor between two inner ones:
+    #: the floor's point on its axis, the axis away from the floor, the
+    #: outer and the inner radii.
+    torus: tuple[App.Vector, App.Vector, float, float] | None = None
 
 
 def _holds(side: list[Any], face: Any) -> bool:
@@ -190,6 +194,11 @@ def plan(shape: Any, edges: list[Any],
             continue
         order, shared = cycle
         try:
+            torus = _torus_corner(shape, order, shared, point)
+            if torus is not None:
+                junctions.append(Junction(point, order, shared,
+                                          torus=torus))
+                continue
             centre = _ball_corner(shape, order, shared, point)
             if centre is not None:
                 junctions.append(Junction(point, order, shared, centre))
@@ -250,6 +259,90 @@ def _ball_corner(shape: Any, arms: list[Arm], shared: list[list[Any]],
     return centre
 
 
+def _torus_corner(shape: Any, arms: list[Arm], shared: list[list[Any]],
+                  point: App.Vector
+                  ) -> tuple[App.Vector, App.Vector, float, float] | None:
+    """An outer round rising from a flat floor between two inner ones.
+
+    As in other CAD systems, the inner rounds turn round the outer one's
+    foot on a torus about its axis. Its tube is the inner rounds'; it
+    reaches the outer radius plus theirs from the axis. Each inner round
+    stops level with the axis, the outer one at the tube's top. None for
+    any other junction.
+    """
+    if len(arms) != 3:
+        return None
+    outer = [a for a in arms if bf._convex_edge(shape, a.edge)]
+    inner = [a for a in arms if bf._convex_edge(shape, a.edge) is False]
+    if len(outer) != 1 or len(inner) != 2:
+        return None
+    rise = outer[0]
+    if abs(inner[0].radius - inner[1].radius) > inner[0].radius * 1e-9:
+        return None
+    if not all(isinstance(a.edge.Curve, Part.Line) for a in arms):
+        return None
+    if not all(isinstance(f.Surface, Part.Plane) for f in rise.faces):
+        return None
+    floors = [side for i, side in enumerate(shared)
+              if arms[i] in inner and arms[(i + 1) % 3] in inner]
+    if len(floors) != 1 or len(floors[0]) != 1 or \
+            not isinstance(floors[0][0].Surface, Part.Plane):
+        return None
+    for arm in arms:
+        away = arm.edge.tangentAt(arm.parameter(0.0))
+        away.normalize()
+        arm.away = away if arm.from_start else -away
+        arm.edge_shape = shape
+    up = rise.away
+    floor_normal = App.Vector(floors[0][0].Surface.Axis)
+    if 1 - abs(up.dot(floor_normal)) > bf.MIN_TURN or any(
+            abs(a.away.dot(up)) > bf.MIN_TURN for a in inner):
+        return None
+    outer_radius, inner_radius = rise.radius, inner[0].radius
+    found = bf._station(rise.faces[0], rise.faces[1], rise.edge,
+                        rise.parameter(rise.edge.Length / 2),
+                        outer_radius, True)
+    if found is None:
+        return None
+    centre = found[0].centre
+    foot = centre - up * (centre - point).dot(up)
+    for arm, along in [(a, (foot - point).dot(a.away)) for a in inner] + [
+            (rise, inner_radius)]:
+        if along <= 0 or along >= arm.edge.Length * 0.95:
+            return None
+        radius = arm.radius
+        found = bf._station(arm.faces[0], arm.faces[1], arm.edge,
+                            arm.parameter(along), radius,
+                            arm is rise)
+        if found is None:
+            return None
+        arm.setback = along
+        arm.station = found[0]
+    return foot, up, outer_radius, inner_radius
+
+
+def _torus_applied(shape: Any, junction: Junction,
+                   torus: tuple[App.Vector, App.Vector, float, float]
+                   ) -> Any:
+    """The torus corner: the corner's cell cut out, the blend put in."""
+    foot, up, outer_radius, inner_radius = torus
+    reach = outer_radius + inner_radius
+    size = shape.BoundBox.DiagonalLength * 4
+    tolerance = max(shape.BoundBox.DiagonalLength * 1e-7, 1e-7)
+    cell: Any = Part.makeCylinder(reach, inner_radius, foot, up)
+    for arm in junction.arms:
+        if arm.away.dot(up) < 1 - bf.MIN_TURN:
+            cell = cell.cut(bf._half_space(foot, arm.away, size))
+    tube = Part.makeTorus(reach, inner_radius, foot + up * inner_radius,
+                          up)
+    done: Any = shape.cut(cell, tolerance * 10).fuse(cell.cut(tube),
+                                                     tolerance * 10)
+    done = done.removeSplitter()
+    if len(done.Solids) != 1:
+        raise ValueError("the corner did not blend cleanly")
+    return done.Solids[0]
+
+
 def _set_back(shape: Any, arms: list[Arm], point: App.Vector) -> bool:
     """Each arm's setback: past where its round runs onto another's.
 
@@ -292,6 +385,15 @@ def _set_back(shape: Any, arms: list[Arm], point: App.Vector) -> bool:
         away.normalize()
         arm.away = away if arm.from_start else -away
     return True
+
+
+def as_patch(shape: Any, junction: Junction) -> Junction | None:
+    """The junction blended by a fitted patch, not a torus."""
+    if junction.torus is None:
+        return junction
+    if not _set_back(shape, junction.arms, junction.point):
+        return None
+    return Junction(junction.point, junction.arms, junction.shared)
 
 
 def trims(junctions: list[Junction]) -> dict[int, list[tuple[Any, Any]]]:
@@ -515,6 +617,9 @@ def applied(shape: Any, junction: Junction) -> Any:
     outline is printed onto the part's faces; the faces it encloses give
     way to the patch, and the rest is sewn to it.
     """
+    if junction.torus is not None and not bf.curving():
+        with bf.timed("torus corner"):
+            return _torus_applied(shape, junction, junction.torus)
     # A sphere meets G2 rounds only tangent: they take the patch.
     if junction.centre is not None and not bf.curving():
         with bf.timed("sphere corner"):

@@ -2422,9 +2422,12 @@ def _joined_up(shape: Any, edges: list[Any], sizes: list[float],
         plans = junction.plan(shape, edges, sizes)
         if flat:
             # Chamfers meet at corners by their own facets; only where an
-            # outer one runs on into an inner one is a blend needed.
-            plans = [p for p in plans if p.centre is None and len(
-                {_convex_edge(shape, a.edge) for a in p.arms}) > 1]
+            # outer one runs on into an inner one is a blend needed. A
+            # torus suits rounds only: chamfers take the fitted patch.
+            patched = [junction.as_patch(shape, p) for p in plans
+                       if p.centre is None and len(
+                           {_convex_edge(shape, a.edge) for a in p.arms}) > 1]
+            plans = [p for p in patched if p is not None]
     if not plans:
         with timed("rounds"):
             return _blended(shape, edges, sizes, flat)
