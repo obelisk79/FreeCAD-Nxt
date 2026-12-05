@@ -1478,6 +1478,17 @@ def _clipped_by(shape: Any, edge: Any, tool: Any, say: Any = None,
                 type(face.Surface).__name__, tool.Volume, kept.Volume))
         return kept
 
+    # Two inner rounds meeting at an angle each stop at the plane halving
+    # it, as outer ones do; that end's own trims then do not apply.
+    middle = edge.valueAt(_middle(edge))
+    for k, end in enumerate(ends):
+        mitre = _mitre(shape, edge, end)
+        if mitre is None:
+            continue
+        point, normal, _theirs = mitre
+        away = normal * (-1 if (middle - point).dot(normal) > 0 else 1)
+        tool = tool.cut(_half_space(point, away, size))
+        at_end[k].clear()
     # A face reached through several rims trims once; one met at an end
     # is that end's candidate only, never a side trim as well.
     ending = [t[0][0] for trims in at_end for t in trims]
@@ -1489,6 +1500,11 @@ def _clipped_by(shape: Any, edge: Any, tool: Any, say: Any = None,
         tool = cut(tool, trim)
     tolerance = max(edge.Length * 1e-5, 1e-6)
     for trims in at_end:
+        # A plane facing against the round's other face, such as an
+        # overhang's underside, cannot bound it; it must not stand in
+        # for one that does.
+        trims = [(trim, other) for trim, other in trims
+                 if not _facing_against(trim[0], other)]
         if not trims:
             continue
         # An end surface that, extended, slices through the other face
@@ -1507,6 +1523,36 @@ def _clipped_by(shape: Any, edge: Any, tool: Any, say: Any = None,
             if say is not None:
                 say("    kept the end trim leaving %.4g\n" % tool.Volume)
     return tool
+
+
+def _facing_against(a: Any, b: Any) -> bool:
+    """Whether two faces are planes whose material lies on opposite sides.
+
+    Judged by the solid being filleted, not by the faces' orientation.
+    """
+    if not (_solid and isinstance(a.Surface, Part.Plane)
+            and isinstance(b.Surface, Part.Plane)):
+        return False
+    outward = [_outward(face) for face in (a, b)]
+    if outward[0] is None or outward[1] is None:
+        return False
+    return 1 + outward[0].dot(outward[1]) < MIN_TURN
+
+
+def _outward(face: Any) -> App.Vector | None:
+    """A plane face's normal away from the solid; None if unclear."""
+    points, triangles = face.tessellate(1.0)
+    if not triangles:
+        return None
+    corners = [points[i] for i in triangles[0]]
+    inner = (corners[0] + corners[1] + corners[2]) * (1 / 3)
+    normal = App.Vector(face.Surface.Axis)
+    step = _step()
+    ahead, behind = _inside(inner + normal * step), \
+        _inside(inner - normal * step)
+    if ahead == behind:
+        return None
+    return -normal if ahead else normal
 
 
 def _past_rim(tool: Any, face: Any, rim: Any, at: App.Vector,
@@ -2784,16 +2830,18 @@ def _mitre(shape: Any, edge: Any, at: App.Vector
            ) -> tuple[App.Vector, App.Vector, list[Any]] | None:
     """The plane halving the corner where another round meets this one.
 
-    Another selected outer edge ending at `at`, at an angle and sharing
-    a face with this one: the plane through `at` holding that face's
-    normal and the line halving the two edges. Returns its point, its
-    normal and the other edge's faces; None if there is no such edge.
+    Another selected edge of the same kind, outer or inner, ending at
+    `at`, at an angle and sharing a face with this one: the plane through
+    `at` holding that face's normal and the line halving the two edges.
+    Returns its point, its normal and the other edge's faces; None if
+    there is no such edge.
     """
     if not _edges:
         return None
     tolerance = max(edge.Length * 1e-6, 1e-7)
-    if _joined(at, tolerance * 10) or _convex_edge(shape, edge) is False:
+    if _joined(at, tolerance * 10):
         return None
+    inner = _convex_edge(shape, edge) is False
     own = _faces_of(shape, edge)
     for other in _edges[-1]:
         if other.isSame(edge) or not any(
@@ -2801,7 +2849,7 @@ def _mitre(shape: Any, edge: Any, at: App.Vector
             continue
         theirs = _faces_of(shape, other)
         shared = [f for f in own if any(f.isSame(g) for g in theirs)]
-        if len(shared) != 1 or _convex_edge(shape, other) is False:
+        if len(shared) != 1 or (_convex_edge(shape, other) is False) != inner:
             continue
         mine = _leaving(edge, at)
         yours = _leaving(other, at)

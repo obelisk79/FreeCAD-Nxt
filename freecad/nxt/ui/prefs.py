@@ -10,6 +10,7 @@ import FreeCAD as App
 from .. import resources
 from ..app import menu_button
 from ..app.i18n import follow, translate
+from ..app.version import __version__
 from ..core import settings
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..tools import gizmos
@@ -116,6 +117,10 @@ class Preferences(QtCore.QObject):
     @QtCore.Property("QVariantMap", notify=changed)  # type: ignore[arg-type]
     def values(self) -> dict[str, Any]:
         return {key: settings.get(key) for key in QUICK}
+
+    @QtCore.Property(str, constant=True)  # type: ignore[arg-type]
+    def version(self) -> str:
+        return __version__
 
     @QtCore.Slot(str, "QVariant")
     def set(self, key: str, value: Any) -> None:

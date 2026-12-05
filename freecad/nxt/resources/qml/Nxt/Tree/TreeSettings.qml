@@ -31,12 +31,25 @@ Popup {
     contentItem: Column {
         spacing: 6
 
-        Text {
-            text: qsTr("Tree settings")
-            font.pixelSize: theme.fontSmall
-            font.bold: true
-            color: theme.text
-            bottomPadding: 2
+        Item {
+            width: parent.width
+            implicitHeight: heading.implicitHeight
+
+            Text {
+                id: heading
+                text: qsTr("Tree settings")
+                font.pixelSize: theme.fontSmall
+                font.bold: true
+                color: theme.text
+                bottomPadding: 2
+            }
+            Text {
+                anchors.right: parent.right
+                anchors.baseline: heading.baseline
+                text: "Nxt " + prefs.version
+                font.pixelSize: theme.fontAside
+                color: theme.textDim
+            }
         }
 
         Caption { text: qsTr("Tree structure") }
