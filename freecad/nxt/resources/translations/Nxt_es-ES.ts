@@ -2824,6 +2824,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Restricciones automáticas</translation>
     </message>
     <message>
+        <source>Auto-update</source>
+        <translation>Actualización automática</translation>
+    </message>
+    <message>
         <source>Render order, top first</source>
         <translation>Orden de dibujo, arriba primero</translation>
     </message>

@@ -2824,6 +2824,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>自动约束</translation>
     </message>
     <message>
+        <source>Auto-update</source>
+        <translation>自动更新</translation>
+    </message>
+    <message>
         <source>Render order, top first</source>
         <translation>绘制顺序（顶层在前）</translation>
     </message>

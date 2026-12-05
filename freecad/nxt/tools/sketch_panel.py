@@ -43,8 +43,11 @@ LEAD = "TaskSketcherMessages"
 
 _SKETCHER = "User parameter:BaseApp/Preferences/Mod/Sketcher"
 _SNAP = _SKETCHER + "/Snap"
+#: Sketcher's own "Auto-update" switch: recompute after every edit.
+AUTO_RECOMPUTE = (_SKETCHER, "AutoRecompute", False)
 #: Switches FreeCAD keeps in parameters: key -> (group, name, default).
 PARAMS: dict[str, tuple[str, str, bool]] = {
+    "autoRecompute": AUTO_RECOMPUTE,
     "snap": (_SNAP, "Snap", True),
     "snapToGrid": (_SNAP, "SnapToGrid", False),
     "snapToObjects": (_SNAP, "SnapToObjects", True),
@@ -68,9 +71,6 @@ SELECTS: dict[str, str] = {
     "PartiallyRedundantConstraints":
         "Sketcher_SelectPartiallyRedundantConstraints",
 }
-
-#: Sketcher's own "Auto-update" switch: recompute after every edit.
-AUTO_RECOMPUTE = (_SKETCHER, "AutoRecompute", False)
 
 
 def _short(widget: Any) -> str:

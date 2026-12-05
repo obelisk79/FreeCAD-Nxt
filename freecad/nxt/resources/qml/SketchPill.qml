@@ -155,6 +155,7 @@ Item {
             }
             Rectangle { width: parent.width; height: 1; color: theme.border }
             Toggle { key: "autoConstraints"; text: qsTr("Auto constraints") }
+            Toggle { key: "autoRecompute"; text: qsTr("Auto-update") }
             Rectangle { width: parent.width; height: 1; color: theme.border }
             Text {
                 text: qsTr("Render order, top first")

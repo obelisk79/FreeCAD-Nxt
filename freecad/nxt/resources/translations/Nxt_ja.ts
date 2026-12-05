@@ -2824,6 +2824,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>自動拘束</translation>
     </message>
     <message>
+        <source>Auto-update</source>
+        <translation>自動更新</translation>
+    </message>
+    <message>
         <source>Render order, top first</source>
         <translation>描画順（上から）</translation>
     </message>
