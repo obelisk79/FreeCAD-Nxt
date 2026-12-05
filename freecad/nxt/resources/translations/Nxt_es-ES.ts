@@ -986,6 +986,38 @@ Se aplica al cambiarlo.</translation>
         <translation>Refinar en varios fotogramas</translation>
     </message>
     <message>
+        <source>Ambient occlusion troubleshooting</source>
+        <translation>Solución de problemas de oclusión ambiental</translation>
+    </message>
+    <message>
+        <source>If FreeCAD crashes with ambient occlusion on, turn these off one at a time, Refine over several frames included, and report which one stops it.</source>
+        <translation>Si FreeCAD se cierra con la oclusión ambiental activada, desactiva estas opciones de una en una, incluida «Refinar en varios fotogramas», e informa de cuál lo evita.</translation>
+    </message>
+    <message>
+        <source>Shade while a sketch is edited</source>
+        <translation>Sombrear mientras se edita un croquis</translation>
+    </message>
+    <message>
+        <source>Off: the shading steps aside while a sketch is open for editing.</source>
+        <translation>Desactivado: el sombreado se retira mientras se edita un croquis.</translation>
+    </message>
+    <message>
+        <source>Keep edges and vertices unshaded</source>
+        <translation>No sombrear aristas ni vértices</translation>
+    </message>
+    <message>
+        <source>Draws the model&apos;s lines into a mask of their own. Off: lines are shaded too.</source>
+        <translation>Dibuja las líneas del modelo en una máscara propia. Desactivado: las líneas también se sombrean.</translation>
+    </message>
+    <message>
+        <source>Share the 3D view&apos;s graphics cache</source>
+        <translation>Compartir la caché gráfica de la vista 3D</translation>
+    </message>
+    <message>
+        <source>Off: the shading&apos;s passes keep a cache of their own. Slower, and the shading may not show.</source>
+        <translation>Desactivado: las pasadas del sombreado usan una caché propia. Más lento, y puede que el sombreado no se muestre.</translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>Sombreado más suave, que mejora mientras la vista está quieta.</translation>
     </message>

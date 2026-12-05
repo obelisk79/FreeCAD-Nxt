@@ -101,6 +101,11 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     # shading around it; 0 is a hard edge.
     "AOEdgeBlend": 3.0,
     "AOTemporal": True,
+    # Troubleshooting: each, off, takes one part of the effect out, to
+    # find the one that crashes FreeCAD on some systems.
+    "AOInSketchEdit": True,
+    "AOLineMask": True,
+    "AOSharedContext": True,
     "AOWhileNavigating": "keep",
     # Milliseconds the camera stays still before a paused effect returns.
     "AOResumeDelay": 250,

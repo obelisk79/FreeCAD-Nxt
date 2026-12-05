@@ -986,6 +986,38 @@ Applied as you change it.</source>
         <translation>多帧逐步细化</translation>
     </message>
     <message>
+        <source>Ambient occlusion troubleshooting</source>
+        <translation>环境光遮蔽故障排除</translation>
+    </message>
+    <message>
+        <source>If FreeCAD crashes with ambient occlusion on, turn these off one at a time, Refine over several frames included, and report which one stops it.</source>
+        <translation>如果开启环境光遮蔽时 FreeCAD 崩溃，请逐一关闭这些选项（包括“多帧逐步细化”），并报告关闭哪一项后不再崩溃。</translation>
+    </message>
+    <message>
+        <source>Shade while a sketch is edited</source>
+        <translation>编辑草图时保持着色</translation>
+    </message>
+    <message>
+        <source>Off: the shading steps aside while a sketch is open for editing.</source>
+        <translation>关闭：编辑草图期间暂停着色。</translation>
+    </message>
+    <message>
+        <source>Keep edges and vertices unshaded</source>
+        <translation>不对边和顶点着色</translation>
+    </message>
+    <message>
+        <source>Draws the model&apos;s lines into a mask of their own. Off: lines are shaded too.</source>
+        <translation>将模型的线条绘制到单独的遮罩中。关闭：线条也会被着色。</translation>
+    </message>
+    <message>
+        <source>Share the 3D view&apos;s graphics cache</source>
+        <translation>共享 3D 视图的图形缓存</translation>
+    </message>
+    <message>
+        <source>Off: the shading&apos;s passes keep a cache of their own. Slower, and the shading may not show.</source>
+        <translation>关闭：着色的各渲染通道使用独立缓存。速度较慢，且着色可能不显示。</translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>更平滑的阴影，视图静止时持续改善。</translation>
     </message>

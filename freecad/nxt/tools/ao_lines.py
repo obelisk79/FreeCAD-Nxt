@@ -62,6 +62,11 @@ class LineMask:
         self.key: tuple[Any, ...] = ()
         self.version = -1
         self.size = (1, 1)
+        #: Troubleshooting: off, no paths are kept and nothing is drawn.
+        self.enabled = True
+        #: Whether the redraw shares its texture's GL cache context.
+        self.shared = True
+        self.context = coin.SoGLCacheContextElement.getUniqueCacheContext()
         self.node = coin.SoCallback()
         self.node.setCallback(self._render, None)
 
@@ -82,6 +87,16 @@ class LineMask:
             self.search()
         return self.node
 
+    def use(self, enabled: bool, shared: bool) -> None:
+        """Turn the mask on or off; on again, the lines are searched anew."""
+        self.shared = shared
+        if enabled == self.enabled:
+            return
+        self.enabled = enabled
+        self.version = -1
+        if not enabled:
+            self.paths.truncate(0)
+
     def refresh(self, version: int) -> None:
         """Search the lines again if the model changed (`version`)."""
         if version != self.version:
@@ -91,6 +106,8 @@ class LineMask:
     def search(self) -> None:
         from pivy import coin
         self.paths.truncate(0)
+        if not self.enabled:
+            return
         for name in LINE_TYPES:
             search = coin.SoSearchAction()
             search.setType(coin.SoType.fromName(name), True)
@@ -111,12 +128,14 @@ class LineMask:
     def _render(self, data: Any, action: Any) -> None:
         from pivy import coin
         render = coin.SoGLRenderAction.getClassTypeId()
-        if not self.paths.getLength() or not action.isOfType(render):
+        if not self.enabled or not self.paths.getLength() \
+                or not action.isOfType(render):
             return
         # pivy hands callbacks the base SoAction wrapper
         action = coin.cast(action, "SoGLRenderAction")
         redraw = coin.SoGLRenderAction(coin.SbViewportRegion(*self.size))
-        redraw.setCacheContext(action.getCacheContext())
+        redraw.setCacheContext(action.getCacheContext() if self.shared
+                               else self.context)
         gl = opengl.library()
         gl.glPushAttrib(GL_ALL_ATTRIB_BITS)
         for mode in (GL_PROJECTION, GL_MODELVIEW):

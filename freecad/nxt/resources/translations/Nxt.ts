@@ -977,6 +977,38 @@ Applied as you change it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Ambient occlusion troubleshooting</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>If FreeCAD crashes with ambient occlusion on, turn these off one at a time, Refine over several frames included, and report which one stops it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shade while a sketch is edited</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off: the shading steps aside while a sketch is open for editing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Keep edges and vertices unshaded</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Draws the model&apos;s lines into a mask of their own. Off: lines are shaded too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Share the 3D view&apos;s graphics cache</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Off: the shading&apos;s passes keep a cache of their own. Slower, and the shading may not show.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation type="unfinished"></translation>
     </message>

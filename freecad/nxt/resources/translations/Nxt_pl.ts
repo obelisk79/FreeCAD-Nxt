@@ -986,6 +986,38 @@ Stosowane od razu po zmianie.</translation>
         <translation>Dopracuj w kilku klatkach</translation>
     </message>
     <message>
+        <source>Ambient occlusion troubleshooting</source>
+        <translation>Rozwiązywanie problemów z okluzją otoczenia</translation>
+    </message>
+    <message>
+        <source>If FreeCAD crashes with ambient occlusion on, turn these off one at a time, Refine over several frames included, and report which one stops it.</source>
+        <translation>Jeśli FreeCAD ulega awarii przy włączonej okluzji otoczenia, wyłączaj te opcje pojedynczo, łącznie z „Dopracuj w kilku klatkach”, i zgłoś, która z nich temu zapobiega.</translation>
+    </message>
+    <message>
+        <source>Shade while a sketch is edited</source>
+        <translation>Cieniuj podczas edycji szkicu</translation>
+    </message>
+    <message>
+        <source>Off: the shading steps aside while a sketch is open for editing.</source>
+        <translation>Wyłączone: cieniowanie wstrzymuje się podczas edycji szkicu.</translation>
+    </message>
+    <message>
+        <source>Keep edges and vertices unshaded</source>
+        <translation>Nie cieniuj krawędzi i wierzchołków</translation>
+    </message>
+    <message>
+        <source>Draws the model&apos;s lines into a mask of their own. Off: lines are shaded too.</source>
+        <translation>Rysuje linie modelu we własnej masce. Wyłączone: linie też są cieniowane.</translation>
+    </message>
+    <message>
+        <source>Share the 3D view&apos;s graphics cache</source>
+        <translation>Współdziel pamięć podręczną grafiki widoku 3D</translation>
+    </message>
+    <message>
+        <source>Off: the shading&apos;s passes keep a cache of their own. Slower, and the shading may not show.</source>
+        <translation>Wyłączone: przebiegi cieniowania używają własnej pamięci podręcznej. Wolniej, a cieniowanie może się nie pokazać.</translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>Gładsze cieniowanie, które poprawia się, dopóki widok stoi w miejscu.</translation>
     </message>

@@ -268,7 +268,9 @@ class ClosedViewTests(unittest.TestCase):
         self.frame = mock.patch.object(ao_pipeline, "FramePass", Frame)
         self.frame.start()
         self.state.place(ao_pipeline.Effect(self.prepass, self.root),
-                         self.parent)
+                         self.parent,
+                         ao_pipeline.Look("medium", 0.8, 2.0, True),
+                         types.SimpleNamespace(settle=lambda: None))
 
     def tearDown(self) -> None:
         self.frame.stop()

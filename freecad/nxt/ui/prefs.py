@@ -30,11 +30,14 @@ _VIEW = frozenset({"RowDensity", "ReferenceChips", "UnderConstrainedMarks",
                    "HeaderMaxPercent", "HeaderMinWidth"})
 #: Settings the snapshot reads: changing one rebuilds it.
 _SNAPSHOT = frozenset({"PartLayout", "DependencyArrows"})
+#: Ambient occlusion's troubleshooting switches: each, off, takes one
+#: part of the effect out.
+DIAGNOSTICS = ("AOInSketchEdit", "AOLineMask", "AOSharedContext")
 #: The 3D views' ambient occlusion (tools/ambient_occlusion.py).
 OCCLUSION = ("AmbientOcclusion", "AOQuality", "AOIntensity", "AORadius",
              "AOSpread", "AOEdgeBlend",
              "AOTemporal", "AOWhileNavigating",
-             "AOResumeDelay")
+             "AOResumeDelay", *DIAGNOSTICS)
 
 #: Every value a choice setting may take, in the order it is offered.
 CHOICES: dict[str, tuple[str, ...]] = {
@@ -584,6 +587,7 @@ class NxtVisualizationPage:
         layout.addRow(self._needs)
         self._on.toggled.connect(self._follow_switch)
         outer.addWidget(box)
+        outer.addWidget(self._troubleshooting())
 
         reset = QtWidgets.QPushButton(
             translate("Nxt", "Reset to defaults"), self.form)
@@ -594,9 +598,42 @@ class NxtVisualizationPage:
         outer.addLayout(row)
         outer.addStretch(1)
 
+    def _troubleshooting(self) -> QtWidgets.QGroupBox:
+        """A switch for each part of the effect that could crash FreeCAD."""
+        box = QtWidgets.QGroupBox(
+            translate("Nxt", "Ambient occlusion troubleshooting"), self.form)
+        layout = QtWidgets.QVBoxLayout(box)
+        note = QtWidgets.QLabel(translate(
+            "Nxt", "If FreeCAD crashes with ambient occlusion on, turn "
+                   "these off one at a time, Refine over several frames "
+                   "included, and report which one stops it."), box)
+        note.setWordWrap(True)
+        layout.addWidget(note)
+        self._diagnostics: dict[str, QtWidgets.QCheckBox] = {}
+        for key, text, tip in (
+                ("AOInSketchEdit",
+                 translate("Nxt", "Shade while a sketch is edited"),
+                 translate("Nxt", "Off: the shading steps aside while a "
+                                  "sketch is open for editing.")),
+                ("AOLineMask",
+                 translate("Nxt", "Keep edges and vertices unshaded"),
+                 translate("Nxt", "Draws the model's lines into a mask of "
+                                  "their own. Off: lines are shaded too.")),
+                ("AOSharedContext",
+                 translate("Nxt", "Share the 3D view's graphics cache"),
+                 translate("Nxt", "Off: the shading's passes keep a cache "
+                                  "of their own. Slower, and the shading "
+                                  "may not show."))):
+            check = QtWidgets.QCheckBox(text, box)
+            check.setToolTip(tip)
+            layout.addWidget(check)
+            self._diagnostics[key] = check
+        return box
+
     def _follow_switch(self, on: bool) -> None:
         for field in (*self._choices.values(), self._intensity,
-                      self._radius, self._edge_blend, self._resume):
+                      self._radius, self._edge_blend, self._resume,
+                      *self._diagnostics.values()):
             field.setEnabled(on)
         self._follow_radius()
 
@@ -628,6 +665,8 @@ class NxtVisualizationPage:
         self._loading = False
         self._resume.setValue(int(value("AOResumeDelay")))
         self._temporal.setChecked(bool(value("AOTemporal")))
+        for key, check in self._diagnostics.items():
+            check.setChecked(bool(value(key)))
         self._follow_switch(self._on.isChecked())
 
     # FreeCAD calls these two by name.
@@ -644,6 +683,8 @@ class NxtVisualizationPage:
         settings.put("AOEdgeBlend", self._edge_blend.value())
         settings.put("AOResumeDelay", self._resume.value())
         settings.put("AOTemporal", self._temporal.isChecked())
+        for key, check in self._diagnostics.items():
+            settings.put(key, check.isChecked())
         try:
             apply(set(OCCLUSION))
         except Exception:  # noqa: BLE001 - called by FreeCAD's dialog

@@ -986,6 +986,38 @@ Appliqué dès que vous le modifiez.</translation>
         <translation>Affiner sur plusieurs images</translation>
     </message>
     <message>
+        <source>Ambient occlusion troubleshooting</source>
+        <translation>Dépannage de l&apos;occlusion ambiante</translation>
+    </message>
+    <message>
+        <source>If FreeCAD crashes with ambient occlusion on, turn these off one at a time, Refine over several frames included, and report which one stops it.</source>
+        <translation>Si FreeCAD plante avec l&apos;occlusion ambiante activée, désactivez ces options une par une, « Affiner sur plusieurs images » comprise, et signalez celle qui l&apos;évite.</translation>
+    </message>
+    <message>
+        <source>Shade while a sketch is edited</source>
+        <translation>Ombrer pendant l&apos;édition d&apos;une esquisse</translation>
+    </message>
+    <message>
+        <source>Off: the shading steps aside while a sketch is open for editing.</source>
+        <translation>Désactivé : l&apos;ombrage se retire pendant l&apos;édition d&apos;une esquisse.</translation>
+    </message>
+    <message>
+        <source>Keep edges and vertices unshaded</source>
+        <translation>Ne pas ombrer les arêtes et sommets</translation>
+    </message>
+    <message>
+        <source>Draws the model&apos;s lines into a mask of their own. Off: lines are shaded too.</source>
+        <translation>Dessine les lignes du modèle dans un masque dédié. Désactivé : les lignes sont aussi ombrées.</translation>
+    </message>
+    <message>
+        <source>Share the 3D view&apos;s graphics cache</source>
+        <translation>Partager le cache graphique de la vue 3D</translation>
+    </message>
+    <message>
+        <source>Off: the shading&apos;s passes keep a cache of their own. Slower, and the shading may not show.</source>
+        <translation>Désactivé : les passes de l&apos;ombrage ont leur propre cache. Plus lent, et l&apos;ombrage peut ne pas s&apos;afficher.</translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>Ombrage plus doux, qui s&apos;améliore tant que la vue reste immobile.</translation>
     </message>

@@ -986,6 +986,38 @@ Applicato mentre lo modifichi.</translation>
         <translation>Affina su più fotogrammi</translation>
     </message>
     <message>
+        <source>Ambient occlusion troubleshooting</source>
+        <translation>Risoluzione problemi dell&apos;occlusione ambientale</translation>
+    </message>
+    <message>
+        <source>If FreeCAD crashes with ambient occlusion on, turn these off one at a time, Refine over several frames included, and report which one stops it.</source>
+        <translation>Se FreeCAD si chiude con l&apos;occlusione ambientale attiva, disattiva queste opzioni una alla volta, inclusa «Affina su più fotogrammi», e segnala quale lo impedisce.</translation>
+    </message>
+    <message>
+        <source>Shade while a sketch is edited</source>
+        <translation>Ombreggia durante la modifica di uno schizzo</translation>
+    </message>
+    <message>
+        <source>Off: the shading steps aside while a sketch is open for editing.</source>
+        <translation>Disattivato: l&apos;ombreggiatura si sospende mentre uno schizzo è in modifica.</translation>
+    </message>
+    <message>
+        <source>Keep edges and vertices unshaded</source>
+        <translation>Non ombreggiare spigoli e vertici</translation>
+    </message>
+    <message>
+        <source>Draws the model&apos;s lines into a mask of their own. Off: lines are shaded too.</source>
+        <translation>Disegna le linee del modello in una maschera propria. Disattivato: anche le linee vengono ombreggiate.</translation>
+    </message>
+    <message>
+        <source>Share the 3D view&apos;s graphics cache</source>
+        <translation>Condividi la cache grafica della vista 3D</translation>
+    </message>
+    <message>
+        <source>Off: the shading&apos;s passes keep a cache of their own. Slower, and the shading may not show.</source>
+        <translation>Disattivato: i passaggi dell&apos;ombreggiatura usano una cache propria. Più lento, e l&apos;ombreggiatura potrebbe non comparire.</translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>Ombreggiatura più morbida, che migliora finché la vista resta ferma.</translation>
     </message>

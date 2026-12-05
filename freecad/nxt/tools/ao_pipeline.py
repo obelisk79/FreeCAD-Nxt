@@ -34,6 +34,7 @@ for while the camera moves.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -107,6 +108,11 @@ class Look:
     #: FreeCAD's line width and point size, plus a margin, in pixels.
     line_px: float = 2.0
     point_px: float = 2.0
+    #: Troubleshooting (preferences): each, off, takes one mechanism out,
+    #: to find one that crashes FreeCAD on some systems. The lines' mask;
+    #: the prepass's render action sharing the view's GL cache context.
+    line_mask: bool = True
+    shared_context: bool = True
 
 
 DEPTH_VERTEX = """#version 120
@@ -745,12 +751,23 @@ class FramePass:
     a render action of its own, sharing the view's GL cache context, so
     the textures' GL objects are the ones the composite binds later in
     the frame. GL attributes and matrices are restored after it.
+
+    A texture whose scene changed renders wherever it is next drawn: in
+    the composite, that is inside the view's own traversal, where its
+    queued paths replay from the wrong root and crash FreeCAD in sketch
+    edit (#276). So the model's changes reach the textures only here, at
+    the frame's start, through `before`.
     """
 
     def __init__(self) -> None:
         from pivy import coin
         self.prepass: Any = None
         self.action: Any = None
+        #: Whether the action shares the view's GL cache context.
+        self.shared = True
+        #: Called first in each frame: passes the model's changes on.
+        self.before: Callable[[], None] | None = None
+        self.context = coin.SoGLCacheContextElement.getUniqueCacheContext()
         self.node = coin.SoCallback()
         self.node.setCallback(self._render, None)
 
@@ -767,6 +784,8 @@ class FramePass:
         render = coin.SoGLRenderAction.getClassTypeId()
         if self.prepass is None or not action.isOfType(render):
             return
+        if self.before is not None:
+            self.before()
         # pivy hands callbacks the base SoAction wrapper
         action = coin.cast(action, "SoGLRenderAction")
         region = action.getViewportRegion()
@@ -774,7 +793,8 @@ class FramePass:
             self.action = coin.SoGLRenderAction(region)
         else:
             self.action.setViewportRegion(region)
-        self.action.setCacheContext(action.getCacheContext())
+        self.action.setCacheContext(action.getCacheContext() if self.shared
+                                    else self.context)
         gl = opengl.library()
         gl.glPushAttrib(GL_ALL_ATTRIB_BITS)
         for mode in (GL_PROJECTION, GL_MODELVIEW):

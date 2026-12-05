@@ -26,6 +26,7 @@ from ..core.qt import QtCore
 from . import ao_lines, ao_pipeline, ao_temporal
 
 VIEW_TYPE = "Gui::View3DInventor"
+SKETCH_TYPE = "Sketcher::SketchObject"
 SELECTION_ROOT = "SoFCUnifiedSelection"
 #: Children of the selection root that are not the model: FreeCAD's
 #: on-top selection, edit mode and dimensions stay clear of the effect.
@@ -87,7 +88,9 @@ def look(get: Callable[[str], Any], radius: float) -> ao_pipeline.Look:
         intensity=float(get("AOIntensity")),
         radius=radius,
         temporal=bool(get("AOTemporal")) and ao_temporal.available(),
-        line_px=line_px, point_px=point_px)
+        line_px=line_px, point_px=point_px,
+        line_mask=bool(get("AOLineMask")),
+        shared_context=bool(get("AOSharedContext")))
 
 
 def address(node: Any) -> int:
@@ -133,6 +136,15 @@ def _selection_and_parent(view: Any) -> tuple[Any, Any]:
     return path.getTail(), path.getNodeFromTail(1)
 
 
+def _sketch_in_edit(doc: Any) -> bool:
+    """Whether a sketch of `doc` is being edited."""
+    with contextlib.suppress(Exception):
+        editing: Any = Gui.getDocument(doc.Name).getInEdit()
+        return editing is not None and editing.Object.isDerivedFrom(
+            SKETCH_TYPE)
+    return False
+
+
 def _model_roots(selection: Any) -> list[Any]:
     roots = []
     for i in range(selection.getNumChildren()):
@@ -170,6 +182,11 @@ class Mirror:
         from pivy import coin
         self.group = coin.SoGroup()
         self.group.ref()
+        # Sealed: the model's changes reach the effect's textures only at
+        # a frame's start (settle), never mid-frame (FramePass).
+        self.group.enableNotify(False)
+        #: The model roots and their node ids when last passed on.
+        self.mark: tuple[tuple[int, int], ...] | None = None
         self.stale = True
         #: The model's diagonal, measured once until the model changes.
         self.diagonal: float | None = None
@@ -185,6 +202,21 @@ class Mirror:
             for node in roots:
                 self.group.addChild(node)
         self.stale = False
+
+    def settle(self) -> None:
+        """Pass the model's changes on to the textures, if it changed.
+
+        A root's node id changes with any change beneath it.
+        """
+        mark = tuple((address(child), child.getNodeId())
+                     for child in (self.group.getChild(i) for i in range(
+                         self.group.getNumChildren())))
+        if mark == self.mark:
+            return
+        self.mark = mark
+        self.group.enableNotify(True)
+        self.group.touch()
+        self.group.enableNotify(False)
 
     def measured_diagonal(self, view: Any) -> float:
         if self.diagonal is None:
@@ -310,11 +342,14 @@ class ViewState:
             if levels.whichChild.getValue() != level:
                 levels.whichChild = level
 
-    def place(self, effect: ao_pipeline.Effect, parent: Any) -> None:
+    def place(self, effect: ao_pipeline.Effect, parent: Any,
+              look: ao_pipeline.Look, mirror: Mirror) -> None:
         """Put the composite after the selection root, the prepass first."""
         self.take_down()
         if self.frame is None:
             self.frame = ao_pipeline.FramePass()
+        self.frame.shared = look.shared_context
+        self.frame.before = mirror.settle
         effect.composite.ref()
         parent.addChild(effect.composite)
         parent.insertChild(self.frame.node, 0)
@@ -337,6 +372,7 @@ class ViewState:
                     self.parent.removeChild(index)
         if self.frame is not None:
             self.frame.show(None)
+            self.frame.before = None
         self.effect.composite.unref()
         self.effect = None
         self.parent = None
@@ -377,6 +413,21 @@ class _Observer:
         self.owner.forget(doc.Name)
 
 
+class _EditObserver:
+    """Edit mode starting and ending: the effect may step aside for it."""
+
+    def __init__(self, owner: AmbientOcclusion) -> None:
+        self.owner = owner
+
+    def slotInEdit(self, _view_provider: Any) -> None:  # noqa: N802
+        if not settings.get("AOInSketchEdit"):
+            self.owner.sync()
+
+    def slotResetEdit(self, _view_provider: Any) -> None:  # noqa: N802
+        if not settings.get("AOInSketchEdit"):
+            self.owner.sync()
+
+
 class AmbientOcclusion(QtCore.QObject):
     """The effect in every 3D view, for as long as it is switched on."""
 
@@ -385,6 +436,7 @@ class AmbientOcclusion(QtCore.QObject):
         self.mirrors: dict[str, Mirror] = {}
         self.views: dict[int, ViewState] = {}
         self.observer: _Observer | None = None
+        self.edit_observer = _EditObserver(self)
         #: Views whose update failed once: reported, not every poll.
         self.failed: set[int] = set()
         self.poll = QtCore.QTimer(self)
@@ -394,6 +446,7 @@ class AmbientOcclusion(QtCore.QObject):
     def install(self) -> None:
         self.observer = _Observer(self)
         App.addDocumentObserver(self.observer)
+        Gui.addDocumentObserver(self.edit_observer)
         self.poll.start()
         self.sync()
 
@@ -403,6 +456,8 @@ class AmbientOcclusion(QtCore.QObject):
             with contextlib.suppress(Exception):
                 App.removeDocumentObserver(self.observer)
             self.observer = None
+        with contextlib.suppress(Exception):
+            Gui.removeDocumentObserver(self.edit_observer)
         for state in self.views.values():
             state.release(view_alive=True)
         for mirror in self.mirrors.values():
@@ -434,9 +489,11 @@ class AmbientOcclusion(QtCore.QObject):
         """
         for name, mirror in self.mirrors.items():
             if doc_name is None or name == doc_name:
-                mirror.group.touch()
+                mirror.mark = None
         for state in self.views.values():
             state.resources.reset()
+            if state.frame is not None:
+                state.frame.node.touch()        # a frame, to settle in
 
     def forget(self, doc_name: str) -> None:
         mirror = self.mirrors.pop(doc_name, None)
@@ -482,6 +539,9 @@ class AmbientOcclusion(QtCore.QObject):
             state = self.views[key] = ViewState(view, self)
         camera = view.getCameraNode()
         state.follow(camera)
+        if not settings.get("AOInSketchEdit") and _sketch_in_edit(doc):
+            state.take_down()
+            return
         width, height = _viewport(view)
         radius = float(settings.get("AORadius")) or auto_radius(
             mirror.measured_diagonal(view), float(settings.get("AOSpread")))
@@ -490,6 +550,7 @@ class AmbientOcclusion(QtCore.QObject):
             return
         wanted = look(settings.get, radius)
         lines = state.resources.lines
+        lines.use(wanted.line_mask, wanted.shared_context)
         lines.refresh(mirror.version)
         state.resources.set_edge_blend(float(settings.get("AOEdgeBlend")))
         signed = ao_pipeline.signature(width, height, address(camera),
@@ -502,4 +563,4 @@ class AmbientOcclusion(QtCore.QObject):
         state.place(ao_pipeline.build(width, height, camera, mirror.group,
                                       mask_key, wanted, state.resources,
                                       signed),
-                    parent)
+                    parent, wanted, mirror)

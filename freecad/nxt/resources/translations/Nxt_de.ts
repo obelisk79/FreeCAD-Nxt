@@ -986,6 +986,38 @@ Wird beim Ändern sofort angewendet.</translation>
         <translation>Über mehrere Bilder verfeinern</translation>
     </message>
     <message>
+        <source>Ambient occlusion troubleshooting</source>
+        <translation>Fehlerbehebung Umgebungsverdeckung</translation>
+    </message>
+    <message>
+        <source>If FreeCAD crashes with ambient occlusion on, turn these off one at a time, Refine over several frames included, and report which one stops it.</source>
+        <translation>Stürzt FreeCAD mit eingeschalteter Umgebungsverdeckung ab, diese Optionen einzeln ausschalten, einschließlich „Über mehrere Bilder verfeinern“, und melden, welche den Absturz verhindert.</translation>
+    </message>
+    <message>
+        <source>Shade while a sketch is edited</source>
+        <translation>Beim Bearbeiten einer Skizze schattieren</translation>
+    </message>
+    <message>
+        <source>Off: the shading steps aside while a sketch is open for editing.</source>
+        <translation>Aus: Die Schattierung pausiert, solange eine Skizze bearbeitet wird.</translation>
+    </message>
+    <message>
+        <source>Keep edges and vertices unshaded</source>
+        <translation>Kanten und Punkte nicht schattieren</translation>
+    </message>
+    <message>
+        <source>Draws the model&apos;s lines into a mask of their own. Off: lines are shaded too.</source>
+        <translation>Zeichnet die Linien des Modells in eine eigene Maske. Aus: Linien werden mitschattiert.</translation>
+    </message>
+    <message>
+        <source>Share the 3D view&apos;s graphics cache</source>
+        <translation>Grafik-Cache der 3D-Ansicht mitnutzen</translation>
+    </message>
+    <message>
+        <source>Off: the shading&apos;s passes keep a cache of their own. Slower, and the shading may not show.</source>
+        <translation>Aus: Die Durchgänge der Schattierung nutzen einen eigenen Cache. Langsamer, und die Schattierung erscheint eventuell nicht.</translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>Weichere Schattierung, die sich verbessert, solange die Ansicht stillsteht.</translation>
     </message>

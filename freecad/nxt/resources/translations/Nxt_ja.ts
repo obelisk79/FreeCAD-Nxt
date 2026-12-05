@@ -986,6 +986,38 @@ Applied as you change it.</source>
         <translation>複数フレームで精細化</translation>
     </message>
     <message>
+        <source>Ambient occlusion troubleshooting</source>
+        <translation>アンビエントオクルージョンのトラブルシューティング</translation>
+    </message>
+    <message>
+        <source>If FreeCAD crashes with ambient occlusion on, turn these off one at a time, Refine over several frames included, and report which one stops it.</source>
+        <translation>アンビエントオクルージョンを有効にすると FreeCAD がクラッシュする場合は、「複数フレームで精細化」を含め、これらを1つずつオフにして、どれでクラッシュが止まるか報告してください。</translation>
+    </message>
+    <message>
+        <source>Shade while a sketch is edited</source>
+        <translation>スケッチ編集中もシェーディングする</translation>
+    </message>
+    <message>
+        <source>Off: the shading steps aside while a sketch is open for editing.</source>
+        <translation>オフ: スケッチ編集中はシェーディングを停止します。</translation>
+    </message>
+    <message>
+        <source>Keep edges and vertices unshaded</source>
+        <translation>エッジと頂点をシェーディングしない</translation>
+    </message>
+    <message>
+        <source>Draws the model&apos;s lines into a mask of their own. Off: lines are shaded too.</source>
+        <translation>モデルの線を専用のマスクに描画します。オフ: 線もシェーディングされます。</translation>
+    </message>
+    <message>
+        <source>Share the 3D view&apos;s graphics cache</source>
+        <translation>3D ビューのグラフィックキャッシュを共有する</translation>
+    </message>
+    <message>
+        <source>Off: the shading&apos;s passes keep a cache of their own. Slower, and the shading may not show.</source>
+        <translation>オフ: シェーディングのパスが専用のキャッシュを使います。遅くなり、シェーディングが表示されない場合があります。</translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>より滑らかな陰影。ビューが静止している間、改善し続けます。</translation>
     </message>

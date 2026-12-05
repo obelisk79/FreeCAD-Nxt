@@ -986,6 +986,38 @@ Applied as you change it.</source>
         <translation>Уточнять за несколько кадров</translation>
     </message>
     <message>
+        <source>Ambient occlusion troubleshooting</source>
+        <translation>Устранение неполадок фонового затенения</translation>
+    </message>
+    <message>
+        <source>If FreeCAD crashes with ambient occlusion on, turn these off one at a time, Refine over several frames included, and report which one stops it.</source>
+        <translation>Если FreeCAD аварийно завершается при включённом фоновом затенении, отключайте эти параметры по одному, включая «Уточнять за несколько кадров», и сообщите, какой из них устраняет сбой.</translation>
+    </message>
+    <message>
+        <source>Shade while a sketch is edited</source>
+        <translation>Затенять при редактировании эскиза</translation>
+    </message>
+    <message>
+        <source>Off: the shading steps aside while a sketch is open for editing.</source>
+        <translation>Выкл.: затенение отключается на время редактирования эскиза.</translation>
+    </message>
+    <message>
+        <source>Keep edges and vertices unshaded</source>
+        <translation>Не затенять рёбра и вершины</translation>
+    </message>
+    <message>
+        <source>Draws the model&apos;s lines into a mask of their own. Off: lines are shaded too.</source>
+        <translation>Рисует линии модели в отдельную маску. Выкл.: линии тоже затеняются.</translation>
+    </message>
+    <message>
+        <source>Share the 3D view&apos;s graphics cache</source>
+        <translation>Использовать общий графический кэш 3D-вида</translation>
+    </message>
+    <message>
+        <source>Off: the shading&apos;s passes keep a cache of their own. Slower, and the shading may not show.</source>
+        <translation>Выкл.: проходы затенения используют собственный кэш. Медленнее, и затенение может не отображаться.</translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>Более мягкое затенение, которое улучшается, пока вид неподвижен.</translation>
     </message>
