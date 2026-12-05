@@ -2758,12 +2758,26 @@ def _inside_near(edge: Any, point: App.Vector, radius: float) -> App.Vector:
 
     Where a stop is met; the side of it the edge runs on.
     """
-    at = edge.Curve.parameter(point)
     first, last = edge.FirstParameter, edge.LastParameter
-    at = min(max(at, first), last)
+    at = _edge_parameter(edge, point)
     step = (last - first) * min(0.25, radius / max(edge.Length, 1e-9))
     inward = at + step if at - first < last - at else at - step
     return edge.valueAt(inward)
+
+
+def _edge_parameter(edge: Any, point: App.Vector) -> float:
+    """The curve's parameter at `point`, within the edge's own range.
+
+    A periodic curve gives it modulo its period, which can fall outside
+    the edge's range at its far end.
+    """
+    first, last = edge.FirstParameter, edge.LastParameter
+    at = float(edge.Curve.parameter(point))
+    if edge.Curve.isPeriodic():
+        period = float(edge.Curve.period())
+        at = min((at + turns * period for turns in (-1, 0, 1)),
+                 key=lambda u: max(first - u, u - last, 0.0))
+    return min(max(at, first), last)
 
 
 def _mitre(shape: Any, edge: Any, at: App.Vector
