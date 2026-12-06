@@ -2,7 +2,7 @@
 
 # Nxt
 
-**A modern, fluid interface for FreeCAD, built on Qt Quick.**
+**A modern, user-experience for FreeCAD, built on Qt Quick.**
 
 [![Checks](https://github.com/obelisk79/FreeCAD-Nxt/actions/workflows/checks.yml/badge.svg)](https://github.com/obelisk79/FreeCAD-Nxt/actions/workflows/checks.yml)
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/K4H827QS0N)
