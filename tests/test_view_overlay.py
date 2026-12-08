@@ -202,6 +202,24 @@ class OverlayTests(unittest.TestCase):
         self.send(QtCore.QEvent(E.Hide), to=self.host)
         self.assertEqual(parked, [True])
 
+    def test_suspend_hides_the_panel_and_brings_it_back(self) -> None:
+        self.host.show()
+        self.panel.show()
+        self.overlay.suspend(True)
+        self.assertFalse(self.panel.isVisible())
+        self.overlay.suspend(False)
+        self.assertTrue(self.panel.isVisible())
+        self.host.hide()
+
+    def test_suspend_keeps_a_panel_the_user_hid_hidden(self) -> None:
+        self.host.show()
+        self.overlay._shown = False
+        self.panel.hide()
+        self.overlay.suspend(True)
+        self.overlay.suspend(False)
+        self.assertFalse(self.panel.isVisible())
+        self.host.hide()
+
     def test_a_release_in_the_view_ends_any_press(self) -> None:
         self.overlay._owning = self.overlay._passing = True
         self.send(mouse(E.MouseButtonRelease, 5, 5), to=self.host)

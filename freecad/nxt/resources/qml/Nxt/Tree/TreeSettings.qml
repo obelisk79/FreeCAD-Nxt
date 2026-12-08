@@ -37,7 +37,7 @@ Popup {
 
             Text {
                 id: heading
-                text: qsTr("Tree settings")
+                text: qsTr("Nxt Quick Settings")
                 font.pixelSize: theme.fontSmall
                 font.bold: true
                 color: theme.text

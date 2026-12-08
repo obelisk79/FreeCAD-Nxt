@@ -9,7 +9,8 @@ automatic radius stale. A sensor on each camera pauses the effect, or
 drops it to its Interactive level, while the view is navigated.
 
 The depth pass draws the view providers' roots (a "mirror" group per
-document), never FreeCAD's on-top or editing roots.
+document), never FreeCAD's on-top or editing roots, and leaves out of
+them what ao_scene.py names.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import FreeCADGui as Gui
 
 from ..core import log, settings
 from ..core.qt import QtCore
-from . import ao_lines, ao_pipeline, ao_temporal
+from . import ao_lines, ao_pipeline, ao_scene, ao_temporal
 
 VIEW_TYPE = "Gui::View3DInventor"
 SKETCH_TYPE = "Sketcher::SketchObject"
@@ -192,9 +193,10 @@ class Mirror:
         self.diagonal: float | None = None
         #: Bumped by every change to the model: its lines move too.
         self.version = 0
+        self._drawn = ao_scene.Drawn(coin, address)
 
     def refresh(self, selection: Any) -> None:
-        roots = _model_roots(selection)
+        roots = self._drawn.of(_model_roots(selection))
         current = [self.group.getChild(i)
                    for i in range(self.group.getNumChildren())]
         if [address(n) for n in current] != [address(n) for n in roots]:
@@ -234,6 +236,7 @@ class Mirror:
     def release(self) -> None:
         self.group.removeAllChildren()
         self.group.unref()
+        self._drawn.clear()
 
 
 class ViewResources:

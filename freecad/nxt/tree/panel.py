@@ -206,6 +206,8 @@ class ModelPanel(QtWidgets.QDockWidget):
         self._host_overlay_attempts = 0
         self._restoring = True   # suppress writes while applying saved state
         self._view_overlay: Any = None   # Nxt's own overlay, when used
+        #: Hidden by suspend() while it showed: shown again by it.
+        self._suspended_shown = False
         self._wants_view_overlay = False
 
         # Owned timers: a static singleShot outlives the dock on reload.
@@ -316,6 +318,24 @@ class ModelPanel(QtWidgets.QDockWidget):
                           overlay)
         view.setClearColor(QtGui.QColor(0, 0, 0, 0) if overlay
                            else self._theme.background)
+
+    def suspend(self, on: bool) -> None:
+        """Take the panel out of sight for a while (toolbar edit mode).
+
+        In Nxt's overlay the panel's view hides; docked, or in FreeCAD's
+        overlay, the dock does. `on` False brings back what was hidden.
+        """
+        if self.in_view_overlay():
+            self._view_overlay.suspend(on)
+            return
+        if on:
+            if self.isVisible():
+                self._suspended_shown = True
+                self.hide()
+        elif self._suspended_shown:
+            self._suspended_shown = False
+            self.show()
+            self.raise_()
 
     def set_overlay(self, on: bool) -> None:
         """Switch overlay painting; the dock placement is left alone."""
@@ -519,9 +539,10 @@ class ModelPanel(QtWidgets.QDockWidget):
     def _flush_save(self) -> None:
         try:
             # In Nxt's overlay the dock is hidden; the panel may show.
-            settings_mod.put("Visible", self.isVisible() or (
-                self._view_overlay is not None
-                and self._view_overlay.shown()))
+            settings_mod.put("Visible", self.isVisible()
+                             or self._suspended_shown or (
+                                 self._view_overlay is not None
+                                 and self._view_overlay.shown()))
             settings_mod.put("ViewOverlay", self.in_view_overlay())
             settings_mod.put("Floating", self.isFloating())
             settings_mod.put("Overlay", self.overlay())
@@ -797,6 +818,13 @@ def restore() -> None:
 def hide() -> None:
     if _panel is not None:
         _panel.hide()
+
+
+def suspend(on: bool) -> None:
+    """Hide the panel for a while (toolbar edit mode), or bring it back."""
+    if _panel is not None:
+        with contextlib.suppress(RuntimeError):
+            _panel.suspend(on)
 
 
 def close() -> None:

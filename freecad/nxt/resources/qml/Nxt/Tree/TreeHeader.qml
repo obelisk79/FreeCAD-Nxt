@@ -218,7 +218,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
         anchors.rightMargin: 6
-        tip: qsTr("Tree settings")
+        tip: qsTr("Nxt Quick Settings")
         highlighted: header.settingsOpen
         iconScale: 0.7
         paint: Glyphs.gear

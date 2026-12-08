@@ -107,6 +107,8 @@ class ViewOverlay(QtCore.QObject):
         #: Whether the user has the panel showing; the dock itself stays
         #: hidden, so its menu entry is kept in step by hand.
         self._shown = True
+        #: Hidden for a while (toolbar edit mode), whatever the user chose.
+        self._suspended = False
         #: Explicitly hidden parent for the panel while no 3D view shows,
         #: so a workbench switch showing the dock cannot reveal it.
         self._shelf = QtWidgets.QWidget(dock)
@@ -332,7 +334,7 @@ class ViewOverlay(QtCore.QObject):
         self._passing = False
         self._owning = False
         self._place()
-        view.setVisible(self._shown)
+        view.setVisible(self._shown and not self._suspended)
         view.raise_()
         self._dock._release_timer.start()
 
@@ -353,12 +355,24 @@ class ViewOverlay(QtCore.QObject):
         self._shown = on
         view = self._dock._view
         if widgets.alive(view) and not self._parked:
-            view.setVisible(on)
-            if on:
+            view.setVisible(on and not self._suspended)
+            if on and not self._suspended:
                 view.raise_()
         # Qt shows or hides the dock for the entry too: undone next turn.
         self._rehide.start()
         self._dock.save_state()
+
+    def suspend(self, on: bool) -> None:
+        """Hide the panel for a while, or bring it back as the user had it.
+
+        Not the user's choice: nothing is saved, the menu entry is kept.
+        """
+        self._suspended = on
+        view = self._dock._view
+        if widgets.alive(view) and not self._parked:
+            view.setVisible(self._shown and not on)
+            if self._shown and not on:
+                view.raise_()
 
     def _place(self) -> None:
         view = self._dock._view

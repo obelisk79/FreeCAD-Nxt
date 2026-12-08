@@ -158,11 +158,25 @@ void main() {
 }
 """
 
+# Coin filters scene textures linearly, with anisotropic filtering: a
+# sparse read at an edge then mixes two surfaces into a depth on neither
+# (dotted occlusion along edges, by driver). Level 0 read at texel
+# centres mixes nothing. After ShowRoom's FRAGMENT_HEADER.
+TEXEL_READ = """#version 120
+#extension GL_ARB_shader_texture_lod : enable
+vec4 texel(sampler2D tex, vec2 uv) {
+#ifdef GL_ARB_shader_texture_lod
+    return texture2DLod(tex, uv, 0.0);
+#else
+    return texture2D(tex, uv);
+#endif
+}
+"""
+
 # Samples snap to texel centres, which moves them off their slice; on a
 # sloped face such a point sits above the true horizon and fakes
 # occlusion, so each offset is projected back into the slice plane.
-GTAO_FRAGMENT = """#version 120
-#define DT_DIRS %(dirs)d
+GTAO_FRAGMENT = TEXEL_READ + """#define DT_DIRS %(dirs)d
 #define DT_STEPS %(steps)d
 #define DT_PI 3.14159265
 #define DT_HALF_PI 1.57079633
@@ -199,7 +213,7 @@ float horizon(vec2 uv, vec2 dir, vec3 C, vec3 V, vec3 axis,
         float t = (float(j) + jitter) / float(DT_STEPS);
         t = minT + (1.0 - minT) * t * t;
         vec2 quv = snap(uv + dir * t);
-        vec4 q = texture2D(dt_depthTex, quv);
+        vec4 q = texel(dt_depthTex, quv);
         vec3 S = eyePos(quv, q.r) - C;
         S -= axis * dot(S, axis);
         float ll = dot(S, S);
@@ -213,7 +227,7 @@ float horizon(vec2 uv, vec2 dir, vec3 C, vec3 V, vec3 axis,
 
 void main() {
     vec2 cuv = snap(dt_uv);
-    vec4 c = texture2D(dt_depthTex, cuv);
+    vec4 c = texel(dt_depthTex, cuv);
     if (dot(c.gba, c.gba) < 0.5) {
         gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0);
         return;
@@ -274,14 +288,13 @@ void main() {
 }
 """
 
-BLUR_FRAGMENT = """#version 120
-uniform sampler2D dt_aoTex;
+BLUR_FRAGMENT = TEXEL_READ + """uniform sampler2D dt_aoTex;
 uniform vec2 dt_aoTexel;
 uniform float dt_radius;
 varying vec2 dt_uv;
 
 void main() {
-    vec4 c = texture2D(dt_aoTex, dt_uv);
+    vec4 c = texel(dt_aoTex, dt_uv);
     if (c.b < 0.5) { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); return; }
     float inv = 1.0 / dt_radius;
     float sum = 0.0;
@@ -290,7 +303,7 @@ void main() {
         for (int y = -2; y < 2; y++) {
             vec2 uv = clamp(dt_uv + vec2(float(x), float(y)) * dt_aoTexel,
                             0.5 * dt_aoTexel, 1.0 - 0.5 * dt_aoTexel);
-            vec4 s = texture2D(dt_aoTex, uv);
+            vec4 s = texel(dt_aoTex, uv);
             float w = step(0.5, s.b)
                       * max(0.0, 1.0 - abs(s.g - c.g) * inv) + 1e-4;
             sum += w * s.r;
@@ -301,8 +314,7 @@ void main() {
 }
 """
 
-COMPOSITE_FRAGMENT = """#version 120
-uniform sampler2D dt_aoTex;
+COMPOSITE_FRAGMENT = TEXEL_READ + """uniform sampler2D dt_aoTex;
 uniform sampler2D dt_depthTex;
 uniform sampler2D dt_maskTex;  // the model's lines: a = 1, r = depth
 uniform vec2 dt_aoSize;
@@ -315,13 +327,13 @@ varying vec2 dt_uv;
 
 // 1 where a seen line or point covers the mask texel at `uv`
 float line(vec2 uv, float z) {
-    vec4 m = texture2D(dt_maskTex, uv);
+    vec4 m = texel(dt_maskTex, uv);
     return step(0.5, m.a) * step(m.r, z + dt_maskTolerance);
 }
 
 void main() {
     vec2 duv = (floor(dt_uv * dt_depthSize) + 0.5) / dt_depthSize;
-    vec4 d = texture2D(dt_depthTex, duv);
+    vec4 d = texel(dt_depthTex, duv);
     if (dot(d.gba, d.gba) < 0.5) discard;
     float z = d.r;
     // a 3x3 tent over the mask (centre 1/4, sides 1/8, corners 1/16):
@@ -350,7 +362,7 @@ void main() {
             vec2 o = vec2(float(x), float(y));
             vec2 uv = clamp((base + o + 0.5) / dt_aoSize,
                             half_texel, 1.0 - half_texel);
-            vec4 s = texture2D(dt_aoTex, uv);
+            vec4 s = texel(dt_aoTex, uv);
             vec2 b = mix(1.0 - f, f, o);
             float depth_w = step(0.5, s.b)
                             * max(0.0, 1.0 - abs(s.g - z) * inv) + 1e-3;

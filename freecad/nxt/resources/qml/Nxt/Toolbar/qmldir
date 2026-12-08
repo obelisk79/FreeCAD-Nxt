@@ -7,3 +7,5 @@ CommandDrawer 1.0 CommandDrawer.qml
 GroupEditor 1.0 GroupEditor.qml
 StripBreak 1.0 StripBreak.qml
 SizeStepper 1.0 SizeStepper.qml
+EditPanel 1.0 EditPanel.qml
+CommandSearch 1.0 CommandSearch.qml

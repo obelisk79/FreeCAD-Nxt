@@ -70,6 +70,31 @@ def _button(entry: Entry, size: int) -> dict[str, Any]:
 #: How FreeCAD's workbench selector looks, by its preference.
 TABS = "tabs"
 COMBO = "combo"
+#: FreeCAD's preference for the selector's look: 0 a combo box, 1 tabs.
+#: FreeCAD reads it only as it builds its toolbars (a restart); the strip
+#: draws whichever it names now, from either widget.
+SELECTOR_PARAMS = "User parameter:BaseApp/Preferences/Workbenches"
+SELECTOR_TYPE = "WorkbenchSelectorType"
+
+
+def selector_style() -> str | None:
+    """The look FreeCAD's preference asks for; None outside FreeCAD."""
+    try:
+        import FreeCAD as App
+        kind = App.ParamGet(SELECTOR_PARAMS).GetInt(SELECTOR_TYPE, 0)
+    except Exception:  # noqa: BLE001 - no FreeCAD
+        return None
+    return TABS if kind == 1 else COMBO
+
+
+def is_workbench_selector(widget: Any) -> bool:
+    """Whether `widget` is (in) FreeCAD's workbench selector."""
+    while widget is not None:
+        name = widget.metaObject().className()
+        if "WorkbenchTabWidget" in name or "WorkbenchComboBox" in name:
+            return True
+        widget = widget.parentWidget()
+    return False
 
 
 def choice_at(chooser: Any, index: int) -> tuple[Any, str]:
@@ -97,11 +122,12 @@ def _choice(entry: Entry, size: int) -> dict[str, Any]:
     for index in range(chooser.count()):
         icon, text = choice_at(chooser, index)
         choices.append({"text": text, "icon": icons.url(icon, size)})
+    own = TABS if isinstance(chooser, QtWidgets.QTabBar) else COMBO
+    style = (selector_style() or own) if is_workbench_selector(chooser) \
+        else own
     return {"enabled": chooser.isEnabled(), "choices": choices,
-            "current": chooser.currentIndex(),
-            "style": TABS if isinstance(chooser, QtWidgets.QTabBar)
-            else COMBO,
-            "more": more_button(entry) is not None}
+            "current": chooser.currentIndex(), "style": style,
+            "more": style == TABS and more_button(entry) is not None}
 
 
 def last_member(entry: Entry) -> Entry | None:
@@ -125,9 +151,13 @@ def _group(entry: Entry, size: int) -> dict[str, Any]:
             "members": len(entry.members)}
 
 
+def _search(_entry: Entry, _size: int) -> dict[str, Any]:
+    return {"enabled": True}
+
+
 _DESCRIBE: dict[Kind, Callable[[Entry, int], dict[str, Any]]] = {
     Kind.COMMAND: _command, Kind.BUTTON: _button, Kind.CHOICE: _choice,
-    Kind.GROUP: _group,
+    Kind.GROUP: _group, Kind.SEARCH: _search,
 }
 
 
@@ -343,6 +373,8 @@ class CatalogModel(QtCore.QAbstractListModel):
                 self.dataChanged.emit(index, index)
 
     def _icon(self, command: Any) -> str:
+        if getattr(command, "cached", False):
+            return str(getattr(command, "icon_url", ""))
         url = self._icon_urls.get(command.key)
         if url is None:
             url = icons.url(self._icon_of(command.key, command.pixmap),

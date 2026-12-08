@@ -13,13 +13,15 @@ After each frame a one-shot sensor bumps the occlusion shader's
 moves, the history adds them up (the per-frame budget is small, see
 ao_pipeline.TEMPORAL_QUALITY); once it stops, only the AO passes
 re-render, with new noise, until STILL_FRAMES frames have refined it.
+
+The GL goes through rawgl.py: PySide6's QtOpenGL, else PyOpenGL.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from ..core import pyopengl
+from ..core import pyopengl, rawgl
 
 #: Frames of history while the camera moves: more is smoother but lags.
 MOVING_MAX = 4.0
@@ -34,8 +36,6 @@ TOLERANCE_OF_RADIUS = 0.1
 #: How close two camera matrices must be to count as "not moving".
 MATRIX_RTOL = 1e-6
 MATRIX_ATOL = 1e-7
-UNIFORMS = ("dt_cur", "dt_hist", "dt_invView", "dt_prevView",
-            "dt_prevProj", "dt_proj", "dt_maxCount", "dt_tolerance")
 
 VERTEX = """#version 120
 varying vec2 dt_uv;
@@ -94,12 +94,32 @@ failed = False
 def available() -> bool:
     """Whether the filter can run here (says why not, once)."""
     reason = ("disabled after a GL error" if failed
-              else pyopengl.missing())
+              else rawgl.missing())
     if reason is not None:
         pyopengl.warn_once("ao-temporal",
                            "AO temporal accumulation unavailable (%s)"
                            % reason)
     return reason is None
+
+
+def matrices(action: Any) -> tuple[Any, Any]:
+    """Modelview and projection of the render, laid out as GL keeps them.
+
+    From Coin's state, not read back from GL: the same with either
+    backend, and no driver round trip. Coin's matrices multiply row
+    vectors, so their rows are GL's columns, which is GL's layout.
+    """
+    import numpy
+    from pivy import coin
+    state = action.getState()
+
+    def array(element: Any) -> Any:
+        return numpy.array(element.get(state).getValue(),
+                           dtype=numpy.float32)
+
+    modelview = (array(coin.SoModelMatrixElement)
+                 @ array(coin.SoViewingMatrixElement))
+    return modelview, array(coin.SoProjectionMatrixElement)
 
 
 class Accumulator:
@@ -116,10 +136,8 @@ class Accumulator:
         self.frame: Any = None        # the occlusion shader's dt_frame
         self.tolerance = 0.0
         self.disabled = False
-        self.textures: list[int] = []
-        self.fbo = 0
-        self.program = 0
-        self.locations: dict[str, int] = {}
+        self.targets: list[rawgl.Target] = []
+        self.program: rawgl.Program | None = None
         self.index = 0
         self.previous: tuple[Any, Any] | None = None
         #: The size the history textures hold; None: (re)clear them.
@@ -167,55 +185,45 @@ class Accumulator:
         if self.frame is not None:
             self.frame.value = self.frame.value.getValue() + 1.0
 
-    def _allocate(self, gl: Any) -> None:
-        if not self.program:
-            self.program = pyopengl.program(gl, VERTEX, FRAGMENT)
-            self.locations = {
-                name: gl.glGetUniformLocation(self.program, name)
-                for name in UNIFORMS}
-            self.textures = [pyopengl.nearest_texture(gl) for _ in range(2)]
-            self.fbo = int(gl.glGenFramebuffers(1))
-        gl.glClearColor(0.0, 0.0, 0.0, 0.0)   # an empty history: 0 frames
-        for texture in self.textures:
-            gl.glBindTexture(gl.GL_TEXTURE_2D, texture)
-            gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA32F, self.width,
-                            self.height, 0, gl.GL_RGBA, gl.GL_FLOAT, None)
-            pyopengl.attach(gl, self.fbo, texture)
-            gl.glClear(gl.GL_COLOR_BUFFER_BIT)
+    def _allocate(self, gl: rawgl.Backend) -> None:
+        """History targets of the current size, empty: 0 frames."""
+        if self.program is None:
+            self.program = gl.program(VERTEX, FRAGMENT)
+        for target in self.targets:
+            target.free()
+        self.targets = [gl.target(self.width, self.height)
+                        for _ in range(2)]
         self.allocated = (self.width, self.height)
 
-    def _accumulate(self, gl: Any, current: int, view: Any,
+    def _accumulate(self, gl: rawgl.Backend, current: int, view: Any,
                     projection: Any, moving: bool) -> int:
         """Blend this frame into the history; the texture it went to."""
         import numpy
         if self.allocated != (self.width, self.height):
             self._allocate(gl)
-        target = self.textures[self.index]
+        program = self.program
+        if program is None:
+            raise RuntimeError("no program")
+        target = self.targets[self.index]
         previous_view, previous_projection = (self.previous
                                               or (view, projection))
-        pyopengl.attach(gl, self.fbo, target)
-        pyopengl.plain_drawing(gl, self.width, self.height)
-        gl.glUseProgram(self.program)
-        gl.glActiveTexture(gl.GL_TEXTURE0)
-        gl.glBindTexture(gl.GL_TEXTURE_2D, current)
-        gl.glActiveTexture(gl.GL_TEXTURE1)
-        gl.glBindTexture(gl.GL_TEXTURE_2D, self.textures[1 - self.index])
-        at = self.locations
-        gl.glUniform1i(at["dt_cur"], 0)
-        gl.glUniform1i(at["dt_hist"], 1)
+        target.bind()
+        gl.plain_drawing(self.width, self.height)
+        program.use()
+        gl.bind(0, current)
+        gl.bind(1, self.targets[1 - self.index].texture)
+        program.sampler("dt_cur", 0)
+        program.sampler("dt_hist", 1)
         # GL keeps M column-major, as M.T: inverse(M).T is inverse(M.T)
-        gl.glUniformMatrix4fv(at["dt_invView"], 1, gl.GL_FALSE,
-                              numpy.linalg.inv(view).astype(numpy.float32))
-        gl.glUniformMatrix4fv(at["dt_prevView"], 1, gl.GL_FALSE,
-                              previous_view)
-        gl.glUniformMatrix4fv(at["dt_prevProj"], 1, gl.GL_FALSE,
-                              previous_projection)
-        gl.glUniformMatrix4fv(at["dt_proj"], 1, gl.GL_FALSE, projection)
-        gl.glUniform1f(at["dt_maxCount"],
-                       MOVING_MAX if moving else STILL_MAX)
-        gl.glUniform1f(at["dt_tolerance"], self.tolerance)
-        pyopengl.draw_quad(gl)
-        return target
+        program.matrix("dt_invView", numpy.linalg.inv(view))
+        program.matrix("dt_prevView", previous_view)
+        program.matrix("dt_prevProj", previous_projection)
+        program.matrix("dt_proj", projection)
+        program.scalar("dt_maxCount", MOVING_MAX if moving else STILL_MAX)
+        program.scalar("dt_tolerance", self.tolerance)
+        gl.draw_quad()
+        gl.check("AO temporal accumulation")
+        return target.texture
 
     def _moved(self, view: Any, projection: Any) -> bool:
         import numpy
@@ -232,15 +240,15 @@ class Accumulator:
         if self.disabled or self.frame is None or not action.isOfType(
                 render):
             return
-        gl = pyopengl.load()
-        pyopengl.clear_errors(gl)
-        current = pyopengl.bound(gl, 0)
-        if current == 0:
-            return
-        view, projection = pyopengl.matrices(gl)
-        moving = self._moved(view, projection)
         try:
-            with pyopengl.preserved_state(gl):
+            gl = rawgl.backend()
+            gl.clear_errors()
+            current = gl.bound(0)
+            if current == 0:
+                return
+            view, projection = matrices(action)
+            moving = self._moved(view, projection)
+            with gl.preserved_state():
                 result = self._accumulate(gl, current, view, projection,
                                           moving)
         except Exception as exc:  # noqa: BLE001 - called from Coin's render
@@ -250,7 +258,7 @@ class Accumulator:
                                "AO temporal accumulation disabled (%s)"
                                % exc)
             return
-        pyopengl.bind(gl, 0, result)
+        gl.bind(0, result)
         self.index = 1 - self.index
         self.previous = (view, projection)
         if moving:

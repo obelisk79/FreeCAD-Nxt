@@ -38,6 +38,8 @@ class Kind(enum.Enum):
     GROUP = "group"
     #: The end of a row: what follows starts the next.
     BREAK = "break"
+    #: Nxt's command search field.
+    SEARCH = "search"
 
 
 @dataclass(eq=False)

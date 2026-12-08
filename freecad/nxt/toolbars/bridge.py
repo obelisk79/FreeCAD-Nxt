@@ -16,12 +16,23 @@ from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 import FreeCAD as App
+import FreeCADGui as Gui
 
 from ..app.i18n import translate
 from ..core import log, settings
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..tools import outside_binder
-from . import catalog, groups, icons, layouts, models, source, state
+from . import (
+    catalog,
+    command_cache,
+    groups,
+    icons,
+    layouts,
+    models,
+    search,
+    source,
+    state,
+)
 from .models import CatalogModel, ToolModel, last_member
 from .source import Kind
 
@@ -41,6 +52,20 @@ Locate = Callable[[QtCore.QPoint], tuple[str, QtCore.QPointF] | None]
 #: The drawer's separator and New group tiles, as their drags carry them.
 SEPARATOR_KEY = "|"
 GROUP_KEY = "+group"
+#: The command search field, on a strip and in saved layouts.
+SEARCH_KEY = "+search"
+#: The size icons are kept at in the command cache.
+CACHE_ICON_PX = 24
+#: The floating command search: its share of the 3D view's width, within
+#: limits, and its gap below the view's top edge, in pixels.
+PALETTE_SHARE = 0.35
+PALETTE_MIN, PALETTE_MAX = 360, 720
+PALETTE_MARGIN = 12
+#: Opens the floating command search, anywhere in the main window.
+PALETTE_SHORTCUT = "Ctrl+Space"
+#: Between loading one workbench and the next while indexing them all:
+#: a turn for FreeCAD to lay out its toolbars.
+INDEX_STEP_MS = 30
 #: dropCarried's "not on a new-row zone".
 NOT_NEW_ROW = -2
 
@@ -139,7 +164,21 @@ class ToolStripBridge(QtCore.QObject):
         self._rebuild_timer = self._timer(REBUILD_MS, self.rebuild)
         self._rebuild_timer.setSingleShot(True)
         self._poll_timer = self._timer(BUTTON_POLL_MS, self._poll_buttons)
-        self._stand_ins = catalog.StandIns(self)
+        #: Commands seen in earlier sessions (command_cache.py).
+        self._cached = command_cache.load()
+        self._stand_ins = catalog.StandIns(
+            self, lambda key: self._cached.get(key))
+        self._results: search.ResultsPopup | None = None
+        #: Workbenches loaded this session (all their commands are live).
+        self._seen: set[str] = set()
+        #: Installed workbenches the catalog does not fully know yet.
+        self._unindexed: frozenset[str] = frozenset()
+        #: While indexing: the workbenches still to load, how many there
+        #: were, and the one to come back to.
+        self._index_queue: list[str] = []
+        self._index_total = 0
+        self._index_back = ""
+        self._search_popup: search.SearchPopup | None = None
         self._commands: list[catalog.Command] | None = None
         self._filters: list[dict[str, str]] = []
         self._filter = catalog.ALL
@@ -148,14 +187,18 @@ class ToolStripBridge(QtCore.QObject):
                                      self)
         self._catalog_timer = self._timer(0, self._load_catalog)
         self._catalog_timer.setSingleShot(True)
-        #: The item dragged out of its view: (area, row) or a drawer key.
-        self._carried: tuple[str, int] | str | None = None
+        #: The item dragged out of its view: (area, row), (area, rows) for
+        #: several, or a drawer key.
+        self._carried: tuple[str, int] | tuple[str, list[int]] | str \
+            | None = None
         self._carried_look = ("", "")
         self._carry_target: tuple[str, QtCore.QPointF] | None = None
         for model in self._models.values():
             for signal in (model.modelReset, model.rowsInserted,
                            model.rowsRemoved):
                 signal.connect(self._changed_areas)
+        self._selector_params: Any = None
+        self._watch_selector()
 
     def _timer(self, interval: int, slot: Callable[[], None]
                ) -> QtCore.QTimer:
@@ -202,7 +245,11 @@ class ToolStripBridge(QtCore.QObject):
             return
         self._report(unsupported)
         self._live = live
-        if self._commands is not None:
+        if self._see_workbench() and self._commands is not None \
+                and not self._index_queue:
+            # a workbench loaded since the catalog was read: its commands
+            self._catalog_timer.start()
+        elif self._commands is not None:
             self._show_catalog()
         arranged, self._missing = layouts.arrange(
             live, layouts.load_for(self._workbench(), self._locked),
@@ -231,6 +278,8 @@ class ToolStripBridge(QtCore.QObject):
         self._reported.update(unsupported)
 
     def _resolve(self, key: str) -> source.Entry | None:
+        if key == SEARCH_KEY:
+            return source.Entry(Kind.SEARCH, key=SEARCH_KEY)
         widget = self._live_widget(key)
         if widget is not None:
             return widget
@@ -241,12 +290,34 @@ class ToolStripBridge(QtCore.QObject):
         return None if action is None else source.Entry(
             Kind.COMMAND, action, None, key)
 
+    def _see_workbench(self) -> bool:
+        """Note the active workbench as loaded; whether it is new."""
+        try:
+            active = Gui.activeWorkbench()
+            name = active.name() if active is not None else ""
+        except Exception:  # noqa: BLE001 - FreeCAD's state
+            return False
+        if not name or name in self._seen:
+            return False
+        self._seen.add(name)
+        return True
+
     def _load_catalog(self) -> None:
         try:
-            self._commands, found = catalog.read()
+            live, found = catalog.read()
         except Exception:  # noqa: BLE001 - FreeCAD's command list
             log.error("could not read FreeCAD's commands")
-            self._commands, found = [], []
+            live, found = [], []
+        try:
+            merged = catalog.with_cache(
+                live, found, lambda c: icons.url(
+                    catalog.icon(c.key, c.pixmap), CACHE_ICON_PX),
+                self._cached, done=catalog.indexed_now() | self._seen)
+            self._commands, found = merged.commands, merged.groups
+            self._cached, self._unindexed = merged.cached, merged.unindexed
+        except Exception:  # noqa: BLE001 - the cache is only a help
+            log.error("could not update Nxt's command cache")
+            self._commands = live
         self._filters = [{"id": key, "label": label} for key, label in found]
         self._show_catalog()
         self.drawerChanged.emit()
@@ -295,9 +366,30 @@ class ToolStripBridge(QtCore.QObject):
             layouts.load_for(workbench, self._locked), self._missing)
         layouts.save_for(workbench, layout, self._locked, self._live)
 
+    def _watch_selector(self) -> None:
+        """Redraw the workbench selector as its style preference changes."""
+        with contextlib.suppress(Exception):    # no FreeCAD, no observers
+            self._selector_params = App.ParamGet(models.SELECTOR_PARAMS)
+            self._selector_params.Attach(self)
+
+    def OnChange(self, _group: Any, key: str) -> None:  # noqa: N802
+        """FreeCAD's parameter observer: the selector's style changed."""
+        if key == models.SELECTOR_TYPE:
+            for model in self._models.values():
+                model.refresh_all(Kind.CHOICE)
+
     def stop(self) -> None:
+        if self._selector_params is not None:
+            with contextlib.suppress(Exception):
+                self._selector_params.Detach(self)
+            self._selector_params = None
         self._rebuild_timer.stop()
         self._poll_timer.stop()
+        for popup in (self._results, self._search_popup):
+            if popup is not None:
+                popup.hide()
+                popup.deleteLater()
+        self._results = self._search_popup = None
         for model in self._models.values():
             model.clear()
 
@@ -689,6 +781,155 @@ class ToolStripBridge(QtCore.QObject):
             return groups.new(translate("Nxt", "Group"))
         return None if key in self._keys() else self._resolve(key)
 
+    # -- indexing every workbench -- #
+
+    def _get_unindexed(self) -> int:
+        return len(self._unindexed)
+
+    unindexed = QtCore.Property(int, _get_unindexed, notify=drawerChanged)
+
+    def _get_index_progress(self) -> int:
+        return self._index_total - len(self._index_queue) \
+            if self._index_total else 0
+
+    indexProgress = QtCore.Property(  # noqa: N815 - QML API
+        int, _get_index_progress, notify=drawerChanged)
+
+    def _get_index_total(self) -> int:
+        return self._index_total
+
+    indexTotal = QtCore.Property(  # noqa: N815 - QML API
+        int, _get_index_total, notify=drawerChanged)
+
+    @QtCore.Slot()
+    def indexWorkbenches(self) -> None:  # noqa: N802
+        """Load every workbench not yet indexed, once, then come back.
+
+        FreeCAD registers a workbench's commands only as it loads; after
+        this the drawer and command search know them all, in this and
+        later sessions (the command cache).
+        """
+        if self._index_queue or not self._unindexed:
+            return
+        try:
+            active = Gui.activeWorkbench()
+            self._index_back = active.name() if active is not None else ""
+        except Exception:  # noqa: BLE001 - FreeCAD's state
+            self._index_back = ""
+        self._index_queue = sorted(self._unindexed)
+        self._index_total = len(self._index_queue)
+        self.drawerChanged.emit()
+        QtCore.QTimer.singleShot(INDEX_STEP_MS, self._index_next)
+
+    def _index_next(self) -> None:
+        if self._index_queue:
+            name = self._index_queue.pop(0)
+            try:
+                Gui.activateWorkbench(name)
+                self._seen.add(name)
+            except Exception:  # noqa: BLE001 - an addon failing to load
+                log.error("could not load the workbench %s" % name)
+                self._seen.add(name)       # tried: not offered again
+            self.drawerChanged.emit()
+            QtCore.QTimer.singleShot(INDEX_STEP_MS, self._index_next)
+            return
+        with contextlib.suppress(Exception):
+            if self._index_back:
+                Gui.activateWorkbench(self._index_back)
+        self._index_total = 0
+        self._load_catalog()
+
+    # -- command search -- #
+
+    def _labels(self) -> dict[str, str]:
+        return {f["id"]: f["label"] for f in self._filters}
+
+    def _origin(self, command: catalog.Command,
+                labels: dict[str, str]) -> str:
+        names = sorted(labels.get(g, g) for g in command.groups
+                       if g not in (catalog.ALL, catalog.GLOBAL))
+        return names[0] if len(names) == 1 else ""
+
+    def search_results(self, text: str) -> list[search.Result]:
+        """The commands matching `text`, best first, as the list shows."""
+        if self._commands is None:
+            self._load_catalog()
+        labels = self._labels()
+        found = catalog.search(self._commands or [], text, catalog.ALL)
+        return [search.Result(
+            c.key, catalog.icon_from_url(c.icon_url) if c.cached
+            else catalog.icon(c.key, c.pixmap), c.text,
+            self._origin(c, labels)) for c in found[:search.MOST]]
+
+    @QtCore.Slot(str, float, float, float, str)
+    def searchCommands(self, text: str, x: float,  # noqa: N802
+                       y: float, width: float, area: str = TOP) -> None:
+        """List the commands matching `text` below (x, y) of `area`."""
+        if not text.strip():
+            self.searchClose()
+            return
+        if self._results is None:
+            self._results = search.ResultsPopup(self._main, self.runCommand)
+        self._results.show_results(self.search_results(text),
+                                   self._global(x, y, area), round(width),
+                                   self._search_note())
+
+    def _search_note(self) -> str:
+        return "" if not self._unindexed else translate(
+            "Nxt", "Some workbenches are not searched yet: load them once "
+                   "from the toolbar editor (the pencil)")
+
+    def _palette(self) -> search.SearchPopup:
+        if self._search_popup is None:
+            self._search_popup = search.SearchPopup(
+                self._main, self.search_results, self.runCommand,
+                self._search_note)
+        return self._search_popup
+
+    @QtCore.Slot()
+    def openPalette(self) -> None:  # noqa: N802
+        """The floating command search, at the top of the 3D view."""
+        central = self._main.centralWidget()
+        area = central if central is not None else self._main
+        top_left = area.mapToGlobal(QtCore.QPoint(0, 0))
+        width = max(PALETTE_MIN, min(PALETTE_MAX, round(
+            area.width() * PALETTE_SHARE)))
+        at = QtCore.QPoint(top_left.x() + (area.width() - width) // 2,
+                           top_left.y() + PALETTE_MARGIN)
+        self._palette().open_at(at, width)
+
+    @QtCore.Slot(float, float, float, str)
+    def openSearch(self, x: float, y: float,  # noqa: N802
+                   width: float, area: str = TOP) -> None:
+        """A side strip's search: a popup with its own field at (x, y)."""
+        self._palette().open_at(self._global(x, y, area), round(width))
+
+    @QtCore.Slot(int)
+    def searchStep(self, delta: int) -> None:  # noqa: N802
+        if self._results is not None:
+            self._results.step(delta)
+
+    @QtCore.Slot(result=bool)
+    def searchRun(self) -> bool:  # noqa: N802
+        """Run the result picked in the list; whether one ran."""
+        return self._results is not None and self._results.accept()
+
+    @QtCore.Slot()
+    def searchClose(self) -> None:  # noqa: N802
+        if self._results is not None:
+            self._results.hide()
+
+    @QtCore.Slot(str)
+    def runCommand(self, key: str) -> None:  # noqa: N802
+        """Run the command named `key`, loading its workbench if need be."""
+        action = self._stand_ins.action(key)
+        if action is None:
+            return
+        try:
+            _trigger(action)
+        except Exception:  # noqa: BLE001 - must not reach Qt's event loop
+            log.error("could not run %s" % key)
+
     # -- dragging between strips -- #
 
     def _get_carried_icon(self) -> str:
@@ -703,11 +944,52 @@ class ToolStripBridge(QtCore.QObject):
     carriedText = QtCore.Property(  # noqa: N815 - QML API
         str, _get_carried_text, notify=carriedChanged)
 
+    def _get_carried_is_command(self) -> bool:
+        carried = self._carried
+        if isinstance(carried, str):
+            return carried not in (SEPARATOR_KEY, GROUP_KEY)
+        if isinstance(carried, tuple) and isinstance(carried[1], int):
+            entry = self._m(carried[0]).entry(carried[1])
+            return entry is not None and entry.kind is Kind.COMMAND
+        return False
+
+    carriedIsCommand = QtCore.Property(  # noqa: N815 - QML API
+        bool, _get_carried_is_command, notify=carriedChanged)
+
+    @QtCore.Slot(str, int, result=bool)
+    def dropCarriedIntoGroup(self, area: str,  # noqa: N802
+                             group_row: int) -> bool:
+        """Put the carried command into the group at `group_row` of `area`."""
+        carried, self._carried = self._carried, None
+        self._dragging = False
+        if isinstance(carried, str):
+            return self.addToGroup(carried, group_row, area)
+        if carried is None or not isinstance(carried[1], int):
+            return False
+        from_area, row = carried
+        entry = self._m(from_area).entry(row)
+        group = self._group_at(group_row, area)
+        if entry is None or group is None or entry is group \
+                or entry.kind is not Kind.COMMAND:
+            return False
+        self._m(from_area).remove(row)
+        if from_area == area and row < group_row:
+            group_row -= 1
+        self._tidy(self._m(from_area))
+        self._show_group(area, group_row, groups.added(group, entry))
+        return True
+
     @QtCore.Slot(str, int, str, str)
     def carryRow(self, area: str, row: int,  # noqa: N802
                  icon: str = "", text: str = "") -> None:
         """A strip item dragged out of its view, drawn as `icon`, `text`."""
         self._carry((area, row), icon, text)
+
+    @QtCore.Slot(str, list, str, str)
+    def carryRows(self, area: str, rows: list[int],  # noqa: N802
+                  icon: str = "", text: str = "") -> None:
+        """Several items of a strip dragged out of its view together."""
+        self._carry((area, sorted({int(r) for r in rows})), icon, text)
 
     @QtCore.Slot(str, str, str)
     def carryKey(self, key: str,  # noqa: N802
@@ -715,7 +997,7 @@ class ToolStripBridge(QtCore.QObject):
         """A drawer item dragged out of the drawer's view."""
         self._carry(key, icon, text)
 
-    def _carry(self, carried: tuple[str, int] | str,
+    def _carry(self, carried: tuple[str, int] | tuple[str, list[int]] | str,
                icon: str, text: str) -> None:
         self._carried = carried
         self._carried_look = (icon, text)
@@ -751,7 +1033,9 @@ class ToolStripBridge(QtCore.QObject):
     def removeCarried(self) -> None:  # noqa: N802
         """A strip item carried onto the drawer leaves its strip."""
         carried, self._carried = self._carried, None
-        if isinstance(carried, tuple):
+        if isinstance(carried, tuple) and isinstance(carried[1], list):
+            self.removeRows(carried[1], carried[0])
+        elif isinstance(carried, tuple):
             self.removeItem(carried[1], carried[0])
 
     @QtCore.Slot(str, int, int, result=bool)
@@ -774,6 +1058,9 @@ class ToolStripBridge(QtCore.QObject):
             self._m(area).insert(at, entry)
             self._save()
             return True
+        if isinstance(carried[1], list):
+            return self.moveBlock(carried[0], carried[1], area, at,
+                                  new_row_after)
         from_area, row = carried
         if new_row_after != NOT_NEW_ROW:
             moved = self.moveAcross(from_area, row, area, -1) \
@@ -787,6 +1074,63 @@ class ToolStripBridge(QtCore.QObject):
             self._save()
             return True
         return self.moveAcross(from_area, row, area, at) >= 0
+
+    @QtCore.Slot(str, list, str, int, int, result=bool)
+    def moveBlock(self, from_area: str, rows: list[int],  # noqa: N802
+                  to_area: str, at: int,
+                  new_row_after: int = NOT_NEW_ROW) -> bool:
+        """Move the items at `rows` of `from_area` together, in order.
+
+        To row `at` of `to_area` (-1: its end), or starting a new row
+        after the row ending at `new_row_after` (-1: after the last).
+        Rows and places are as they are before the move.
+        """
+        self._dragging = False
+        source_model, target = self._m(from_area), self._m(to_area)
+        rows = sorted({int(r) for r in rows
+                       if source_model.entry(int(r)) is not None})
+        if not rows:
+            return False
+        if from_area == to_area:
+            if new_row_after >= 0:
+                if new_row_after in rows:
+                    return False
+                new_row_after -= sum(1 for r in rows if r < new_row_after)
+            elif at >= 0:
+                # into the block itself: back where it was, in order
+                at -= sum(1 for r in rows if r < at)
+        entries = [source_model.entry(r) for r in rows]
+        for row in reversed(rows):
+            source_model.remove(row)
+        if new_row_after != NOT_NEW_ROW:
+            place = self._new_row_place(target, new_row_after)
+        else:
+            place = at if 0 <= at <= target.rowCount() \
+                else target.rowCount()
+        for offset, entry in enumerate(entries):
+            if entry is not None:
+                target.insert(place + offset, entry)
+        if new_row_after != NOT_NEW_ROW:
+            last = place + len(entries) - 1
+            if target.entry(last + 1) is not None:
+                target.insert(last + 1, source.BREAK)
+        self._tidy(source_model)
+        if target is not source_model:
+            self._tidy(target)
+        self._save()
+        return True
+
+    @QtCore.Slot(list, str)
+    def removeRows(self, rows: list[int],  # noqa: N802
+                   area: str = TOP) -> None:
+        """Take the items at `rows` off the strip."""
+        model = self._m(area)
+        removed = False
+        for row in sorted({int(r) for r in rows}, reverse=True):
+            removed |= model.remove(row)
+        if removed:
+            self._tidy(model)
+            self._save()
 
     @QtCore.Slot(int, bool, str)
     def endDrag(self, row: int, remove: bool,  # noqa: N802
@@ -871,6 +1215,47 @@ class ToolStripBridge(QtCore.QObject):
             return
         with menus_opened_at(self._global(x, y, area)):
             more.click()
+
+    @QtCore.Slot(list, float, float, str)
+    def openOverflow(self, rows: list[int], x: float,  # noqa: N802
+                     y: float, area: str = TOP) -> None:
+        """A menu of the strip's items at `rows` that do not fit its view.
+
+        A strip with rows of the user's keeps them rather than wrapping as
+        the window narrows: what runs past the end is offered here.
+        """
+        menu = self._fresh_menu()
+        for row in rows:
+            entry = self._m(area).entry(int(row))
+            if entry is None:
+                continue
+            if entry.kind is Kind.GROUP:
+                found = [m.action for m in entry.members
+                         if m.action is not None]
+                if found:
+                    name = entry.group.name if entry.group else ""
+                    sub = menu.addMenu(found[0].icon(),
+                                       name or found[0].text())
+                    for action in found:
+                        sub.addAction(action)
+            elif entry.kind is Kind.COMMAND and entry.action is not None:
+                menu.addAction(entry.action)
+            elif entry.kind is Kind.BUTTON and entry.widget is not None:
+                button = entry.widget
+                item = menu.addAction(button.icon(), models.plain(
+                    button.text() or button.toolTip()))
+                item.triggered.connect(lambda _on=False, b=button: b.click())
+            elif entry.kind is Kind.CHOICE:
+                sub = menu.addMenu(widget_name(entry))
+                chooser = entry.widget
+                for index in range(chooser.count()):
+                    icon, text = models.choice_at(chooser, index)
+                    item = sub.addAction(icon, text)
+                    item.triggered.connect(
+                        lambda _on=False, r=int(row), i=index:
+                        self.choose(r, i, area))
+        if not menu.isEmpty():
+            menu.popup(self._global(x, y, area))
 
     def _fresh_menu(self) -> QtWidgets.QMenu:
         if self._menu is not None:

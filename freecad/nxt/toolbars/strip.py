@@ -19,7 +19,7 @@ from ..app.i18n import translate
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..ui import quick_host
 from . import layouts, state
-from .bridge import ToolStripBridge
+from .bridge import PALETTE_SHORTCUT, ToolStripBridge
 from .hider import ToolbarHider
 
 TOOLBAR = "NxtToolStrip"
@@ -43,10 +43,11 @@ def _see_through(view: Any) -> None:
 #: window has its size) wraps every item onto its own row, and a strip
 #: fixed at that height was never widened again.
 MOST_OF_WINDOW = 1 / 3
-#: While the toolbars are edited: the drawer pushes the 3D view down,
-#: rather than the rows' growth pushing it out of view (overloaded
-#: workbenches fill many rows), but never past the window.
-EDITING_SHARE = 0.85
+#: Edit mode's panel (drawer, group editor), over the top of the 3D view.
+PANEL_QML = "Nxt/Toolbar/EditPanel.qml"
+PANEL_NAME = "NxtToolStripPanel"
+#: The panel's "area", as drags carried over it name it.
+PANEL = "panel"
 
 
 #: The least share of the window's width the top strip takes when docked
@@ -62,13 +63,9 @@ def squeezed(strip_width: int, window_width: int) -> bool:
     return strip_width < window_width * LEAST_OF_WIDTH
 
 
-def fitted_height(wanted: float, window_height: int,
-                  share: float = MOST_OF_WINDOW) -> int:
-    """The top strip's height: what QML wants, within a `share` of the window.
-
-    MOST_OF_WINDOW normally, EDITING_SHARE in edit mode.
-    """
-    return min(math.ceil(wanted), max(1, int(window_height * share)))
+def fitted_height(wanted: float, window_height: int) -> int:
+    """The top strip's height: what QML wants, within MOST_OF_WINDOW."""
+    return min(math.ceil(wanted), max(1, int(window_height * MOST_OF_WINDOW)))
 
 
 class _Host(QtCore.QObject):
@@ -111,7 +108,6 @@ class _Host(QtCore.QObject):
         self._fit_timer.start()
         self.toolbar.addWidget(self.view)
         self._main = main
-        self._bridge = bridge
         self._dock = dock
         self._place()
         self.toolbar.installEventFilter(self)
@@ -145,10 +141,8 @@ class _Host(QtCore.QObject):
     def _fit(self) -> None:
         root = self.view.rootObject()
         if self.area == state.TOP:
-            editing = bool(self._bridge.property("editing"))
             self.view.setFixedHeight(fitted_height(
-                root.property("implicitHeight") or 0, self._main.height(),
-                EDITING_SHARE if editing else MOST_OF_WINDOW))
+                root.property("implicitHeight") or 0, self._main.height()))
         else:
             self.view.setFixedWidth(
                 math.ceil(root.property("implicitWidth") or 0))
@@ -180,6 +174,95 @@ class _Host(QtCore.QObject):
         self.toolbar.deleteLater()
 
 
+class _Panel(QtCore.QObject):
+    """Edit mode's panel: a QML view over the top of the 3D view.
+
+    A child of the main window outside its layout, so showing it resizes
+    no toolbar (side strips would reflow their items, and keep that once
+    edit mode closed). It covers the top of the central widget, as tall
+    as its QML wants, at most all of it.
+    """
+
+    def __init__(self, main: Any, theme: Any, bridge: ToolStripBridge,
+                 parent: QtCore.QObject | None = None) -> None:
+        super().__init__(parent)
+        self._main = main
+        self._bridge = bridge
+        self.view = quick_host.make_view(
+            main, PANEL_QML, {"theme": theme, "strip": bridge})
+        self.view.setObjectName(PANEL_NAME)
+        self.view.setAcceptDrops(True)
+        self.view.hide()
+        #: Nxt's model panel is out of sight while the panel shows: docked
+        #: or in an overlay over the 3D view, it covered the drawer.
+        self._hidden_tree = False
+        self._place_timer = _zero_timer(self, self._place)
+        self.view.rootObject().implicitHeightChanged.connect(
+            self._place_timer.start)
+        self._watched: list[QtCore.QObject] = [main]
+        central = main.centralWidget()
+        if central is not None:
+            self._watched.append(central)
+        for widget in self._watched:
+            widget.installEventFilter(self)
+        bridge.editingChanged.connect(self._follow)
+
+    def _follow(self) -> None:
+        if not self._bridge.property("editing"):
+            self.view.hide()
+            self._show_tree()
+            return
+        self._hide_tree()
+        self._place()
+        self.view.show()
+        self.view.raise_()
+        self.view.setFocus()
+        QtCore.QMetaObject.invokeMethod(self.view.rootObject(),
+                                        "focusSearch")
+
+    def _hide_tree(self) -> None:
+        from ..tree import panel as tree_panel
+        tree_panel.suspend(True)
+        self._hidden_tree = True
+
+    def _show_tree(self) -> None:
+        if not self._hidden_tree:
+            return
+        self._hidden_tree = False
+        from ..tree import panel as tree_panel
+        tree_panel.suspend(False)
+
+    def _place(self) -> None:
+        central = self._main.centralWidget()
+        if central is None:
+            return
+        area = central.geometry()
+        wanted = self.view.rootObject().property("implicitHeight") or 0
+        self.view.setGeometry(area.x(), area.y(), area.width(),
+                              max(1, min(math.ceil(wanted), area.height())))
+        self.view.raise_()
+
+    def eventFilter(self, watched: QtCore.QObject,  # noqa: N802
+                    event: QtCore.QEvent) -> bool:
+        if event.type() in (QtCore.QEvent.Type.Resize,
+                            QtCore.QEvent.Type.Move,
+                            QtCore.QEvent.Type.LayoutRequest) \
+                and self.view.isVisible():
+            self._place_timer.start()
+        return False
+
+    def remove(self) -> None:
+        self._place_timer.stop()
+        self._show_tree()
+        for widget in self._watched:
+            with contextlib.suppress(RuntimeError):
+                widget.removeEventFilter(self)
+        with contextlib.suppress(RuntimeError, TypeError):
+            self._bridge.editingChanged.disconnect(self._follow)
+        self.view.hide()
+        self.view.deleteLater()
+
+
 def _zero_timer(owner: QtCore.QObject, slot: Any) -> QtCore.QTimer:
     timer = QtCore.QTimer(owner)
     timer.setSingleShot(True)
@@ -198,6 +281,8 @@ class ToolStrip(QtCore.QObject):
         #: FreeCAD's main window, with its workbenchActivated signal.
         self._main: Any = None
         self._hosts: dict[str, _Host] = {}
+        self._panel: _Panel | None = None
+        self._palette_key: Any = None
         self._hider: ToolbarHider | None = None
         self.bridge: ToolStripBridge | None = None
         self._dock_timer = QtCore.QTimer(self)
@@ -215,6 +300,13 @@ class ToolStrip(QtCore.QObject):
         for area in state.AREAS:
             self._hosts[area] = _Host(main, area, self._theme, self.bridge,
                                       self)
+        self._panel = _Panel(main, self._theme, self.bridge, self)
+        # The floating command search, from anywhere in the window.
+        self._palette_key = QtGui.QShortcut(
+            QtGui.QKeySequence(PALETTE_SHORTCUT), main)
+        self._palette_key.setContext(
+            QtCore.Qt.ShortcutContext.WindowShortcut)
+        self._palette_key.activated.connect(self.bridge.openPalette)
         self.bridge.areasChanged.connect(self._show_sides)
         self.bridge.editingChanged.connect(self._show_sides)
         self._hider = ToolbarHider(main, OWN, self)
@@ -262,20 +354,36 @@ class ToolStrip(QtCore.QObject):
         for host in self._hosts.values():
             host.remove(main)
         self._hosts.clear()
+        if self._panel is not None:
+            self._panel.remove()
+            self._panel = None
+        if self._palette_key is not None:
+            with contextlib.suppress(RuntimeError):
+                self._palette_key.setEnabled(False)
+                self._palette_key.deleteLater()
+            self._palette_key = None
         self.bridge = None
 
     def _to_global(self, area: str, point: QtCore.QPoint) -> QtCore.QPoint:
+        if area == PANEL and self._panel is not None:
+            return self._panel.view.mapToGlobal(point)
         host = self._hosts.get(area) or self._hosts[state.TOP]
         return host.view.mapToGlobal(point)
 
     def _locate(self, point: QtCore.QPoint
                 ) -> tuple[str, QtCore.QPointF] | None:
-        """The shown strip at screen `point`, and where in its view."""
-        for area, host in self._hosts.items():
-            if not host.view.isVisible():
+        """The shown strip or panel at screen `point`, and where in it.
+
+        The panel first: it lies over the window.
+        """
+        views = [(PANEL, self._panel.view)] if self._panel is not None \
+            else []
+        views += [(area, host.view) for area, host in self._hosts.items()]
+        for area, view in views:
+            if not view.isVisible():
                 continue
-            local = host.view.mapFromGlobal(point)
-            if host.view.rect().contains(local):
+            local = view.mapFromGlobal(point)
+            if view.rect().contains(local):
                 return area, QtCore.QPointF(local)
         return None
 
@@ -301,6 +409,9 @@ def _remove_left_over(main: QtWidgets.QMainWindow) -> None:
         if old is not None:
             _drop(main, old)
             old.deleteLater()
+    panel = main.findChild(QtWidgets.QWidget, PANEL_NAME)
+    if panel is not None:
+        panel.deleteLater()
 
 
 def _drop(main: QtWidgets.QMainWindow, toolbar: QtWidgets.QToolBar) -> None:

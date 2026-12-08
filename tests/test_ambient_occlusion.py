@@ -29,7 +29,7 @@ APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 STORE: dict[str, Any] = {}
 App, Gui = fakes.install(ParamGet=fakes.params(STORE))
 
-from freecad.nxt.core import pyopengl, settings  # noqa: E402
+from freecad.nxt.core import pyopengl, rawgl, settings  # noqa: E402
 from freecad.nxt.tools import ambient_occlusion as ao  # noqa: E402
 from freecad.nxt.tools import (  # noqa: E402
     ao_lines,
@@ -91,7 +91,7 @@ class LookTests(unittest.TestCase):
         ao_temporal.failed = True
         self.assertFalse(ao.look(settings.get, 1.0).temporal)
 
-    def test_temporal_needs_pyopengl(self) -> None:
+    def test_temporal_needs_raw_gl(self) -> None:
         ao_temporal.available = lambda: False  # type: ignore[assignment]
         self.assertFalse(ao.look(settings.get, 1.0).temporal)
 
@@ -192,7 +192,7 @@ class PreferencesTests(unittest.TestCase):
 
     def test_page_says_what_is_missing(self) -> None:
         page = prefs.NxtVisualizationPage()
-        missing = pyopengl.missing() is not None
+        missing = rawgl.missing() is not None
         self.assertEqual(page._needs.isVisibleTo(page.form), missing)
         self.assertEqual(page._temporal.isEnabled(), not missing)
 

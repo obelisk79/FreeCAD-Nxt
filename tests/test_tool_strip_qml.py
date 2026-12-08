@@ -29,7 +29,7 @@ fakes.install()
 
 from PySide6 import QtCore, QtQuick, QtWidgets  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from test_tool_strip import OWN, WORKBENCH, Window  # noqa: E402
+from test_tool_strip import OWN, RAN, WORKBENCH, Window  # noqa: E402
 
 from freecad.nxt.toolbars import layouts  # noqa: E402
 from freecad.nxt.toolbars.bridge import ToolStripBridge  # noqa: E402
@@ -42,6 +42,8 @@ BAD = ("binding loop", "is not defined", "cannot read property",
        "is not a function", "required property", "cannot override",
        "insufficient arguments", "too many arguments")
 WIDE, NARROW = 1200, 120
+#: Where the edit panel's view sits on the fake screen, below the strip.
+PANEL_Y = 1000
 problems: list[str] = []
 
 
@@ -134,6 +136,40 @@ class StripView(unittest.TestCase):
         settle()
         self.assertGreater(self.root.property("implicitHeight"), one_row)
 
+    def test_rows_of_the_users_overflow_rather_than_wrap(self) -> None:
+        self.bridge.moveToNewRow(self.texts().index("Pad"), -1)
+        settle()
+        rows = self.root.property("implicitHeight")
+        self.view.resize(NARROW * 2, 60)
+        settle(0.3)
+        self.assertEqual(self.root.property("implicitHeight"), rows)
+        button = next(i for i in items_of(self.root, "QQuickRectangle")
+                      if i.objectName() == "overflowButton")
+        self.assertTrue(button.isVisible())
+        opened: list[Any] = []
+        self.bridge.openOverflow = lambda rows, *_a: opened.append(rows)
+        self.click(button, x_fraction=0.5)
+        self.assertTrue(opened)
+        self.assertGreater(len(opened[0]), 0)
+
+    def test_search_field_lists_matches_as_typed(self) -> None:
+        self.window.main.show()     # the results' window is its child
+        self.bridge.appendCommand("+search")
+        settle(0.3)
+        field = items_of(self.root, "CommandSearch")[0]
+        self.click(field, x_fraction=0.5)
+        for letter in "circ":
+            QTest.keyClick(self.view, letter)
+        settle(0.3)
+        popup = self.bridge._results
+        self.assertIsNotNone(popup)
+        self.assertEqual(popup.keys()[0], "Sketcher_CreateCircle")
+        RAN.clear()
+        QTest.keyClick(self.view, QtCore.Qt.Key.Key_Return)
+        settle()
+        self.assertEqual(RAN, ["Sketcher_CreateCircle"])
+        self.assertFalse(popup.isVisible())
+
     def test_click_runs_the_command(self) -> None:
         self.click(self.tools()[0])
         self.assertEqual(self.window.fired, ["&New"])
@@ -184,6 +220,47 @@ class StripView(unittest.TestCase):
         settle()
         self.assertFalse(self.bridge.property("editing"))
 
+    def tool(self, tip: str) -> Any:
+        return next(t for t in self.tools() if t.property("tip") == tip)
+
+    def ctrl_click(self, item: Any) -> None:
+        QTest.mouseClick(self.view, QtCore.Qt.MouseButton.LeftButton,
+                         QtCore.Qt.KeyboardModifier.ControlModifier,
+                         self.middle(item))
+        settle()
+
+    def test_ctrl_click_selects_and_delete_removes(self) -> None:
+        self.edit()
+        self.ctrl_click(self.tool("New"))
+        self.ctrl_click(self.tool("Save"))
+        self.assertEqual(self.root.property("selected").toVariant(), [0, 3])
+        QTest.keyClick(self.view, QtCore.Qt.Key.Key_Delete)
+        settle()
+        self.assertNotIn("New", self.texts())
+        self.assertNotIn("Save", self.texts())
+        self.assertIn("Open", self.texts())
+
+    def test_dragging_a_selection_moves_it_together(self) -> None:
+        self.edit()
+        self.ctrl_click(self.tool("New"))
+        self.ctrl_click(self.tool("Open"))
+        pad = self.tool("Pad")
+        self.drag(self.tool("New"), pad.mapToScene(QtCore.QPointF(
+            pad.width() * 0.9, pad.height() / 2)).toPoint())
+        texts = self.texts()
+        at = texts.index("Pad")
+        self.assertEqual(texts[at + 1:at + 3], ["New", "Open"])
+
+    def test_dragging_a_separator_moves_what_follows_it(self) -> None:
+        self.edit()
+        handle = items_of(self.root, "StripSeparator")[1]   # before Pad
+        new = self.tool("New")
+        self.drag(handle, new.mapToScene(QtCore.QPointF(
+            new.width() * 0.1, new.height() / 2)).toPoint())
+        texts = self.texts()
+        self.assertLess(texts.index("Pad"), texts.index("New"))
+        self.assertEqual(texts[texts.index("Pad") + 1], "Fillet")
+
     def test_drag_reorders_and_does_not_run(self) -> None:
         self.edit()
         tools = self.tools()
@@ -194,20 +271,80 @@ class StripView(unittest.TestCase):
         self.assertEqual(self.window.fired, [])
         self.assertEqual(layouts.load(WORKBENCH).areas["top"][3], "&New")
 
-    def test_drop_below_the_strip_removes(self) -> None:
+    def test_edit_mode_keeps_the_strips_size(self) -> None:
+        self.bridge.moveToNewRow(self.texts().index("Pad"), -1)
+        settle()
+        before = (self.root.property("implicitHeight"),
+                  [(t.x(), t.y()) for t in self.tools()])
+        self.bridge.setEditing(True)
+        settle(0.3)
+        after = (self.root.property("implicitHeight"),
+                 [(t.x(), t.y()) for t in self.tools()])
+        self.assertEqual(before, after)
+
+    def panel(self) -> QtQuick.QQuickView:
+        """Edit mode's panel, on the fake screen below the strip.
+
+        Drags between the views go through the bridge's carry, as in
+        FreeCAD, with screen points made of each view's offset.
+        """
+        if getattr(self, "_panel", None) is not None:
+            return self._panel
+        panel = QtQuick.QQuickView()
+        self.addCleanup(settle)
+        self.addCleanup(panel.deleteLater)
+        self.addCleanup(panel.close)
+        panel.engine().addImportPath(str(QML))
+        context = panel.rootContext()
+        context.setContextProperty("theme", self.theme)
+        context.setContextProperty("strip", self.bridge)
+        panel.setResizeMode(
+            QtQuick.QQuickView.ResizeMode.SizeRootObjectToView)
+        panel.setSource(QtCore.QUrl.fromLocalFile(
+            str(QML / "Nxt" / "Toolbar" / "EditPanel.qml")))
+        panel.resize(WIDE, 400)
+        panel.show()
+        offsets = {"panel": QtCore.QPoint(0, PANEL_Y)}
+
+        def to_global(area: str, point: QtCore.QPoint) -> QtCore.QPoint:
+            return point + offsets.get(area, QtCore.QPoint())
+
+        def locate(point: QtCore.QPoint
+                   ) -> tuple[str, QtCore.QPointF] | None:
+            if point.y() >= PANEL_Y:
+                return "panel", QtCore.QPointF(point - offsets["panel"])
+            if point.y() < self.view.height():
+                return "top", QtCore.QPointF(point)
+            return None
+
+        self.bridge._to_global = to_global
+        self.bridge._locate = locate
+        self._panel = panel
         self.edit()
-        first = self.tools()[0]
-        below = QtCore.QPoint(
-            round(first.mapToScene(QtCore.QPointF(0, 0)).x()) + 5,
-            round(self.root.height()) - 10)
-        self.drag(first, below)
-        self.assertNotIn("New", self.texts())
+        settle()
+        return panel
 
     def open_drawer(self) -> list[Any]:
-        self.edit()
-        drawer = items_of(self.root, "CommandDrawer")[0]
+        drawer = items_of(self.panel().rootObject(), "CommandDrawer")[0]
         return [t for t in items_of(drawer, "Tile")
                 if t.property("key") and t.isVisible()]
+
+    def drag_in(self, view: Any, item: Any, to: QtCore.QPoint) -> None:
+        """Drag `item` of `view` to `to`, a point in that view's frame."""
+        start = item.mapToScene(QtCore.QPointF(
+            item.width() / 2, item.height() / 2)).toPoint()
+        QTest.mousePress(view, QtCore.Qt.MouseButton.LeftButton,
+                         QtCore.Qt.KeyboardModifier.NoModifier, start)
+        for step in range(1, 9):
+            QTest.mouseMove(view, start + (to - start) * step / 8)
+            settle(0.02)
+        QTest.mouseRelease(view, QtCore.Qt.MouseButton.LeftButton,
+                           QtCore.Qt.KeyboardModifier.NoModifier, to)
+        settle(0.3)
+
+    def to_panel(self, point: QtCore.QPoint) -> QtCore.QPoint:
+        """A point of the strip's view, in the panel's frame."""
+        return point - QtCore.QPoint(0, PANEL_Y)
 
     def tile(self, key: str) -> Any:
         return next(t for t in self.open_drawer()
@@ -222,7 +359,7 @@ class StripView(unittest.TestCase):
         circle = self.tile("Sketcher_CreateCircle")
         point = circle.mapToScene(QtCore.QPointF(
             circle.width() / 2, circle.height() / 2)).toPoint()
-        QTest.mouseDClick(self.view, QtCore.Qt.MouseButton.LeftButton,
+        QTest.mouseDClick(self.panel(), QtCore.Qt.MouseButton.LeftButton,
                           QtCore.Qt.KeyboardModifier.NoModifier, point)
         settle()
         self.assertEqual(self.texts()[-1], "Circle")
@@ -232,17 +369,27 @@ class StripView(unittest.TestCase):
         first = self.tools()[0]
         target = first.mapToScene(QtCore.QPointF(
             first.width() / 4, first.height() / 2)).toPoint()
-        self.drag(circle, target)
+        self.drag_in(self.panel(), circle, self.to_panel(target))
         self.assertEqual(self.texts()[0], "Circle")
         self.assertEqual(layouts.load(WORKBENCH).areas["top"][0],
                          "Sketcher_CreateCircle")
 
-    def test_drag_back_onto_the_drawer_removes(self) -> None:
+    def test_drag_onto_the_panel_removes(self) -> None:
         tiles = self.open_drawer()
         first = self.tools()[0]
         on_drawer = tiles[-1].mapToScene(QtCore.QPointF(5, 5)).toPoint()
-        self.drag(first, on_drawer)
+        self.drag(first, on_drawer + QtCore.QPoint(0, PANEL_Y))
         self.assertNotIn("New", self.texts())
+
+    def test_drop_on_the_panels_new_row_zone_starts_one(self) -> None:
+        self.panel()
+        zone = next(r for r in items_of(self.panel().rootObject(),
+                                        "QQuickRectangle")
+                    if r.objectName() == "newRow")
+        self.drag(self.tools()[0], self.middle(zone)
+                  + QtCore.QPoint(0, PANEL_Y))
+        self.assertEqual(self.kinds()[-2], "break")
+        self.assertEqual(self.texts()[-1], "New")
 
     def group_item(self) -> Any:
         return next(t for t in self.tools() if t.property("kind") == "group")
@@ -260,7 +407,7 @@ class StripView(unittest.TestCase):
 
     def test_new_group_tile_adds_a_group_shown_while_editing(self) -> None:
         tile = self.tile("+group")
-        QTest.mouseDClick(self.view, QtCore.Qt.MouseButton.LeftButton,
+        QTest.mouseDClick(self.panel(), QtCore.Qt.MouseButton.LeftButton,
                           QtCore.Qt.KeyboardModifier.NoModifier,
                           self.middle(tile))
         settle()
@@ -269,7 +416,8 @@ class StripView(unittest.TestCase):
     def test_command_dropped_on_a_group_goes_in(self) -> None:
         self.make_group("PartDesign_Pocket")
         circle = self.tile("Sketcher_CreateCircle")
-        self.drag(circle, self.middle(self.group_item()))
+        self.drag_in(self.panel(), circle,
+                     self.to_panel(self.middle(self.group_item())))
         model = self.bridge.model
         role = {v.data().decode(): k
                 for k, v in model.roleNames().items()}["members"]
@@ -278,9 +426,10 @@ class StripView(unittest.TestCase):
 
     def test_click_opens_the_group_editor_and_drag_reorders(self) -> None:
         self.make_group("PartDesign_Pocket", "Sketcher_CreateCircle")
+        panel = self.panel()
         self.click(self.group_item(), x_fraction=0.5)
         self.assertEqual(self.bridge.property("editedGroup"), 0)
-        editor = items_of(self.root, "GroupEditor")[0]
+        editor = items_of(panel.rootObject(), "GroupEditor")[0]
         self.assertTrue(editor.isVisible())
         tiles = [t for t in items_of(editor, "QQuickRectangle")
                  if t.property("key")]
@@ -289,7 +438,7 @@ class StripView(unittest.TestCase):
         second = tiles[1]
         beyond = second.mapToScene(QtCore.QPointF(
             second.width() * 0.8, second.height() / 2)).toPoint()
-        self.drag(tiles[0], beyond)
+        self.drag_in(panel, tiles[0], beyond)
         self.assertEqual(
             [m["key"] for m in self.bridge.property("groupMembers")],
             ["Sketcher_CreateCircle", "PartDesign_Pocket"])
@@ -302,11 +451,10 @@ class StripView(unittest.TestCase):
                 for r in range(model.rowCount())]
 
     def past_first_row(self) -> QtCore.QPoint:
-        """Empty space to the right of the first row's last item."""
-        first = self.tools()[0]
-        flow = first.parentItem()
-        return flow.mapToScene(QtCore.QPointF(
-            flow.width() - 2, first.y() + first.height() / 2)).toPoint()
+        """Just past the first row's last item: the near half of its end."""
+        end = items_of(self.root, "StripBreak")[0]
+        return end.mapToScene(QtCore.QPointF(
+            4, end.height() / 2)).toPoint()
 
     def test_drop_past_a_rows_last_item_ends_the_row(self) -> None:
         self.bridge.moveToNewRow(self.texts().index("Pad"), -1)
@@ -317,17 +465,12 @@ class StripView(unittest.TestCase):
         self.assertEqual(kinds[row + 1], "break")
         self.assertNotEqual(kinds[row - 1], "break")
 
-    def test_row_end_bar_spans_the_strip_while_edited(self) -> None:
+    def test_drop_on_a_rows_far_end_starts_a_new_row(self) -> None:
         self.bridge.moveToNewRow(self.texts().index("Pad"), -1)
         self.edit()
-        bar = items_of(self.root, "StripBreak")[0]
-        self.assertEqual(bar.width(), bar.parentItem().width())
-
-    def test_drop_on_a_rows_end_starts_a_new_row(self) -> None:
-        self.bridge.moveToNewRow(self.texts().index("Pad"), -1)
-        self.edit()
-        self.drag(self.tools()[0],
-                  self.middle(items_of(self.root, "StripBreak")[0]))
+        end = items_of(self.root, "StripBreak")[0]
+        self.drag(self.tools()[0], end.mapToScene(QtCore.QPointF(
+            end.property("shown") - 4, end.height() / 2)).toPoint())
         texts, kinds = self.texts(), self.kinds()
         row = texts.index("New")
         self.assertEqual(kinds[row - 1], "break")
@@ -342,14 +485,6 @@ class StripView(unittest.TestCase):
         settle()
         sizes = {t.property("tip"): t.height() for t in self.tools()}
         self.assertLess(sizes["New"], sizes["Pad"])
-
-    def test_drop_after_the_last_row_starts_one(self) -> None:
-        self.edit()
-        zones = items_of(self.root, "StripBreak")
-        end_zone = zones[-1]
-        self.drag(self.tools()[0], self.middle(end_zone))
-        self.assertEqual(self.kinds()[-2], "break")
-        self.assertEqual(self.texts()[-1], "New")
 
     def side_tools(self, editing: bool) -> list[QtQuick.QQuickItem]:
         for _ in range(3):
@@ -418,6 +553,13 @@ class StripView(unittest.TestCase):
 
     def test_side_strip_stacks_them_while_edited(self) -> None:
         self.assert_stacked(self.side_tools(editing=True))
+
+    def test_edit_mode_keeps_side_columns(self) -> None:
+        tools = self.side_tools(editing=False)
+        before = [(t.x(), t.y()) for t in tools]
+        self.bridge.setEditing(True)
+        settle(0.3)
+        self.assertEqual([(t.x(), t.y()) for t in tools], before)
 
 
 if __name__ == "__main__":

@@ -103,6 +103,14 @@
         <translation>Eine Trennlinie auf die Symbolleiste ziehen</translation>
     </message>
     <message>
+        <source>Command search</source>
+        <translation>Befehlssuche</translation>
+    </message>
+    <message>
+        <source>Drag command search onto a toolbar (Ctrl+Space opens it anywhere)</source>
+        <translation>Die Befehlssuche auf eine Werkzeugleiste ziehen (Strg+Leertaste öffnet sie überall)</translation>
+    </message>
+    <message>
         <source>New group</source>
         <translation>Neue Gruppe</translation>
     </message>
@@ -129,6 +137,21 @@
     <message>
         <source>No command matches</source>
         <translation>Kein passender Befehl</translation>
+    </message>
+</context>
+<context>
+    <name>CommandSearch</name>
+    <message>
+        <source>Command search</source>
+        <translation>Befehlssuche</translation>
+    </message>
+    <message>
+        <source>Search commands</source>
+        <translation>Befehle suchen</translation>
+    </message>
+    <message>
+        <source>Command search (Ctrl+Space): search every command, and run it</source>
+        <translation>Befehlssuche (Strg+Leertaste): jeden Befehl suchen und ausführen</translation>
     </message>
 </context>
 <context>
@@ -245,6 +268,45 @@
     <message>
         <source>After %1</source>
         <translation>Nach %1</translation>
+    </message>
+</context>
+<context>
+    <name>EditPanel</name>
+    <message>
+        <source>Locked: the first row is the same in every workbench</source>
+        <translation>Gesperrt: Die erste Zeile ist in jedem Arbeitsbereich gleich</translation>
+    </message>
+    <message>
+        <source>Lock: the first row the same in every workbench</source>
+        <translation>Sperren: Die erste Zeile in jedem Arbeitsbereich gleich</translation>
+    </message>
+    <message>
+        <source>First row</source>
+        <translation>Erste Zeile</translation>
+    </message>
+    <message>
+        <source>Loading workbenches: %1 of %2</source>
+        <translation>Arbeitsbereiche werden geladen: %1 von %2</translation>
+    </message>
+    <message>
+        <source>Workbenches not searched yet: %1</source>
+        <translation>Noch nicht durchsuchte Arbeitsbereiche: %1</translation>
+    </message>
+    <message>
+        <source>Load them once</source>
+        <translation>Einmal laden</translation>
+    </message>
+    <message>
+        <source>Loads each workbench once, so the drawer and command search list all their commands, now and in later sessions</source>
+        <translation>Lädt jeden Arbeitsbereich einmal, damit Schublade und Befehlssuche alle seine Befehle kennen, jetzt und in späteren Sitzungen</translation>
+    </message>
+    <message>
+        <source>Ctrl or Shift selects several; drag a separator to move what follows it</source>
+        <translation>Strg oder Umschalt wählt mehrere; einen Trenner ziehen, um das Folgende mitzunehmen</translation>
+    </message>
+    <message>
+        <source>Drop here to start a new row</source>
+        <translation>Hier ablegen, um eine neue Zeile zu beginnen</translation>
     </message>
 </context>
 <context>
@@ -568,7 +630,7 @@ FreeCAD jetzt neu starten, um die neuen Versionen zu nutzen?</translation>
     </message>
     <message>
         <source>Renamed %s to %s</source>
-        <extracomment>Re-exported for callers that import it from here. Active-container poll interval; FreeCAD emits no signal for it. How long a click in the tree stands before its detail strip opens. Scene position for the context menu. Hold this row in place on screen until rowReleased. getActiveObject keys, most specific first. The keys of the outer mark: an Assembly or Part around a Body.</extracomment>
+        <extracomment>Re-exported for callers that import it from here. Active-container poll interval; FreeCAD emits no signal for it. How long a click in the tree stands before its detail strip opens. Scene position for the context menu. Hold this row in place on screen until rowReleased. The freeze command&apos;s actions already watched. FreeCAD&apos;s command that freezes; it emits no document signal. getActiveObject keys, most specific first. The keys of the outer mark: an Assembly or Part around a Body.</extracomment>
         <translation>%s umbenannt in %s</translation>
     </message>
     <message>
@@ -653,6 +715,7 @@ FreeCAD jetzt neu starten, um die neuen Versionen zu nutzen?</translation>
     <message>
         <source>QtQuick is not available in this FreeCAD&apos;s Qt packaging.
 The panel needs PySide6.QtQuickWidgets.</source>
+        <extracomment>Hidden by suspend() while it showed: shown again by it.</extracomment>
         <translation>QtQuick ist in der Qt-Paketierung dieses FreeCAD nicht verfügbar.
 Das Panel benötigt PySide6.QtQuickWidgets.</translation>
     </message>
@@ -662,7 +725,7 @@ Das Panel benötigt PySide6.QtQuickWidgets.</translation>
     </message>
     <message>
         <source>Tip of %s moved to %s</source>
-        <extracomment>Where a Body&apos;s bar sets no tip: above its first feature. Objects made but not yet placed against the bar, at most. Objects just made: a Body&apos;s bar moves below each, as below a new feature, if it lands where the bar rests.</extracomment>
+        <extracomment>Where a Body&apos;s bar sets no tip: above its first feature. Objects made but not yet placed against the bar, at most. Objects just made: a Body&apos;s bar moves below each, as below a new feature, if it lands where the bar rests. Body or model -&gt; what the user hid that its history would show.</extracomment>
         <translation>Spitze von %s nach %s verschoben</translation>
     </message>
     <message>
@@ -671,7 +734,7 @@ Das Panel benötigt PySide6.QtQuickWidgets.</translation>
     </message>
     <message>
         <source>Expression rows</source>
-        <extracomment>The page&apos;s group in FreeCAD&apos;s Preferences dialog. What the quick panel offers. The page offers these and more. Settings the theme reads: changing one restyles the panel. Settings the snapshot reads: changing one rebuilds it. The 3D views&apos; ambient occlusion (tools/ambient_occlusion.py). Every value a choice setting may take, in the order it is offered.</extracomment>
+        <extracomment>The page&apos;s group in FreeCAD&apos;s Preferences dialog. What the quick panel offers. The page offers these and more. Settings the theme reads: changing one restyles the panel. Settings the snapshot reads: changing one rebuilds it. Ambient occlusion&apos;s troubleshooting switches: each, off, takes one part of the effect out. The 3D views&apos; ambient occlusion (tools/ambient_occlusion.py). Every value a choice setting may take, in the order it is offered.</extracomment>
         <translation>Ausdrücke</translation>
     </message>
     <message>
@@ -1165,12 +1228,12 @@ Wird beim Ändern sofort angewendet.</translation>
     </message>
     <message>
         <source>Deleted %s from %s</source>
-        <extracomment>Selection and undo counts are polled; both are cheap to read. In a task of Nxt&apos;s own: what it edits, rather than FreeCAD&apos;s object in edit. Inside a task dialog (task_layout.py): the object it edits, never the selection; the Data tab, a template&apos;s cards only. What is wrong with the object, shown above its cards. Per panel list picking its reference: the item chosen before, its &quot;Select reference...&quot; item, and what has been picked. While picking for a link: its property and whose it is. The property whose field has the keyboard: a rebuild of the cards (Two sides adds one) gives it back, so arrows keep working.</extracomment>
+        <extracomment>Selection and undo counts are polled; both are cheap to read. In a task of Nxt&apos;s own: what it edits, rather than FreeCAD&apos;s object in edit. Inside a task dialog (task_layout.py): the object it edits, never the selection; the Data tab, a template&apos;s cards only. What is wrong with the object, shown above its cards. The objects last laid out, by name. Per panel list picking its reference: the item chosen before, its &quot;Select reference...&quot; item, and what has been picked. While picking for a link: its property and whose it is. A MultiTransform&apos;s open step: None for its first, &quot;&quot; for none. The property whose field has the keyboard: a rebuild of the cards (Two sides adds one) gives it back, so arrows keep working.</extracomment>
         <translation>%s aus %s gelöscht</translation>
     </message>
     <message>
         <source>%s is also a unit, which FreeCAD reads first: rename the variable</source>
-        <extracomment>Kinds that fit half a row. Everything else takes a whole one. Groups collapsed unless something in them has an expression. An enumeration this short is joined buttons, not a drop-down. How close two unit axes&apos; dot product must come to 1 to point the same way. The rotation axis as last typed, per object and property. FreeCAD keeps a rotation as a quaternion and reads its axis back scaled to length 1, or as Z when the angle is 0; the typed numbers stay shown while the rotation still turns about them.</extracomment>
+        <extracomment>Kinds that fit half a row. Everything else takes a whole one. Groups collapsed unless something in them has an expression. An enumeration this short is joined buttons, not a drop-down. How close two unit axes&apos; dot product must come to 1 to point the same way. `apply_many`&apos;s part for edits that each name their part in place of a unit. The rotation axis as last typed, per object and property. FreeCAD keeps a rotation as a quaternion and reads its axis back scaled to length 1, or as Z when the angle is 0; the typed numbers stay shown while the rotation still turns about them.</extracomment>
         <translation>%s ist auch eine Einheit, die FreeCAD zuerst liest: Variable umbenennen</translation>
     </message>
     <message>
@@ -1210,7 +1273,7 @@ Wird beim Ändern sofort angewendet.</translation>
     </message>
     <message>
         <source>Attachment</source>
-        <extracomment>Offset fields in panel order: move X Y Z, then turn about X Y Z. FreeCAD&apos;s attachment box, in its dialog for a datum or a new sketch. How long after an object is made its dialog may still be opening, s. Binders take an attachment only when asked: FreeCAD&apos;s editor adds it. A way chosen before the picks it needs: its mode.</extracomment>
+        <extracomment>Offset fields in panel order: move X Y Z, then turn about X Y Z. FreeCAD&apos;s attachment box, in its dialog for a datum or a new sketch. How long after an object is made its dialog may still be opening, s. Binders take an attachment only when asked: FreeCAD&apos;s editor adds it. View provider switches turned on while the attachment is edited: the object itself, as Part&apos;s editor shows it (the plane and axes are drawn only while it is), a sketch&apos;s plane, and the placement&apos;s axes. What a Body&apos;s history is made of, and its tip may be set to. The engine for an object whose Python side has no Attacher (a Part Design primitive&apos;s), when it names none. A way chosen before the picks it needs: its mode.</extracomment>
         <translation>Befestigung</translation>
     </message>
     <message>
@@ -1235,7 +1298,7 @@ Wird beim Ändern sofort angewendet.</translation>
     </message>
     <message>
         <source>External</source>
-        <extracomment>Element filters, then constraint filters. A geometric group longer than this starts folded. Constraint chips shown on an element&apos;s strip before &quot;+n&quot;. A constraint&apos;s geometry index where it names none (GeoEnum::GeoUndef). External geometry&apos;s indices count down from this one (GeoEnum::RefExt). ExternalGeo holds the two axes first, then the external geometry. The status marks, as SeverityMark.qml draws them.
+        <extracomment>Element filters, then constraint filters. A geometric group longer than this starts folded. Constraint chips shown on an element&apos;s strip before &quot;+n&quot;. A constraint&apos;s geometry index where it names none (GeoEnum::GeoUndef). External geometry&apos;s indices count down from this one (GeoEnum::RefExt). The most points an element has: start, end and centre. ExternalGeo holds the two axes first, then the external geometry. The status marks, as SeverityMark.qml draws them.
 ----------
 External geometry&apos;s indices count down from this one (GeoEnum::RefExt).</extracomment>
         <translation>Extern</translation>
@@ -1358,17 +1421,21 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>Group</source>
-        <extracomment>Wait after the last toolbar change before reading them all again. Proxied buttons emit nothing when their text or state changes (Draft Tray shows the current layer): read again this often. FreeCAD&apos;s toolbar icon sizes, offered in edit mode. Where on screen a strip&apos;s view is: its area and the point in it. The drawer&apos;s separator and New group tiles, as their drags carry them. dropCarried&apos;s &quot;not on a new-row zone&quot;. The areas holding something changed (a side strip shows or goes). The carried item is over `area`&apos;s strip at x, y; &quot;&quot; over none. The carried item was let go over `area`&apos;s strip at x, y. The group open in the editor row, by identity: rows move. Group key -&gt; the member key last used, kept across rebuilds. The item dragged out of its view: (area, row) or a drawer key.</extracomment>
+        <extracomment>Wait after the last toolbar change before reading them all again. Proxied buttons emit nothing when their text or state changes (Draft Tray shows the current layer): read again this often. FreeCAD&apos;s toolbar icon sizes, offered in edit mode. Where on screen a strip&apos;s view is: its area and the point in it. The drawer&apos;s separator and New group tiles, as their drags carry them. The command search field, on a strip and in saved layouts. The size icons are kept at in the command cache. The floating command search: its share of the 3D view&apos;s width, within limits, and its gap below the view&apos;s top edge, in pixels. Opens the floating command search, anywhere in the main window. Between loading one workbench and the next while indexing them all: a turn for FreeCAD to lay out its toolbars. dropCarried&apos;s &quot;not on a new-row zone&quot;. The areas holding something changed (a side strip shows or goes). The carried item is over `area`&apos;s strip at x, y; &quot;&quot; over none. The carried item was let go over `area`&apos;s strip at x, y. The group open in the editor row, by identity: rows move. Group key -&gt; the member key last used, kept across rebuilds. Commands seen in earlier sessions (command_cache.py). Workbenches loaded this session (all their commands are live). Installed workbenches the catalog does not fully know yet. While indexing: the workbenches still to load, how many there were, and the one to come back to. The item dragged out of its view: (area, row), (area, rows) for several, or a drawer key.</extracomment>
         <translation>Gruppe</translation>
     </message>
     <message>
+        <source>Some workbenches are not searched yet: load them once from the toolbar editor (the pencil)</source>
+        <translation>Einige Arbeitsbereiche sind noch nicht durchsucht: im Werkzeugleisten-Editor (Stift) einmal laden</translation>
+    </message>
+    <message>
         <source>Tool strip</source>
-        <extracomment>Each strip&apos;s toolbar name and where it docks. Toolbars that are the strips&apos; own and never covered. The most of the window&apos;s height the top strip may take: a first layout at a sliver of its width (FreeCAD 1.1 lays toolbars out before the window has its size) wraps every item onto its own row, and a strip fixed at that height was never widened again. The least share of the window&apos;s width the top strip takes when docked as it should be; narrower, FreeCAD&apos;s restored layout squeezed it. How long after FreeCAD rearranges its toolbars (a restored layout, a workbench change) the strips&apos; docking is checked.</extracomment>
+        <extracomment>Each strip&apos;s toolbar name and where it docks. Toolbars that are the strips&apos; own and never covered. The most of the window&apos;s height the top strip may take: a first layout at a sliver of its width (FreeCAD 1.1 lays toolbars out before the window has its size) wraps every item onto its own row, and a strip fixed at that height was never widened again. Edit mode&apos;s panel (drawer, group editor), over the top of the 3D view. The panel&apos;s &quot;area&quot;, as drags carried over it name it. The least share of the window&apos;s width the top strip takes when docked as it should be; narrower, FreeCAD&apos;s restored layout squeezed it. How long after FreeCAD rearranges its toolbars (a restored layout, a workbench change) the strips&apos; docking is checked.</extracomment>
         <translation>Werkzeugleiste</translation>
     </message>
     <message>
         <source>Removed the expression on %s</source>
-        <extracomment>Set on a box of FreeCAD&apos;s that the panel hid, and so may show again. FreeCAD&apos;s boxes in the sketch dialog -&gt; the list each one is, if the panel offers to show it; the solver message is never shown. The box the panel&apos;s cards take the place of. Switches FreeCAD keeps in parameters: key -&gt; (group, name, default). Switches that are properties of the sketch&apos;s view provider. Which geometry is drawn, and picked, on top: parameters, top first. Each holds 1 (normal), 2 (construction) or 3 (external). FreeCAD&apos;s command that selects what a status link is about. Sketcher&apos;s own &quot;Auto-update&quot; switch: recompute after every edit. A stock list was asked for, or sent away.</extracomment>
+        <extracomment>Set on a box of FreeCAD&apos;s that the panel hid, and so may show again. FreeCAD&apos;s boxes in the sketch dialog -&gt; the list each one is, if the panel offers to show it; the solver message is never shown. The box the panel&apos;s cards take the place of. Sketcher&apos;s own &quot;Auto-update&quot; switch: recompute after every edit. Switches FreeCAD keeps in parameters: key -&gt; (group, name, default). Switches that are properties of the sketch&apos;s view provider. Which geometry is drawn, and picked, on top: parameters, top first. Each holds 1 (normal), 2 (construction) or 3 (external). FreeCAD&apos;s command that selects what a status link is about. A stock list was asked for, or sent away.</extracomment>
         <translation>Ausdruck an %s entfernt</translation>
     </message>
     <message>
@@ -1377,10 +1444,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>%1 instances</source>
+        <extracomment>Patterns whose instances can be counted from their own settings.</extracomment>
         <translation>%1 Exemplare</translation>
     </message>
     <message>
         <source>Add a step…</source>
+        <extracomment>A step template&apos;s cards the MultiTransform holds for all its steps. What FreeCAD gives a new step (TaskMultiTransformParameters). Where a new step points: (property, its profile sketch&apos;s axis, the body origin&apos;s feature when there is no sketch).</extracomment>
         <translation>Schritt hinzufügen…</translation>
     </message>
     <message>
@@ -1393,6 +1462,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>Mirror</source>
+        <extracomment>The add-a-step list&apos;s name; its choices are KINDS&apos; types. (type, its name) for each kind of step, in FreeCAD&apos;s menu order.</extracomment>
         <translation>Spiegeln</translation>
     </message>
     <message>
@@ -1413,7 +1483,13 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>Bind outside geometry</source>
+        <extracomment>The features that take their profile from the selection. How often a binder&apos;s task is looked at, to know when it has closed. The binder in use, while Nxt runs.</extracomment>
         <translation>Fremde Geometrie anbinden</translation>
+    </message>
+    <message>
+        <source>Search commands</source>
+        <extracomment>The most results listed.</extracomment>
+        <translation>Befehle suchen</translation>
     </message>
 </context>
 <context>
@@ -1755,19 +1831,9 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Richtung</translation>
     </message>
     <message>
-        <source>Sketch normal</source>
-        <comment>pd-extrude</comment>
-        <translation>Skizzennormale</translation>
-    </message>
-    <message>
         <source>Custom</source>
         <comment>pd-extrude</comment>
         <translation>Benutzerdefiniert</translation>
-    </message>
-    <message>
-        <source>Reference axis</source>
-        <comment>pd-extrude</comment>
-        <translation>Bezugsachse</translation>
     </message>
     <message>
         <source>Along normal</source>
@@ -1800,9 +1866,39 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Länge</translation>
     </message>
     <message>
+        <source>Add</source>
+        <comment>pd-extrude</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-extrude</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-extrude</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-extrude</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
         <source>Side Type</source>
         <comment>pd-extrude</comment>
         <translation>Seiten</translation>
+    </message>
+    <message>
+        <source>Select a face</source>
+        <comment>pd-extrude</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a shape or faces</source>
+        <comment>pd-extrude</comment>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Offset</source>
@@ -1828,6 +1924,11 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Reference</source>
         <comment>pd-extrude</comment>
         <translation>Referenz</translation>
+    </message>
+    <message>
+        <source>Select a face or plane</source>
+        <comment>pd-extrude</comment>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Result</source>
@@ -1930,6 +2031,26 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Bis Form</translation>
     </message>
     <message>
+        <source>Add</source>
+        <comment>pd-revolve</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-revolve</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-revolve</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-revolve</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
         <source>Profile</source>
         <comment>pd-revolve</comment>
         <translation>Profil</translation>
@@ -1960,9 +2081,19 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Erste Seite</translation>
     </message>
     <message>
+        <source>Select a face</source>
+        <comment>pd-revolve</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Up to</source>
         <comment>pd-revolve</comment>
         <translation>Bis</translation>
+    </message>
+    <message>
+        <source>Select a shape or faces</source>
+        <comment>pd-revolve</comment>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Second side</source>
@@ -1990,6 +2121,11 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Referenz</translation>
     </message>
     <message>
+        <source>Select a face or plane</source>
+        <comment>pd-revolve</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Result</source>
         <comment>pd-revolve</comment>
         <translation>Ergebnis</translation>
@@ -1998,6 +2134,11 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Merge faces</source>
         <comment>pd-revolve</comment>
         <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-loft</comment>
+        <translation>Hinzufügen</translation>
     </message>
     <message>
         <source>Cut</source>
@@ -2170,8 +2311,1148 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Operation</translation>
     </message>
     <message>
+        <source>Add</source>
+        <comment>pd-pipe</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
         <source>Merge faces</source>
         <comment>pd-pipe</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-helix</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-helix</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-helix</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Pitch and height</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pitch and turns</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height and turns</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height, turns and growth</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-helix</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Profile</source>
+        <comment>pd-helix</comment>
+        <translation>Profil</translation>
+    </message>
+    <message>
+        <source>Sketch</source>
+        <comment>pd-helix</comment>
+        <translation>Skizze</translation>
+    </message>
+    <message>
+        <source>Axis</source>
+        <comment>pd-helix</comment>
+        <translation>Achse</translation>
+    </message>
+    <message>
+        <source>Helix</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Defined by</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pitch</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turns</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cone angle</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Growth</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Turning</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Right hand</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Left hand</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-helix</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Fusion tolerance</source>
+        <comment>pd-helix</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-helix</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-box</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-box</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-box</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-box</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Box</source>
+        <comment>pd-box</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-box</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-box</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-cylinder</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-cylinder</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-cylinder</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-cylinder</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Cylinder</source>
+        <comment>pd-cylinder</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sweep</source>
+        <comment>pd-cylinder</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skew</source>
+        <comment>pd-cylinder</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Second Angle</source>
+        <comment>pd-cylinder</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-cylinder</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-cylinder</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-sphere</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-sphere</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-sphere</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-sphere</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Sphere</source>
+        <comment>pd-sphere</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Latitude</source>
+        <comment>pd-sphere</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle2</source>
+        <comment>pd-sphere</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sweep</source>
+        <comment>pd-sphere</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-sphere</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-sphere</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-cone</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-cone</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-cone</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-cone</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Cone</source>
+        <comment>pd-cone</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Base radius</source>
+        <comment>pd-cone</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Top radius</source>
+        <comment>pd-cone</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sweep</source>
+        <comment>pd-cone</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-cone</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-cone</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-ellipsoid</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-ellipsoid</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-ellipsoid</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-ellipsoid</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Ellipsoid</source>
+        <comment>pd-ellipsoid</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radius Y at zero matches Radius X.</source>
+        <comment>pd-ellipsoid</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radius Z</source>
+        <comment>pd-ellipsoid</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radius X</source>
+        <comment>pd-ellipsoid</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Radius Y</source>
+        <comment>pd-ellipsoid</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Latitude</source>
+        <comment>pd-ellipsoid</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle2</source>
+        <comment>pd-ellipsoid</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sweep</source>
+        <comment>pd-ellipsoid</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-ellipsoid</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-ellipsoid</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-torus</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-torus</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-torus</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-torus</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Torus</source>
+        <comment>pd-torus</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ring radius</source>
+        <comment>pd-torus</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tube radius</source>
+        <comment>pd-torus</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tube</source>
+        <comment>pd-torus</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Angle2</source>
+        <comment>pd-torus</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sweep</source>
+        <comment>pd-torus</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-torus</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-torus</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-prism</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-prism</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-prism</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-prism</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Prism</source>
+        <comment>pd-prism</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sides</source>
+        <comment>pd-prism</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Corner radius</source>
+        <comment>pd-prism</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Skew</source>
+        <comment>pd-prism</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Second Angle</source>
+        <comment>pd-prism</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-prism</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-prism</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-wedge</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-wedge</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-wedge</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-wedge</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Wedge</source>
+        <comment>pd-wedge</comment>
+        <translation>Keil</translation>
+    </message>
+    <message>
+        <source>Base X</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Xmax</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Base Z</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Zmax</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Top X</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>X2max</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Top Z</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Z2max</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ymax</source>
+        <comment>pd-wedge</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-wedge</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-wedge</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <comment>pd-boolean</comment>
+        <translation>Hinzufügen</translation>
+    </message>
+    <message>
+        <source>Cut</source>
+        <comment>pd-boolean</comment>
+        <translation>Schnitt</translation>
+    </message>
+    <message>
+        <source>Keep common</source>
+        <comment>pd-boolean</comment>
+        <translation>Gemeinsames behalten</translation>
+    </message>
+    <message>
+        <source>Operation</source>
+        <comment>pd-boolean</comment>
+        <translation>Operation</translation>
+    </message>
+    <message>
+        <source>Bodies</source>
+        <comment>pd-boolean</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select bodies</source>
+        <comment>pd-boolean</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-boolean</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Fuzzy tolerance</source>
+        <comment>pd-boolean</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-boolean</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Whole body</source>
+        <comment>pd-mirrored</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Features</source>
+        <comment>pd-mirrored</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform</source>
+        <comment>pd-mirrored</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform Mode</source>
+        <comment>pd-mirrored</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select features</source>
+        <comment>pd-mirrored</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Plane</source>
+        <comment>pd-mirrored</comment>
+        <translation>Ebene</translation>
+    </message>
+    <message>
+        <source>Select a plane or face</source>
+        <comment>pd-mirrored</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-mirrored</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Fuzzy tolerance</source>
+        <comment>pd-mirrored</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-mirrored</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Whole body</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Features</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overall length</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <comment>pd-linear-pattern</comment>
+        <translation>Abstand</translation>
+    </message>
+    <message>
+        <source>Transform</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform Mode</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select features</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <comment>pd-linear-pattern</comment>
+        <translation>Richtung</translation>
+    </message>
+    <message>
+        <source>Select an edge or axis</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <comment>pd-linear-pattern</comment>
+        <translation>Modus</translation>
+    </message>
+    <message>
+        <source>Length</source>
+        <comment>pd-linear-pattern</comment>
+        <translation>Länge</translation>
+    </message>
+    <message>
+        <source>Occurrences</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Second direction</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mode2</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-linear-pattern</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Fuzzy tolerance</source>
+        <comment>pd-linear-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-linear-pattern</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Whole body</source>
+        <comment>pd-polar-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Features</source>
+        <comment>pd-polar-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Overall angle</source>
+        <comment>pd-polar-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <comment>pd-polar-pattern</comment>
+        <translation>Abstand</translation>
+    </message>
+    <message>
+        <source>Transform</source>
+        <comment>pd-polar-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform Mode</source>
+        <comment>pd-polar-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select features</source>
+        <comment>pd-polar-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Axis</source>
+        <comment>pd-polar-pattern</comment>
+        <translation>Achse</translation>
+    </message>
+    <message>
+        <source>Select an edge or axis</source>
+        <comment>pd-polar-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mode</source>
+        <comment>pd-polar-pattern</comment>
+        <translation>Modus</translation>
+    </message>
+    <message>
+        <source>Angle</source>
+        <comment>pd-polar-pattern</comment>
+        <translation>Winkel</translation>
+    </message>
+    <message>
+        <source>Occurrences</source>
+        <comment>pd-polar-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-polar-pattern</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Fuzzy tolerance</source>
+        <comment>pd-polar-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-polar-pattern</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Whole body</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Features</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform Mode</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select features</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Circles</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Axis</source>
+        <comment>pd-circular-pattern</comment>
+        <translation>Achse</translation>
+    </message>
+    <message>
+        <source>Select an edge or axis</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Ring spacing</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spacing on ring</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Symmetry</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Start at feature</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Binormal axis</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-circular-pattern</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Fuzzy tolerance</source>
+        <comment>pd-circular-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-circular-pattern</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Whole body</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Features</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Count</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spacing</source>
+        <comment>pd-path-pattern</comment>
+        <translation>Abstand</translation>
+    </message>
+    <message>
+        <source>Both</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform Mode</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select features</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Path</source>
+        <comment>pd-path-pattern</comment>
+        <translation>Pfad</translation>
+    </message>
+    <message>
+        <source>Select edges</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>By</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Occurrences</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Offsets</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>End Offset</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Cyclic offset</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Alignment</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Align to path</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tangent axis</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select an edge or axis</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Vertical axis</source>
+        <comment>pd-path-pattern</comment>
+        <translation>Vertikale Achse</translation>
+    </message>
+    <message>
+        <source>Relative to first</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Origin point</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-path-pattern</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Fuzzy tolerance</source>
+        <comment>pd-path-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-path-pattern</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Whole body</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Features</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform Mode</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select features</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Points</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select a sketch or points</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Relative to first</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Origin point</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-point-pattern</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Fuzzy tolerance</source>
+        <comment>pd-point-pattern</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-point-pattern</comment>
+        <translation>Flächen vereinen</translation>
+    </message>
+    <message>
+        <source>Whole body</source>
+        <comment>pd-multi-transform</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Features</source>
+        <comment>pd-multi-transform</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform</source>
+        <comment>pd-multi-transform</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Transform Mode</source>
+        <comment>pd-multi-transform</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select features</source>
+        <comment>pd-multi-transform</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Result</source>
+        <comment>pd-multi-transform</comment>
+        <translation>Ergebnis</translation>
+    </message>
+    <message>
+        <source>Fuzzy tolerance</source>
+        <comment>pd-multi-transform</comment>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Merge faces</source>
+        <comment>pd-multi-transform</comment>
         <translation>Flächen vereinen</translation>
     </message>
     <message>
@@ -2843,6 +4124,14 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
 <context>
     <name>ToolStrip</name>
     <message>
+        <source>%1 items</source>
+        <translation>%1 Elemente</translation>
+    </message>
+    <message>
+        <source>More tools</source>
+        <translation>Weitere Werkzeuge</translation>
+    </message>
+    <message>
         <source>Remove from the toolbar</source>
         <translation>Aus der Symbolleiste entfernen</translation>
     </message>
@@ -2853,6 +4142,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Lock: the same in every workbench</source>
         <translation>Sperren: in jedem Arbeitsbereich gleich</translation>
+    </message>
+    <message>
+        <source>Done editing the toolbar</source>
+        <translation>Bearbeiten der Werkzeugleiste beenden</translation>
     </message>
     <message>
         <source>Edit the toolbar</source>
@@ -2894,8 +4187,8 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Wieder andocken</translation>
     </message>
     <message>
-        <source>Tree settings</source>
-        <translation>Baumeinstellungen</translation>
+        <source>Nxt Quick Settings</source>
+        <translation>Nxt-Schnelleinstellungen</translation>
     </message>
 </context>
 <context>
@@ -3016,8 +4309,8 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
 <context>
     <name>TreeSettings</name>
     <message>
-        <source>Tree settings</source>
-        <translation>Baumeinstellungen</translation>
+        <source>Nxt Quick Settings</source>
+        <translation>Nxt-Schnelleinstellungen</translation>
     </message>
     <message>
         <source>Tree structure</source>

@@ -581,12 +581,13 @@ class NxtVisualizationPage:
             "Nxt", "Smoother shading, which keeps improving while the "
                    "view is still."))
         layout.addRow(self._temporal)
-        from ..core import pyopengl
+        from ..core import rawgl
+        # shown only without QtOpenGL, where PyOpenGL is what helps
         self._needs = QtWidgets.QLabel(translate(
             "Nxt", "This needs the Python package PyOpenGL, which the "
                    "Addon Manager offers with Nxt."), box)
         self._needs.setWordWrap(True)
-        missing = pyopengl.missing() is not None
+        missing = rawgl.missing() is not None
         self._needs.setVisible(missing)
         self._temporal.setEnabled(not missing)
         layout.addRow(self._needs)

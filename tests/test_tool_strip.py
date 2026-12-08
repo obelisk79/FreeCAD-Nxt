@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,11 +26,12 @@ import fakes  # noqa: E402
 
 App, Gui = fakes.install()
 
-from PySide6 import QtCore, QtGui, QtWidgets  # noqa: E402
+from PySide6 import QtCore, QtGui, QtTest, QtWidgets  # noqa: E402
 
 from freecad.nxt.toolbars import (  # noqa: E402
     bridge,
     catalog,
+    command_cache,
     layouts,
     models,
     source,
@@ -95,6 +98,11 @@ Gui.listCommands = lambda: list(COMMANDS)
 Gui.Command = type("Command", (), {"get": staticmethod(COMMANDS.get)})
 Gui.listWorkbenches = lambda: dict(WORKBENCHES)
 Gui.runCommand = RAN.append
+ACTIVATED: list[str] = []
+Gui.activateWorkbench = ACTIVATED.append
+#: Command caches written by the tests go here, never to a real profile.
+CACHE_DIR = tempfile.TemporaryDirectory()
+App.getUserCachePath = lambda: CACHE_DIR.name + os.sep
 
 
 def settle() -> None:
@@ -429,6 +437,37 @@ class Editing(Acting):
         self.bridge.removeItem(self.row_of("Pad"))
         self.assertNotIn("Pad", self.texts())
 
+    def test_a_block_moves_to_another_strip_in_order(self) -> None:
+        rows = [self.row_of("New"), self.row_of("Save")]
+        self.assertTrue(self.bridge.moveBlock("top", rows, "left", -1))
+        left = self.bridge.modelOf("left")
+        role = self.role("text")
+        self.assertEqual([left.data(left.index(r), role)
+                          for r in range(left.rowCount())], ["New", "Save"])
+        self.assertNotIn("New", self.texts())
+        self.assertEqual(layouts.load(WORKBENCH).areas["left"],
+                         ["&New", "Save"])
+
+    def test_a_block_starts_a_new_row(self) -> None:
+        rows = [self.row_of("New"), self.row_of("Open")]
+        self.bridge.moveBlock("top", rows, "top", -1, -1)
+        texts = self.texts()
+        self.assertEqual(texts[-2:], ["New", "Open"])
+        kinds = [self.value(r, "kind") for r in range(self.model.rowCount())]
+        self.assertEqual(kinds[-3], "break")
+
+    def test_carried_rows_dropped_on_the_panel_go(self) -> None:
+        self.bridge.carryRows("top", [self.row_of("New"),
+                                      self.row_of("Pad")], "", "")
+        self.bridge.removeCarried()
+        self.assertNotIn("New", self.texts())
+        self.assertNotIn("Pad", self.texts())
+
+    def test_remove_rows(self) -> None:
+        self.bridge.removeRows([self.row_of("Open"), self.row_of("Fillet")])
+        self.assertNotIn("Open", self.texts())
+        self.assertNotIn("Fillet", self.texts())
+
     def test_reset_brings_back_freecads_toolbars(self) -> None:
         self.bridge.removeItem(self.row_of("Pad"))
         self.bridge.resetLayout()
@@ -485,6 +524,160 @@ class Catalog(unittest.TestCase):
     def test_menu_text_mnemonics_dropped(self) -> None:
         texts = {c.key: c.text for c in self.commands}
         self.assertEqual(texts["Std_DlgParameter"], "Edit Parameters")
+
+
+def _cached(key: str, workbench: str = "OldWorkbench") -> Any:
+    return command_cache.Cached(key, "Old tool", "", "", frozenset(
+        {workbench}), workbench, "")
+
+
+class Caching(unittest.TestCase):
+    """Commands of workbenches not loaded this session, from earlier ones."""
+
+    def setUp(self) -> None:
+        self.live, self.groups = catalog.read()
+        cache = command_cache.path()
+        if cache is not None and cache.exists():
+            cache.unlink()
+        ACTIVATED.clear()
+        RAN.clear()
+
+    def test_live_commands_are_cached_with_their_workbench(self) -> None:
+        catalog.with_cache(self.live, self.groups, lambda _c: "icon")
+        cached = command_cache.load()
+        self.assertEqual(cached["Sketcher_CreateCircle"].workbench,
+                         "SketcherWorkbench")
+        self.assertEqual(cached["Std_New"].workbench, "")
+        self.assertEqual(cached["Std_New"].icon, "icon")
+
+    def test_unloaded_commands_are_offered_from_the_cache(self) -> None:
+        merged = catalog.with_cache(
+            self.live, self.groups, lambda _c: "",
+            {"Old_Tool": _cached("Old_Tool")}, {"OldWorkbench": "Old"},
+            present=set(WORKBENCHES) | {"OldWorkbench"})
+        old = next(c for c in merged.commands if c.key == "Old_Tool")
+        self.assertTrue(old.cached)
+        self.assertIn(("OldWorkbench", "Old"), merged.groups)
+        self.assertEqual(catalog.search(merged.commands, "old tool",
+                                        "OldWorkbench")[0].key, "Old_Tool")
+
+    def test_an_uninstalled_workbench_takes_its_commands(self) -> None:
+        merged = catalog.with_cache(
+            self.live, self.groups, lambda _c: "",
+            {"Old_Tool": _cached("Old_Tool")}, {},
+            present=set(WORKBENCHES))
+        self.assertNotIn("Old_Tool", [c.key for c in merged.commands])
+        self.assertNotIn("Old_Tool", command_cache.load())
+
+    def test_another_freecad_version_starts_afresh(self) -> None:
+        merged = catalog.with_cache(
+            self.live, self.groups, lambda _c: "",
+            {"Old_Tool": _cached("Old_Tool")}, {},
+            present=set(WORKBENCHES) | {"OldWorkbench"},
+            fresh_version=True)
+        self.assertNotIn("Old_Tool", [c.key for c in merged.commands])
+
+    def test_workbenches_never_loaded_are_reported(self) -> None:
+        merged = catalog.with_cache(
+            self.live, self.groups, lambda _c: "", {}, {},
+            present=set(WORKBENCHES) | {"OldWorkbench"},
+            done=set(WORKBENCHES))
+        self.assertEqual(merged.unindexed, frozenset({"OldWorkbench"}))
+        self.assertEqual(command_cache.indexed(), set(WORKBENCHES))
+
+    def test_icons_are_drawn_once(self) -> None:
+        drawn: list[str] = []
+        catalog.with_cache(self.live, self.groups,
+                           lambda c: drawn.append(c.key) or "icon")
+        first = len(drawn)
+        catalog.with_cache(self.live, self.groups,
+                           lambda c: drawn.append(c.key) or "icon")
+        self.assertEqual(len(drawn), first)
+
+    def test_a_bad_cache_is_ignored(self) -> None:
+        cache = command_cache.path()
+        if cache is None:
+            self.fail("no cache folder")
+        cache.write_text("not json", encoding="utf-8")
+        self.assertEqual(command_cache.load(), {})
+
+    def test_a_cached_stand_in_loads_its_workbench_first(self) -> None:
+        stand_ins = catalog.StandIns(
+            cached={"Old_Tool": _cached("Old_Tool")}.get)
+        action = stand_ins.action("Old_Tool")
+        self.assertEqual(action.text(), "Old tool")
+        action.trigger()
+        self.assertEqual(ACTIVATED, ["OldWorkbench"])
+        QtCore.QCoreApplication.processEvents()
+        QtTest.QTest.qWait(20)
+        self.assertEqual(RAN, ["Old_Tool"])
+
+
+class Searching(Acting):
+    """The command search field on a strip, and what it finds."""
+
+    def test_search_field_placed_and_saved(self) -> None:
+        self.bridge.appendCommand(bridge.SEARCH_KEY)
+        last = self.model.rowCount() - 1
+        self.assertEqual(self.value(last, "kind"), "search")
+        self.assertEqual(layouts.load(WORKBENCH).areas["top"][-1],
+                         bridge.SEARCH_KEY)
+        self.bridge.rebuild()
+        self.assertEqual(self.value(self.model.rowCount() - 1, "kind"),
+                         "search")
+
+    def test_only_one_search_field_per_strip(self) -> None:
+        self.bridge.appendCommand(bridge.SEARCH_KEY)
+        count = self.model.rowCount()
+        self.bridge.appendCommand(bridge.SEARCH_KEY)
+        self.assertEqual(self.model.rowCount(), count)
+
+    def test_results_best_first_and_run(self) -> None:
+        results = self.bridge.search_results("circ")
+        self.assertEqual(results[0].key, "Sketcher_CreateCircle")
+        RAN.clear()
+        self.bridge.runCommand("Sketcher_CreateCircle")
+        self.assertEqual(RAN, ["Sketcher_CreateCircle"])
+
+    def test_indexing_loads_each_workbench_then_comes_back(self) -> None:
+        self.bridge._unindexed = frozenset({"OldWorkbench", "Other"})
+        ACTIVATED.clear()
+        with mock.patch.object(bridge.Gui, "activeWorkbench", lambda:
+                               mock.Mock(**{"name.return_value": "Home"})):
+            self.bridge.indexWorkbenches()
+            for _ in range(20):
+                QtTest.QTest.qWait(bridge.INDEX_STEP_MS)
+                if not self.bridge.property("indexTotal"):
+                    break
+        self.assertEqual(ACTIVATED, ["OldWorkbench", "Other", "Home"])
+        self.assertEqual(self.bridge.property("indexTotal"), 0)
+
+    def test_palette_floats_over_the_view_and_runs(self) -> None:
+        self.window.main.show()
+        self.addCleanup(self.window.main.hide)
+        self.bridge.openPalette()
+        palette = self.bridge._search_popup
+        if palette is None:
+            self.fail("no palette")
+        self.assertTrue(palette.isVisible())
+        palette.field.setText("circ")
+        self.assertEqual(palette.keys()[0], "Sketcher_CreateCircle")
+        RAN.clear()
+        QtTest.QTest.keyClick(palette.field, QtCore.Qt.Key.Key_Return)
+        self.assertEqual(RAN, ["Sketcher_CreateCircle"])
+        self.assertFalse(palette.isVisible())
+
+    def test_typing_lists_and_enter_runs(self) -> None:
+        self.bridge.searchCommands("circ", 0.0, 0.0, 200.0, "top")
+        popup = self.bridge._results
+        if popup is None:
+            self.fail("no results")
+        self.assertEqual(popup.keys()[0], "Sketcher_CreateCircle")
+        RAN.clear()
+        self.assertTrue(self.bridge.searchRun())
+        self.assertEqual(RAN, ["Sketcher_CreateCircle"])
+        self.bridge.searchCommands("", 0.0, 0.0, 200.0, "top")
+        self.assertFalse(popup.isVisible())
 
 
 class StandIns(unittest.TestCase):
@@ -930,6 +1123,22 @@ class Arranging(Acting):
         self.assertEqual(self.value(row, "style"), models.TABS)
         self.assertFalse(self.value(row, "more"))
 
+    def test_selector_style_changes_live_with_the_preference(self) -> None:
+        row = self.model.rowCount() - 1
+        with mock.patch.object(models, "is_workbench_selector",
+                               lambda _w: True), \
+                mock.patch.object(models, "selector_style",
+                                  lambda: models.COMBO):
+            self.bridge.OnChange(None, models.SELECTOR_TYPE)
+            self.assertEqual(self.value(row, "style"), models.COMBO)
+            self.assertFalse(self.value(row, "more"))
+        with mock.patch.object(models, "is_workbench_selector",
+                               lambda _w: True), \
+                mock.patch.object(models, "selector_style",
+                                  lambda: models.TABS):
+            self.bridge.OnChange(None, models.SELECTOR_TYPE)
+            self.assertEqual(self.value(row, "style"), models.TABS)
+
     def drawer_keys(self) -> dict[str, str]:
         drawer = self.bridge._catalog
         names = {v.data().decode(): k for k, v in drawer.roleNames().items()}
@@ -980,13 +1189,6 @@ class Fitting(unittest.TestCase):
     def test_narrow_first_layout_cannot_fill_the_window(self) -> None:
         self.assertEqual(strip.fitted_height(2556, 1200),
                          int(1200 * strip.MOST_OF_WINDOW))
-
-    def test_editing_lets_the_drawer_push_further_down(self) -> None:
-        self.assertEqual(strip.fitted_height(900, 1200, strip.EDITING_SHARE),
-                         900)
-        self.assertEqual(strip.fitted_height(2556, 1200,
-                                             strip.EDITING_SHARE),
-                         int(1200 * strip.EDITING_SHARE))
 
     def test_a_squeezed_strip_is_docked_again(self) -> None:
         self.assertTrue(strip.squeezed(100, 2560))

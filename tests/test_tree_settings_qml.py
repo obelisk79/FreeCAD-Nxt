@@ -177,7 +177,7 @@ windows = popup_windows()
 check("it opens in a window of its own", len(windows) == 1)
 window = windows[0]
 check("wider than the panel", window.width() > view.width())
-for label in ("Tree settings", "Expression rows", "Compact", "Problems",
+for label in ("Nxt Quick Settings", "Expression rows", "Compact", "Problems",
               "Double-click a face to edit its feature",
               "More preferences…"):
     try:

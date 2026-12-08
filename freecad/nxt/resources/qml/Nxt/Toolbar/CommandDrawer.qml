@@ -17,6 +17,7 @@ Item {
     //: The keys the separator and New group tiles drag as.
     readonly property string separatorKey: "|"
     readonly property string groupKey: "+group"
+    readonly property string searchKey: "+search"
 
     //: (key, the tile under the pointer, the pointer in the tile)
     signal dragStarted(string key, Item tile, point grip)
@@ -142,6 +143,14 @@ Item {
         }
 
         Tile {
+            key: drawer.searchKey
+            label: qsTr("Command search")
+            tip: qsTr("Drag command search onto a toolbar (Ctrl+Space opens it anywhere)")
+            width: Math.round(drawer.cellWidth / 2)
+            height: search.height
+        }
+
+        Tile {
             key: drawer.groupKey
             label: qsTr("New group")
             tip: qsTr("Drag onto the toolbar, then drop commands on it")
@@ -150,7 +159,7 @@ Item {
         }
 
         Flow {
-            width: parent.width - search.width - drawer.cellWidth
+            width: parent.width - search.width - drawer.cellWidth * 1.5
                    - editButtons.width - 4 * drawer.gap
             spacing: drawer.gap
 
