@@ -507,6 +507,22 @@ class Catalog(unittest.TestCase):
         self.assertEqual(self.keys("pa")[0], "PartDesign_Pad")
         self.assertEqual(self.keys("circ"), ["Sketcher_CreateCircle"])
 
+    def test_a_typed_name_comes_first(self) -> None:
+        commands = [
+            catalog.Command("CAM_PlungeMilling", "Plunge Milling", "", "",
+                            frozenset()),
+            catalog.Command("PartDesign_Pad", "Pad", "", "", frozenset()),
+            catalog.Command("Draft_PathArray", "Path Array", "", "",
+                            frozenset()),
+            catalog.Command("Std_Padding", "Padding tool", "", "",
+                            frozenset()),
+        ]
+        keys = [c.key for c in catalog.search(commands, "Pad", catalog.ALL)]
+        self.assertEqual(keys[:2], ["PartDesign_Pad", "Std_Padding"])
+        keys = [c.key for c in catalog.search(commands, "array",
+                                              catalog.ALL)]
+        self.assertEqual(keys[0], "Draft_PathArray")
+
     def test_empty_query_lists_by_name(self) -> None:
         self.assertEqual(self.keys("")[:2],
                          ["PartDesign_CompPrimitiveAdditive",

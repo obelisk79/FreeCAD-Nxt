@@ -77,6 +77,32 @@ def _searchable(command: Command) -> str:
     return "%s %s" % (command.text, spaced.replace("_", " "))
 
 
+#: Tiers by how the query meets a command's name, above any scattered
+#: match: typing a name finds it first ("Pad" is Pad, not Plunge Milling,
+#: whose letters also run p, a, d with more word starts).
+EXACT, PREFIX, WORD, INSIDE = 4000, 3000, 2000, 1000
+
+
+def rank(query: str, command: Command) -> int | None:
+    """How well `query` finds `command`, higher first; None if not."""
+    wanted = " ".join(query.lower().split())
+    name = command.text.lower()
+    if not wanted:
+        return 0
+    if name == wanted:
+        return EXACT
+    if name.startswith(wanted):
+        return PREFIX - len(name)
+    words = [w for w in name.replace("-", " ").split() if w]
+    if any(" ".join(words[i:]).startswith(wanted)
+           for i in range(1, len(words))):
+        return WORD - len(name)
+    found = name.find(wanted)
+    if found >= 0:
+        return INSIDE - found
+    return score(query, _searchable(command))
+
+
 def search(commands: Iterable[Command], query: str,
            group: str) -> list[Command]:
     """The commands in `group` matching `query`, best first."""
@@ -84,7 +110,7 @@ def search(commands: Iterable[Command], query: str,
     if not query.strip():
         return sorted(chosen, key=lambda c: c.text.lower())
     scored = [(s, c) for c in chosen
-              if (s := score(query, _searchable(c))) is not None]
+              if (s := rank(query, c)) is not None]
     scored.sort(key=lambda pair: (-pair[0], pair[1].text.lower()))
     return [c for _s, c in scored]
 
