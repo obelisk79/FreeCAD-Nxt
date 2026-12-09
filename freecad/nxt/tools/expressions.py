@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import contextlib
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from ..app.i18n import translate
 from ..core.qt import QtCore
 from ..ui import quick_host
 
@@ -28,6 +29,8 @@ LIMIT = 12
 #: Names, <<labels>>, dots and "#"; anything else ends a reference.
 _REFERENCE = re.compile(r"(?:<<[^>]*>>|<<[^>]*$|[\w#.])*$")
 _IDENTIFIER = re.compile(r"[A-Za-z_]\w*$")
+#: The head of a dotted reference: a name, or a <<label>>, before a ".".
+_HEAD = re.compile(r"(?<![\w.#>])(?:<<([^<>]*)>>|([A-Za-z_]\w*))(?=\s*\.)")
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,67 @@ def reference(name: str, label: str) -> str:
     if label and label != name:
         return "<<%s>>" % label
     return name
+
+
+def resolve(name: str, objects: Sequence[tuple[str, str]]
+            ) -> list[tuple[str, str]]:
+    """The objects `name` means: by name or label, else ignoring case.
+
+    More than one only when ignoring case leaves it open.
+    """
+    exact = [o for o in objects if name in o]
+    if exact:
+        return exact[:1]
+    low = name.lower()
+    return [o for o in objects
+            if o[0].lower() == low or o[1].lower() == low]
+
+
+def _heads(expression: str) -> Iterable[tuple[re.Match[str], str]]:
+    for match in _HEAD.finditer(expression):
+        yield match, match.group(1) if match.group(1) is not None \
+            else match.group(2)
+
+
+def fixed_case(expression: str, objects: Sequence[tuple[str, str]],
+               own: Collection[str]) -> str:
+    """`expression` with each object it names written as FreeCAD wants.
+
+    FreeCAD matches names exactly, and takes one it cannot find for a
+    property of the owner ("Varset.foo" in Pad: Pad's "Varset"). A name
+    that is not the owner's property and means one object only when case
+    is ignored is written as that object's reference.
+    """
+    out, last = [], 0
+    for match, head in _heads(expression):
+        if head in own:
+            continue
+        found = resolve(head, objects)
+        if len(found) != 1 or head in found[0]:
+            continue
+        out.append(expression[last:match.start()])
+        out.append(reference(*found[0]))
+        last = match.end()
+    out.append(expression[last:])
+    return "".join(out)
+
+
+def unknown_name(expression: str, objects: Sequence[tuple[str, str]],
+                 own: Collection[str]) -> str:
+    """Why a name in `expression` resolves to nothing; "" if all do."""
+    for _match, head in _heads(expression):
+        if head in own:
+            continue
+        found = resolve(head, objects)
+        if len(found) == 1:
+            continue
+        if not found:
+            return translate("Nxt", "No object or property named '%1'"
+                             ).replace("%1", head)
+        return translate("Nxt", "'%1' could mean any of: %2").replace(
+            "%1", head).replace("%2", ", ".join(
+                reference(*o) for o in found))
+    return ""
 
 
 def unreference(text: str) -> str:
@@ -178,6 +242,30 @@ def _owner(path: str) -> Any:
     return doc.getObject(name) if doc is not None and name else None
 
 
+def _named(doc: Any, skip: Any = None) -> list[tuple[str, str]]:
+    return [(str(o.Name), str(getattr(o, "Label", o.Name)))
+            for o in getattr(doc, "Objects", ()) if o is not skip]
+
+
+def prepared(obj: Any, text: str) -> str:
+    """An expression as typed, "=" or not, ready to bind on `obj`."""
+    expression = strip_marker(text)
+    doc = getattr(obj, "Document", None)
+    if doc is None or not expression:
+        return expression
+    return fixed_case(expression, _named(doc, obj),
+                      set(getattr(obj, "PropertiesList", ())))
+
+
+def why(obj: Any, expression: str) -> str:
+    """Why a name in `expression` means nothing on `obj`; "" if none."""
+    doc = getattr(obj, "Document", None)
+    if not hasattr(doc, "Objects"):
+        return ""
+    return unknown_name(expression, _named(doc, obj),
+                        set(getattr(obj, "PropertiesList", ())))
+
+
 def _visible_properties(obj: Any) -> list[str]:
     out = []
     for prop in getattr(obj, "PropertiesList", ()):
@@ -198,14 +286,13 @@ class Expressions(QtCore.QObject):
         if obj is None:
             return []
         doc = obj.Document
-        objects = [(o.Name, o.Label) for o in doc.Objects if o is not obj]
+        objects = _named(doc, obj)
 
         def properties_of(name: str) -> list[str] | None:
-            found = doc.getObject(name)
-            if found is None:
-                labelled = doc.getObjectsByLabel(name)
-                found = labelled[0] if labelled else None
-            return _visible_properties(found) if found is not None else None
+            found = resolve(name, objects)
+            if len(found) != 1:
+                return None
+            return _visible_properties(doc.getObject(found[0][0]))
 
         token = token_at(text, cursor)
         return [s.as_dict() for s in suggest(
@@ -237,15 +324,16 @@ class Expressions(QtCore.QObject):
     @QtCore.Slot(str, str, result="QVariantMap")
     def evaluate(self, owner: str, text: str) -> dict[str, Any]:  # noqa: N802
         """{ok, text}: the value, or the first line of the error."""
-        expression = strip_marker(text)
         obj = _owner(owner)
+        expression = prepared(obj, text) if obj is not None else ""
         if obj is None or not expression:
             return {"ok": False, "text": ""}
         try:
             value = obj.evalExpression(expression)
         except Exception as exc:
             message = str(exc).strip().splitlines()
-            return {"ok": False, "text": message[0] if message else ""}
+            return {"ok": False, "text": why(obj, expression)
+                    or (message[0] if message else "")}
         return {"ok": True, "text": describe_value(value)}
 
 

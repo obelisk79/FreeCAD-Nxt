@@ -126,7 +126,7 @@ def type_size(task: FilletTask, text: str, unit: str) -> bool:
     obj = task.obj
     if source.startswith("="):
         try:
-            expression = expressions.strip_marker(source)
+            expression = expressions.prepared(obj, source)
             obj.setExpression(task.kind.size, expression)
             value = obj.evalExpression(expression)
             value = float(getattr(value, "Value", value))

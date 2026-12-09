@@ -315,6 +315,10 @@
         <source>Type an expression</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Tab to complete, ↑ ↓ to choose</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>FilletTask</name>
@@ -1242,6 +1246,14 @@ Applied as you change it.</source>
     </message>
     <message>
         <source>Expressions start with =</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No object or property named &apos;%1&apos;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; could mean any of: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

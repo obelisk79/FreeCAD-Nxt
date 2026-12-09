@@ -453,7 +453,7 @@ def _set_vector(obj: Any, prop: str, names: str,
 def _bind_expression(obj: Any, path: str, widget: Any, text: str) -> bool:
     """Bind "=..." to `path` and to the field, which writes it on OK."""
     from . import expressions
-    expression = expressions.strip_marker(text.strip())
+    expression = expressions.prepared(obj, text)
     try:
         value = obj.evalExpression(expression)
         obj.setExpression(path, expression)

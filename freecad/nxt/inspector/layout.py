@@ -35,6 +35,7 @@ import FreeCAD as App
 from ..app.i18n import translate
 from ..core import property_kinds, units
 from ..core.transaction import transaction
+from ..tools import expressions
 from . import templates as inspector_templates
 
 DocObject = Any
@@ -312,7 +313,7 @@ def assign(container: Any, obj: DocObject, prop: str, value: Any,
            unit: str) -> None:
     kind = property_kinds.kind_of(container.getTypeIdOfProperty(prop))
     if property_kinds.is_expression(value) and container is obj:
-        expression = property_kinds.expression_of(value)
+        expression = expressions.prepared(obj, value)
         # FreeCAD binds a name it cannot find, and fails at recompute.
         obj.evalExpression(expression)
         obj.setExpression(prop, expression)
@@ -332,7 +333,7 @@ def assign(container: Any, obj: DocObject, prop: str, value: Any,
             # FreeCAD can work it out; else why it can't is reported.
             if container is not obj or not _reads(obj, str(value)):
                 raise
-            obj.setExpression(prop, str(value).strip())
+            obj.setExpression(prop, expressions.prepared(obj, str(value)))
     elif kind == "bool":
         setattr(container, prop, bool(value))
     elif kind == "color":
@@ -346,7 +347,7 @@ def assign(container: Any, obj: DocObject, prop: str, value: Any,
 def _reads(obj: DocObject, text: str) -> bool:
     """Whether `text` is an expression FreeCAD can work out on `obj`."""
     try:
-        obj.evalExpression(text.strip())
+        obj.evalExpression(expressions.prepared(obj, text))
     except Exception:
         return False
     return True
@@ -356,14 +357,17 @@ def problem(obj: DocObject | None, prop: str, value: Any,
             error: Exception) -> str:
     """Why `value` could not be set, in a line the user can act on."""
     text = str(value).strip()
-    typed = property_kinds.expression_of(text) \
-        if property_kinds.is_expression(text) else text
+    typed = text
+    if obj is not None and property_kinds.is_expression(text):
+        typed = expressions.prepared(obj, text)
+    elif property_kinds.is_expression(text):
+        typed = property_kinds.expression_of(text)
     reason = ""
     if obj is not None and typed:
         try:
             obj.evalExpression(typed)
         except Exception as exc:
-            reason = _first_line(exc)
+            reason = expressions.why(obj, typed) or _first_line(exc)
     shadowed = _unit_names(typed)
     if shadowed:
         reason += ". " + translate(
@@ -434,7 +438,7 @@ def _assign_part(container: Any, prop: str, path: str, text: str) -> None:
     number replaces one.
     """
     if text.strip().startswith("="):
-        expression = property_kinds.expression_of(text)
+        expression = expressions.prepared(container, text)
         container.evalExpression(expression)
         container.setExpression(part_path(prop, path), expression)
         return

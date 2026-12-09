@@ -315,6 +315,10 @@
         <source>Type an expression</source>
         <translation>Saisir une expression</translation>
     </message>
+    <message>
+        <source>Tab to complete, ↑ ↓ to choose</source>
+        <translation>Tab pour compléter, ↑ ↓ pour choisir</translation>
+    </message>
 </context>
 <context>
     <name>FilletTask</name>
@@ -1252,6 +1256,14 @@ Appliqué dès que vous le modifiez.</translation>
     <message>
         <source>Expressions start with =</source>
         <translation>Les expressions commencent par =</translation>
+    </message>
+    <message>
+        <source>No object or property named &apos;%1&apos;</source>
+        <translation>Aucun objet ni propriété nommé « %1 »</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; could mean any of: %2</source>
+        <translation>« %1 » peut désigner : %2</translation>
     </message>
     <message>
         <source>Accessible light and dark themes.</source>

@@ -315,6 +315,10 @@
         <source>Type an expression</source>
         <translation>输入表达式</translation>
     </message>
+    <message>
+        <source>Tab to complete, ↑ ↓ to choose</source>
+        <translation>按 Tab 补全，↑ ↓ 选择</translation>
+    </message>
 </context>
 <context>
     <name>FilletTask</name>
@@ -1252,6 +1256,14 @@ Applied as you change it.</source>
     <message>
         <source>Expressions start with =</source>
         <translation>表达式以 = 开头</translation>
+    </message>
+    <message>
+        <source>No object or property named &apos;%1&apos;</source>
+        <translation>没有名为“%1”的对象或属性</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; could mean any of: %2</source>
+        <translation>“%1”可能指以下任一项：%2</translation>
     </message>
     <message>
         <source>Accessible light and dark themes.</source>

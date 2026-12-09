@@ -198,6 +198,13 @@ Item {
                 }
             }
 
+            Text {
+                visible: assist.suggestions.length > 0
+                leftPadding: 6
+                text: qsTr("Tab to complete, ↑ ↓ to choose")
+                font.pixelSize: theme.fontAside
+                color: theme.textDim
+            }
             Rectangle {
                 width: parent.width
                 height: 1

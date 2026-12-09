@@ -9,6 +9,7 @@ import FreeCAD as App
 
 from ..core import property_kinds
 from ..core.transaction import transaction
+from ..tools import expressions
 from . import variables
 
 #: TypeId -> the properties that define it, in the order to show them.
@@ -104,7 +105,7 @@ def apply(obj: Any, prop: str, value: str | bool) -> bool:
     try:
         with transaction(doc, "Edit %s" % prop):
             if property_kinds.is_expression(value):
-                obj.setExpression(prop, property_kinds.expression_of(value))
+                obj.setExpression(prop, expressions.prepared(obj, value))
             else:
                 if _expression(obj, prop) is not None:
                     obj.setExpression(prop, None)

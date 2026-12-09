@@ -315,6 +315,10 @@
         <source>Type an expression</source>
         <translation>式を入力</translation>
     </message>
+    <message>
+        <source>Tab to complete, ↑ ↓ to choose</source>
+        <translation>Tab で補完、↑ ↓ で選択</translation>
+    </message>
 </context>
 <context>
     <name>FilletTask</name>
@@ -1252,6 +1256,14 @@ Applied as you change it.</source>
     <message>
         <source>Expressions start with =</source>
         <translation>式は = で始まります</translation>
+    </message>
+    <message>
+        <source>No object or property named &apos;%1&apos;</source>
+        <translation>「%1」という名前のオブジェクトやプロパティはありません</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; could mean any of: %2</source>
+        <translation>「%1」は次のいずれかを指す可能性があります: %2</translation>
     </message>
     <message>
         <source>Accessible light and dark themes.</source>

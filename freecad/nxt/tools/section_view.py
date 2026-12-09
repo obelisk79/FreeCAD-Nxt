@@ -12,6 +12,7 @@ neighbours read apart. Nxt keeps the cap lighter and its lines 2 px.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import math
 import time
@@ -105,6 +106,9 @@ HEAD_ON = 0.25
 CAP_MS = 400
 #: GUI time given to the cap's slicing per event-loop turn, in seconds.
 CAP_BUDGET_S = 0.03
+#: What FreeCAD raises on a view or document it has already closed,
+#: as when a document closes during a sketch edit.
+CLOSED = (RuntimeError, ReferenceError)
 #: The clip sits this share of the diagonal behind the plane, so the
 #: exact cut lying on the plane is not clipped away with the rest.
 CLIP_SLACK = 1e-5
@@ -1091,8 +1095,9 @@ class Section:
                 setattr(obj, name, value)
 
     def _camera_moved(self, _data: Any, _sensor: Any) -> None:
-        self._face_viewer()
-        self._place_offset_box()
+        with contextlib.suppress(*CLOSED):
+            self._face_viewer()
+            self._place_offset_box()
 
     def set_editing(self, editing: bool) -> None:
         """Show the frame and its controls, or only the cut."""
@@ -1371,8 +1376,9 @@ class Section:
         """Stop drawing; the exact cut is hidden, or deleted too."""
         from pivy import coin
         self._drag_sensor.detach()
-        self.view.removeEventCallbackPivy(coin.SoEvent.getClassTypeId(),
-                                          self._on_event)
+        with contextlib.suppress(*CLOSED):
+            self.view.removeEventCallbackPivy(coin.SoEvent.getClassTypeId(),
+                                              self._on_event)
         self._cap_timer.stop()
         self._stop_cap()
         from . import section_task
@@ -1391,6 +1397,10 @@ class Section:
                              (self._root, self._handle)):
             if parent.findChild(node) >= 0:
                 parent.removeChild(node)
+        with contextlib.suppress(*CLOSED):
+            self._drop_cut(delete_cut)
+
+    def _drop_cut(self, delete_cut: bool) -> None:
         cut = self.doc.getObject(self._cut_name) if self._cut_name \
             else None
         if cut is None:

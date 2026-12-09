@@ -315,6 +315,10 @@
         <source>Type an expression</source>
         <translation>Введите выражение</translation>
     </message>
+    <message>
+        <source>Tab to complete, ↑ ↓ to choose</source>
+        <translation>Tab — дополнить, ↑ ↓ — выбрать</translation>
+    </message>
 </context>
 <context>
     <name>FilletTask</name>
@@ -1252,6 +1256,14 @@ Applied as you change it.</source>
     <message>
         <source>Expressions start with =</source>
         <translation>Выражения начинаются с =</translation>
+    </message>
+    <message>
+        <source>No object or property named &apos;%1&apos;</source>
+        <translation>Нет объекта или свойства с именем «%1»</translation>
+    </message>
+    <message>
+        <source>&apos;%1&apos; could mean any of: %2</source>
+        <translation>«%1» может означать любое из: %2</translation>
     </message>
     <message>
         <source>Accessible light and dark themes.</source>

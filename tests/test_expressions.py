@@ -151,5 +151,51 @@ class ValueTests(unittest.TestCase):
         self.assertEqual(ex.unreference("Doc#Pad"), "Pad")
 
 
+class CaseTests(unittest.TestCase):
+    """A name typed in the wrong case, as FreeCAD would not take it."""
+
+    OBJECTS = [("VarSet", "VarSet"), ("Sketch", "Base profile"),
+               ("Box", "box"), ("Box001", "Box")]
+    OWN = {"Length", "Placement"}
+
+    def fixed(self, text: str) -> str:
+        return ex.fixed_case(text, self.OBJECTS, self.OWN)
+
+    def test_a_name_in_the_wrong_case(self) -> None:
+        self.assertEqual(self.fixed("Varset.foo * 2"), "VarSet.foo * 2")
+
+    def test_a_label_in_the_wrong_case(self) -> None:
+        self.assertEqual(self.fixed("<<base profile>>.Placement.Base.x"),
+                         "<<Base profile>>.Placement.Base.x")
+        self.assertEqual(self.fixed("base profile.x"), "base profile.x")
+
+    def test_right_names_and_own_properties_stay(self) -> None:
+        for text in ("VarSet.foo", "Placement.Base.x + 2.5",
+                     "<<Base profile>>.Constraints.d"):
+            self.assertEqual(self.fixed(text), text)
+
+    def test_only_heads_change(self) -> None:
+        self.assertEqual(self.fixed("varset.varset"), "VarSet.varset")
+
+    def test_an_open_choice_stays(self) -> None:
+        # "BOX" is Box (name) and Box001 (label) ignoring case.
+        self.assertEqual(self.fixed("BOX.Length"), "BOX.Length")
+        self.assertIn("Box", ex.unknown_name("BOX.Length", self.OBJECTS,
+                                             self.OWN))
+
+    def test_why_a_name_fails(self) -> None:
+        self.assertIn("Nothing", ex.unknown_name(
+            "Nothing.x", self.OBJECTS, self.OWN))
+        self.assertEqual(ex.unknown_name("VarSet.foo", self.OBJECTS,
+                                         self.OWN), "")
+
+    def test_suggestions_after_a_wrongly_cased_owner(self) -> None:
+        props = {"VarSet": ["foo", "bar"]}
+        found = ex.suggest(ex.token_at("=Varset.f", 9), self.OBJECTS, [],
+                           lambda n: props.get(ex.resolve(
+                               n, self.OBJECTS)[0][0]))
+        self.assertEqual([s.label for s in found], ["foo"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

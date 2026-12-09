@@ -335,6 +335,11 @@ class Cap:
         nearest = coin.SoComplexity()
         nearest.textureQuality = 0.01     # crisp hatch lines
         self.faces.addChild(nearest)
+        # Blended at once, in scene order: Coin otherwise defers and sorts
+        # each transparent piece, about 0.4 ms a piece every frame.
+        blending = coin.SoTransparencyType()
+        blending.value = coin.SoTransparencyType.BLEND
+        self.faces.addChild(blending)
         offset = coin.SoPolygonOffset()
         offset.factor = CAP_FACTOR
         offset.units = CAP_UNITS

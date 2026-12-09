@@ -399,7 +399,7 @@ class SketchBridge(QtCore.QObject):
         """An expression to set a dimension, as typed after its "="."""
         def bind(sketch: Any) -> None:
             sketch.setExpression(_path(sketch, index),
-                                 expressions.strip_marker(text) or None)
+                                 expressions.prepared(sketch, text) or None)
         self._edit("Set expression", bind)
 
     @QtCore.Property(str, notify=changed)

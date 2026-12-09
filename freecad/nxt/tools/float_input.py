@@ -317,7 +317,7 @@ class Field(QtCore.QObject):
         from . import expressions
         prop = PROPERTIES.get(spin.objectName())
         obj = self._obj
-        expression = expressions.strip_marker(text)
+        expression = expressions.prepared(obj, text) if obj else ""
         if obj is None or prop is None or not expression:
             return False
         try:
@@ -327,7 +327,9 @@ class Field(QtCore.QObject):
                              float(getattr(value, "Value", value)))
         except Exception as exc:
             App.Console.PrintWarning("Nxt: could not bind %s to %r: %s\n"
-                                     % (prop, expression, exc))
+                                     % (prop, expression,
+                                        expressions.why(obj, expression)
+                                        or exc))
             return False
         return True
 
