@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ..core.qt import QtCore, QtWidgets
+from ..core.widgets import alive
 from . import icons
 from .source import Entry, Kind
 
@@ -46,7 +47,10 @@ def _dropdown(button: Any) -> str:
 
 def _command(entry: Entry, size: int) -> dict[str, Any]:
     action = entry.action
-    if action is None:
+    # FreeCAD deletes some actions as workbenches switch (group commands'
+    # members), and they may signal on the way: drawn as nothing until
+    # the strip is read again.
+    if action is None or not alive(action):
         return {}
     return {"text": plain(action.text()), "tip": action.toolTip(),
             "enabled": action.isEnabled(),
@@ -58,6 +62,8 @@ def _command(entry: Entry, size: int) -> dict[str, Any]:
 
 def _button(entry: Entry, size: int) -> dict[str, Any]:
     button = entry.widget
+    if not alive(button):
+        return {}
     has_menu = getattr(button, "menu", lambda: None)() is not None
     return {"text": plain(button.text()), "tip": button.toolTip(),
             "enabled": button.isEnabled(),
@@ -118,6 +124,8 @@ def more_button(entry: Entry) -> Any:
 
 def _choice(entry: Entry, size: int) -> dict[str, Any]:
     chooser = entry.widget
+    if not alive(chooser):
+        return {}
     choices = []
     for index in range(chooser.count()):
         icon, text = choice_at(chooser, index)
@@ -142,6 +150,8 @@ def _group(entry: Entry, size: int) -> dict[str, Any]:
     state = entry.group
     name = state.name if state is not None else ""
     shown = last_member(entry)
+    if shown is None or not alive(shown.action):
+        shown = next((m for m in entry.members if alive(m.action)), None)
     row = {} if shown is None else _command(shown, size)
     tip = row.get("tip") or row.get("text", "")
     return {**row, "checkable": False, "checked": False,
@@ -281,7 +291,9 @@ class ToolModel(QtCore.QAbstractListModel):
         # By identity: rows move while editing; a removed entry is gone.
         for row, shown in enumerate(self._entries):
             if shown is entry:
-                self.refresh(row)
+                # a Qt object deleted mid-signal: the next read replaces it
+                with contextlib.suppress(RuntimeError):
+                    self.refresh(row)
                 return
 
     def _watch(self) -> None:

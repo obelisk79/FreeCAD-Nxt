@@ -21,6 +21,7 @@ import FreeCADGui as Gui
 from ..app.i18n import translate
 from ..core import log, settings
 from ..core.qt import QtCore, QtGui, QtWidgets
+from ..core.widgets import alive
 from ..tools import outside_binder
 from . import (
     catalog,
@@ -1128,6 +1129,7 @@ class ToolStripBridge(QtCore.QObject):
             if entry.kind is Kind.GROUP:
                 member = last_member(entry)
                 if member is not None and member.action is not None \
+                        and alive(member.action) \
                         and member.action.isEnabled():
                     _trigger(member.action)
             elif entry.kind is Kind.COMMAND and entry.action is not None \

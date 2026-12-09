@@ -308,6 +308,24 @@ class Acting(unittest.TestCase):
         self.assertEqual(self.value(self.row_of("Layer 1"), "dropdown"),
                          models.INSTANT)
 
+    def test_a_deleted_member_action_draws_nothing_not_an_error(self) -> None:
+        live = QtGui.QAction("Pocket")
+        dead = QtGui.QAction("Pad")
+        group = source.Entry(Kind.GROUP, key="G", members=(
+            source.Entry(Kind.COMMAND, dead, None, "Pad"),
+            source.Entry(Kind.COMMAND, live, None, "Pocket")),
+            group=source.GroupState("G", ["Pad", "Pocket"]))
+        self.model.insert(0, group)
+        import shiboken6
+        shiboken6.delete(dead)          # as FreeCAD does on a switch
+        live.setText("Pocket 2")        # a sibling signals: refreshed
+        self.assertEqual(self.value(0, "text"), "Pocket 2")
+        command = source.Entry(Kind.COMMAND, QtGui.QAction("X"), None, "X")
+        self.model.insert(1, command)
+        shiboken6.delete(command.action)
+        self.model.refresh(1)
+        self.assertEqual(self.value(1, "kind"), "command")
+
     def test_checked_state_follows_the_action(self) -> None:
         row = self.row_of("Pad")
         changed: list[int] = []
