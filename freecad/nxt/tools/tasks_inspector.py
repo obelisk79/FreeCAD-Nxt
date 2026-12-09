@@ -11,7 +11,7 @@ never given to `addTaskWatcher`, which would delete the workbench's boxes.
 from __future__ import annotations
 
 import contextlib
-from typing import Any
+from typing import Any, cast
 
 import FreeCADGui as Gui
 
@@ -131,8 +131,8 @@ class TasksInspector(QtCore.QObject):
         view.nxt_keys = keys  # type: ignore[attr-defined]
         view.nxt_paint = paint  # type: ignore[attr-defined]
         self._view = view
-        self._bridge = view.nxt_bridge
-        root = view.rootObject()
+        self._bridge = getattr(view, "nxt_bridge")
+        root = cast(Any, view).rootObject()
         if root is not None:
             root.setProperty("titled", True)
         self._bridge.changed.connect(self._sync_empty)
