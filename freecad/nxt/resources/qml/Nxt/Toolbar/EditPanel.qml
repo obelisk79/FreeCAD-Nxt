@@ -1,9 +1,9 @@
 import QtQuick
 import Nxt.Controls
 
-// Edit mode's panel, over the top of the 3D view (toolbars/strip.py): the
-// first row's lock and size, a zone that starts a new row on the top
-// strip, the group editor and the drawer. It floats rather than sitting
+// Edit mode's panel, over the top of the 3D view (toolbars/strip.py): a
+// zone that starts a new row on the top strip, hints, the group editor
+// and the drawer (with the icon sizes and the first row's lock). It floats rather than sitting
 // in the top strip, so opening it never resizes a docked toolbar: side
 // strips would reflow their items, and keep that once it closed.
 // Context: `strip` and `theme`. Drags leave this view through the
@@ -17,7 +17,6 @@ Item {
     readonly property int iconSize: strip.iconSize
     readonly property int itemSize: iconSize + 2 * Math.max(
         2, Math.round(iconSize * 0.2))
-    readonly property bool locked: strip.lockedUnits.indexOf("first-row") >= 0
     //: A drag from the drawer, drawn here until it leaves this view.
     property bool dragging: false
     property point pointer
@@ -62,32 +61,27 @@ Item {
         width: panel.width - 2 * panel.gap
         spacing: panel.gap
 
+        // Starts a new row at the end of the top strip.
+        Rectangle {
+            id: newRow
+            objectName: "newRow"
+            width: parent.width
+            height: Math.round(panel.itemSize * 0.75)
+            radius: 4
+            color: panel.overNewRow ? theme.pressed : "transparent"
+            border.color: panel.overNewRow ? theme.accent : theme.border
+            border.width: 1
+
+            Text {
+                anchors.centerIn: parent
+                text: qsTr("Drop here to start a new row")
+                color: theme.textDim
+                font.pixelSize: theme.fontSmall
+            }
+        }
+
         Row {
             spacing: panel.gap * 2
-
-            Row {
-                spacing: panel.gap
-                anchors.verticalCenter: parent.verticalCenter
-
-                IconButton {
-                    width: panel.itemSize
-                    iconScale: 0.55
-                    highlighted: panel.locked
-                    tip: panel.locked
-                         ? qsTr("Locked: the first row is the same in every workbench")
-                         : qsTr("Lock: the first row the same in every workbench")
-                    paint: panel.locked ? Glyphs.lock : Glyphs.unlock
-                    onClicked: strip.setLocked("first-row", !panel.locked)
-                }
-
-                SizeStepper {
-                    anchors.verticalCenter: parent.verticalCenter
-                    label: qsTr("First row")
-                    size: strip.iconSize
-                    sizes: strip.iconSizes
-                    onPicked: (size) => strip.setIconSize(size)
-                }
-            }
 
             // Workbenches whose commands the drawer and search do not know
             // yet: FreeCAD registers them only as each loads.
@@ -124,25 +118,6 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Ctrl or Shift selects several; drag a separator to move what follows it")
-                color: theme.textDim
-                font.pixelSize: theme.fontSmall
-            }
-        }
-
-        // Starts a new row at the end of the top strip.
-        Rectangle {
-            id: newRow
-            objectName: "newRow"
-            width: parent.width
-            height: Math.round(panel.itemSize * 0.75)
-            radius: 4
-            color: panel.overNewRow ? theme.pressed : "transparent"
-            border.color: panel.overNewRow ? theme.accent : theme.border
-            border.width: 1
-
-            Text {
-                anchors.centerIn: parent
-                text: qsTr("Drop here to start a new row")
                 color: theme.textDim
                 font.pixelSize: theme.fontSmall
             }

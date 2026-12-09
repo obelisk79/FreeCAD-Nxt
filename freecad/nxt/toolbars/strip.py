@@ -19,7 +19,7 @@ from ..app.i18n import translate
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..ui import quick_host
 from . import layouts, state
-from .bridge import PALETTE_SHORTCUT, ToolStripBridge
+from .bridge import ToolStripBridge
 from .hider import ToolbarHider
 
 TOOLBAR = "NxtToolStrip"
@@ -192,6 +192,10 @@ class _Panel(QtCore.QObject):
             main, PANEL_QML, {"theme": theme, "strip": bridge})
         self.view.setObjectName(PANEL_NAME)
         self.view.setAcceptDrops(True)
+        # Hover without a button held: tooltips and hover highlights. Over
+        # the 3D view, moves came only while a button was down.
+        self.view.setMouseTracking(True)
+        self.view.setAttribute(QtCore.Qt.WidgetAttribute.WA_Hover)
         self.view.hide()
         #: Nxt's model panel is out of sight while the panel shows: docked
         #: or in an overlay over the 3D view, it covered the drawer.
@@ -282,7 +286,6 @@ class ToolStrip(QtCore.QObject):
         self._main: Any = None
         self._hosts: dict[str, _Host] = {}
         self._panel: _Panel | None = None
-        self._palette_key: Any = None
         self._hider: ToolbarHider | None = None
         self.bridge: ToolStripBridge | None = None
         self._dock_timer = QtCore.QTimer(self)
@@ -301,12 +304,6 @@ class ToolStrip(QtCore.QObject):
             self._hosts[area] = _Host(main, area, self._theme, self.bridge,
                                       self)
         self._panel = _Panel(main, self._theme, self.bridge, self)
-        # The floating command search, from anywhere in the window.
-        self._palette_key = QtGui.QShortcut(
-            QtGui.QKeySequence(PALETTE_SHORTCUT), main)
-        self._palette_key.setContext(
-            QtCore.Qt.ShortcutContext.WindowShortcut)
-        self._palette_key.activated.connect(self.bridge.openPalette)
         self.bridge.areasChanged.connect(self._show_sides)
         self.bridge.editingChanged.connect(self._show_sides)
         self._hider = ToolbarHider(main, OWN, self)
@@ -357,11 +354,6 @@ class ToolStrip(QtCore.QObject):
         if self._panel is not None:
             self._panel.remove()
             self._panel = None
-        if self._palette_key is not None:
-            with contextlib.suppress(RuntimeError):
-                self._palette_key.setEnabled(False)
-                self._palette_key.deleteLater()
-            self._palette_key = None
         self.bridge = None
 
     def _to_global(self, area: str, point: QtCore.QPoint) -> QtCore.QPoint:

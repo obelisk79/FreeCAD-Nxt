@@ -25,6 +25,7 @@ from ..tools import outside_binder
 from . import (
     catalog,
     command_cache,
+    command_search,
     groups,
     icons,
     layouts,
@@ -56,13 +57,6 @@ GROUP_KEY = "+group"
 SEARCH_KEY = "+search"
 #: The size icons are kept at in the command cache.
 CACHE_ICON_PX = 24
-#: The floating command search: its share of the 3D view's width, within
-#: limits, and its gap below the view's top edge, in pixels.
-PALETTE_SHARE = 0.35
-PALETTE_MIN, PALETTE_MAX = 360, 720
-PALETTE_MARGIN = 12
-#: Opens the floating command search, anywhere in the main window.
-PALETTE_SHORTCUT = "Ctrl+Space"
 #: Between loading one workbench and the next while indexing them all:
 #: a turn for FreeCAD to lay out its toolbars.
 INDEX_STEP_MS = 30
@@ -178,7 +172,6 @@ class ToolStripBridge(QtCore.QObject):
         self._index_queue: list[str] = []
         self._index_total = 0
         self._index_back = ""
-        self._search_popup: search.SearchPopup | None = None
         self._commands: list[catalog.Command] | None = None
         self._filters: list[dict[str, str]] = []
         self._filter = catalog.ALL
@@ -385,11 +378,10 @@ class ToolStripBridge(QtCore.QObject):
             self._selector_params = None
         self._rebuild_timer.stop()
         self._poll_timer.stop()
-        for popup in (self._results, self._search_popup):
-            if popup is not None:
-                popup.hide()
-                popup.deleteLater()
-        self._results = self._search_popup = None
+        if self._results is not None:
+            self._results.hide()
+            self._results.deleteLater()
+        self._results = None
         for model in self._models.values():
             model.clear()
 
@@ -838,28 +830,16 @@ class ToolStripBridge(QtCore.QObject):
                 Gui.activateWorkbench(self._index_back)
         self._index_total = 0
         self._load_catalog()
+        self._searcher().seen(set(self._seen))
 
-    # -- command search -- #
+    # -- command search (command_search.py, shared with Ctrl+Space) -- #
 
-    def _labels(self) -> dict[str, str]:
-        return {f["id"]: f["label"] for f in self._filters}
-
-    def _origin(self, command: catalog.Command,
-                labels: dict[str, str]) -> str:
-        names = sorted(labels.get(g, g) for g in command.groups
-                       if g not in (catalog.ALL, catalog.GLOBAL))
-        return names[0] if len(names) == 1 else ""
+    def _searcher(self) -> command_search.CommandSearch:
+        return command_search.shared(self._main)
 
     def search_results(self, text: str) -> list[search.Result]:
         """The commands matching `text`, best first, as the list shows."""
-        if self._commands is None:
-            self._load_catalog()
-        labels = self._labels()
-        found = catalog.search(self._commands or [], text, catalog.ALL)
-        return [search.Result(
-            c.key, catalog.icon_from_url(c.icon_url) if c.cached
-            else catalog.icon(c.key, c.pixmap), c.text,
-            self._origin(c, labels)) for c in found[:search.MOST]]
+        return self._searcher().results(text)
 
     @QtCore.Slot(str, float, float, float, str)
     def searchCommands(self, text: str, x: float,  # noqa: N802
@@ -870,39 +850,21 @@ class ToolStripBridge(QtCore.QObject):
             return
         if self._results is None:
             self._results = search.ResultsPopup(self._main, self.runCommand)
-        self._results.show_results(self.search_results(text),
+        searcher = self._searcher()
+        self._results.show_results(searcher.results(text),
                                    self._global(x, y, area), round(width),
-                                   self._search_note())
-
-    def _search_note(self) -> str:
-        return "" if not self._unindexed else translate(
-            "Nxt", "Some workbenches are not searched yet: load them once "
-                   "from the toolbar editor (the pencil)")
-
-    def _palette(self) -> search.SearchPopup:
-        if self._search_popup is None:
-            self._search_popup = search.SearchPopup(
-                self._main, self.search_results, self.runCommand,
-                self._search_note)
-        return self._search_popup
+                                   searcher.note())
 
     @QtCore.Slot()
     def openPalette(self) -> None:  # noqa: N802
         """The floating command search, at the top of the 3D view."""
-        central = self._main.centralWidget()
-        area = central if central is not None else self._main
-        top_left = area.mapToGlobal(QtCore.QPoint(0, 0))
-        width = max(PALETTE_MIN, min(PALETTE_MAX, round(
-            area.width() * PALETTE_SHARE)))
-        at = QtCore.QPoint(top_left.x() + (area.width() - width) // 2,
-                           top_left.y() + PALETTE_MARGIN)
-        self._palette().open_at(at, width)
+        self._searcher().open_floating()
 
     @QtCore.Slot(float, float, float, str)
     def openSearch(self, x: float, y: float,  # noqa: N802
                    width: float, area: str = TOP) -> None:
         """A side strip's search: a popup with its own field at (x, y)."""
-        self._palette().open_at(self._global(x, y, area), round(width))
+        self._searcher().open_at(self._global(x, y, area), round(width))
 
     @QtCore.Slot(int)
     def searchStep(self, delta: int) -> None:  # noqa: N802
@@ -922,13 +884,7 @@ class ToolStripBridge(QtCore.QObject):
     @QtCore.Slot(str)
     def runCommand(self, key: str) -> None:  # noqa: N802
         """Run the command named `key`, loading its workbench if need be."""
-        action = self._stand_ins.action(key)
-        if action is None:
-            return
-        try:
-            _trigger(action)
-        except Exception:  # noqa: BLE001 - must not reach Qt's event loop
-            log.error("could not run %s" % key)
+        self._searcher().run(key)
 
     # -- dragging between strips -- #
 

@@ -109,10 +109,6 @@ Popup {
         }
 
         Setting {
-            key: "EditOnDoubleClick"
-            text: qsTr("Double-click a face to edit its feature")
-        }
-        Setting {
             key: "DependencyArrows"
             text: qsTr("Show dependency arrows")
         }
@@ -152,14 +148,6 @@ Popup {
         Setting {
             key: "QuickMass"
             text: qsTr("Show Quick Mass in the 3D view")
-        }
-        Setting {
-            key: "RepairProfiles"
-            text: qsTr("Auto repair 'Wire not closed' errors")
-        }
-        Setting {
-            key: "ToolStrip"
-            text: qsTr("Experimental dynamic toolbars")
         }
         Setting {
             key: "AutoRename"

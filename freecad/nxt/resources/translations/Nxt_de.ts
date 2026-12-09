@@ -103,12 +103,12 @@
         <translation>Eine Trennlinie auf die Symbolleiste ziehen</translation>
     </message>
     <message>
-        <source>Command search</source>
-        <translation>Befehlssuche</translation>
+        <source>Search Box</source>
+        <translation>Suchfeld</translation>
     </message>
     <message>
-        <source>Drag command search onto a toolbar (Ctrl+Space opens it anywhere)</source>
-        <translation>Die Befehlssuche auf eine Werkzeugleiste ziehen (Strg+Leertaste öffnet sie überall)</translation>
+        <source>A &apos;Fuzzy&apos; command search (Ctrl+Space)</source>
+        <translation>Eine unscharfe Befehlssuche (Strg+Leertaste)</translation>
     </message>
     <message>
         <source>New group</source>
@@ -117,6 +117,18 @@
     <message>
         <source>Drag onto the toolbar, then drop commands on it</source>
         <translation>Auf die Symbolleiste ziehen, dann Befehle darauf ablegen</translation>
+    </message>
+    <message>
+        <source>First row</source>
+        <translation>Erste Zeile</translation>
+    </message>
+    <message>
+        <source>First row locked: it shows the same tools in every workbench. Click to let each workbench keep its own first row again.</source>
+        <translation>Erste Zeile gesperrt: Sie zeigt in jedem Arbeitsbereich dieselben Werkzeuge. Klicken, damit jeder Arbeitsbereich wieder seine eigene erste Zeile hat.</translation>
+    </message>
+    <message>
+        <source>Lock the first row: show the same tools in it in every workbench, whichever is active. The other rows stay per workbench.</source>
+        <translation>Erste Zeile sperren: in jedem Arbeitsbereich dieselben Werkzeuge darin zeigen, egal welcher aktiv ist. Die übrigen Zeilen bleiben je Arbeitsbereich.</translation>
     </message>
     <message>
         <source>Other icons</source>
@@ -142,8 +154,8 @@
 <context>
     <name>CommandSearch</name>
     <message>
-        <source>Command search</source>
-        <translation>Befehlssuche</translation>
+        <source>Search Box</source>
+        <translation>Suchfeld</translation>
     </message>
     <message>
         <source>Search commands</source>
@@ -272,18 +284,6 @@
 </context>
 <context>
     <name>EditPanel</name>
-    <message>
-        <source>Locked: the first row is the same in every workbench</source>
-        <translation>Gesperrt: Die erste Zeile ist in jedem Arbeitsbereich gleich</translation>
-    </message>
-    <message>
-        <source>Lock: the first row the same in every workbench</source>
-        <translation>Sperren: Die erste Zeile in jedem Arbeitsbereich gleich</translation>
-    </message>
-    <message>
-        <source>First row</source>
-        <translation>Erste Zeile</translation>
-    </message>
     <message>
         <source>Loading workbenches: %1 of %2</source>
         <translation>Arbeitsbereiche werden geladen: %1 von %2</translation>
@@ -537,6 +537,7 @@ FreeCAD jetzt neu starten, um die neuen Versionen zu nutzen?</translation>
     </message>
     <message>
         <source>Back to the inspector</source>
+        <extracomment>Open in the dock, but stood aside for a task panel. Just undocked: reopen where it last floated, pinned or not.</extracomment>
         <translation>Zurück zum Inspektor</translation>
     </message>
     <message>
@@ -815,10 +816,6 @@ Das Panel benötigt PySide6.QtQuickWidgets.</translation>
         <translation>Schließt die Bearbeitung eines neuen Objekts (oder entsteht ein Container), wird sein Name im Baum zum Bearbeiten geöffnet.</translation>
     </message>
     <message>
-        <source>Experimental: Dynamic toolbars</source>
-        <translation>Experimentell: Dynamische Symbolleisten</translation>
-    </message>
-    <message>
         <source>Nxt&apos;s toolbars in place of FreeCAD&apos;s: each command on its own, arranged per workbench in edit mode.</source>
         <translation>Nxt-Symbolleisten anstelle der von FreeCAD: jeder Befehl einzeln, im Bearbeitungsmodus je Arbeitsbereich angeordnet.</translation>
     </message>
@@ -867,6 +864,18 @@ Mit Umschalt erscheint trotzdem der Befestigungsdialog.</translation>
     <message>
         <source>Keep the Property Inspector open (pinned)</source>
         <translation>Eigenschaften-Inspektor offen halten (angeheftet)</translation>
+    </message>
+    <message>
+        <source>Dock on the right</source>
+        <translation>Rechts andocken</translation>
+    </message>
+    <message>
+        <source>Dock the Property Inspector on the right</source>
+        <translation>Eigenschaften-Inspektor rechts andocken</translation>
+    </message>
+    <message>
+        <source>It steps aside while a task panel is open.</source>
+        <translation>Er weicht aus, solange ein Aufgabenbereich geöffnet ist.</translation>
     </message>
     <message>
         <source>Check installed addons for updates at startup</source>
@@ -1083,6 +1092,10 @@ Wird beim Ändern sofort angewendet.</translation>
     <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>Weichere Schattierung, die sich verbessert, solange die Ansicht stillsteht.</translation>
+    </message>
+    <message>
+        <source>Nxt dynamic toolbars</source>
+        <translation>Nxt dynamische Werkzeugleisten</translation>
     </message>
     <message>
         <source>This needs the Python package PyOpenGL, which the Addon Manager offers with Nxt.</source>
@@ -1421,11 +1434,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>Group</source>
-        <extracomment>Wait after the last toolbar change before reading them all again. Proxied buttons emit nothing when their text or state changes (Draft Tray shows the current layer): read again this often. FreeCAD&apos;s toolbar icon sizes, offered in edit mode. Where on screen a strip&apos;s view is: its area and the point in it. The drawer&apos;s separator and New group tiles, as their drags carry them. The command search field, on a strip and in saved layouts. The size icons are kept at in the command cache. The floating command search: its share of the 3D view&apos;s width, within limits, and its gap below the view&apos;s top edge, in pixels. Opens the floating command search, anywhere in the main window. Between loading one workbench and the next while indexing them all: a turn for FreeCAD to lay out its toolbars. dropCarried&apos;s &quot;not on a new-row zone&quot;. The areas holding something changed (a side strip shows or goes). The carried item is over `area`&apos;s strip at x, y; &quot;&quot; over none. The carried item was let go over `area`&apos;s strip at x, y. The group open in the editor row, by identity: rows move. Group key -&gt; the member key last used, kept across rebuilds. Commands seen in earlier sessions (command_cache.py). Workbenches loaded this session (all their commands are live). Installed workbenches the catalog does not fully know yet. While indexing: the workbenches still to load, how many there were, and the one to come back to. The item dragged out of its view: (area, row), (area, rows) for several, or a drawer key.</extracomment>
+        <extracomment>Wait after the last toolbar change before reading them all again. Proxied buttons emit nothing when their text or state changes (Draft Tray shows the current layer): read again this often. FreeCAD&apos;s toolbar icon sizes, offered in edit mode. Where on screen a strip&apos;s view is: its area and the point in it. The drawer&apos;s separator and New group tiles, as their drags carry them. The command search field, on a strip and in saved layouts. The size icons are kept at in the command cache. Between loading one workbench and the next while indexing them all: a turn for FreeCAD to lay out its toolbars. dropCarried&apos;s &quot;not on a new-row zone&quot;. The areas holding something changed (a side strip shows or goes). The carried item is over `area`&apos;s strip at x, y; &quot;&quot; over none. The carried item was let go over `area`&apos;s strip at x, y. The group open in the editor row, by identity: rows move. Group key -&gt; the member key last used, kept across rebuilds. Commands seen in earlier sessions (command_cache.py). Workbenches loaded this session (all their commands are live). Installed workbenches the catalog does not fully know yet. While indexing: the workbenches still to load, how many there were, and the one to come back to. The item dragged out of its view: (area, row), (area, rows) for several, or a drawer key.</extracomment>
         <translation>Gruppe</translation>
     </message>
     <message>
         <source>Some workbenches are not searched yet: load them once from the toolbar editor (the pencil)</source>
+        <extracomment>Opens the floating command search, anywhere in the main window. Its share of the 3D view&apos;s width, within limits, and its gap below the view&apos;s top edge, in pixels. The size icons are kept at in the command cache. Workbenches loaded this session (all their commands are live).</extracomment>
         <translation>Einige Arbeitsbereiche sind noch nicht durchsucht: im Werkzeugleisten-Editor (Stift) einmal laden</translation>
     </message>
     <message>
@@ -4369,10 +4383,6 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Keine</translation>
     </message>
     <message>
-        <source>Double-click a face to edit its feature</source>
-        <translation>Doppelklick auf Fläche bearbeitet Feature</translation>
-    </message>
-    <message>
         <source>Show dependency arrows</source>
         <translation>Abhängigkeiten als Pfeile</translation>
     </message>
@@ -4395,14 +4405,6 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Show Quick Mass in the 3D view</source>
         <translation>Schnellmasse in 3D zeigen</translation>
-    </message>
-    <message>
-        <source>Auto repair &apos;Wire not closed&apos; errors</source>
-        <translation>„Wire not closed“ automatisch reparieren</translation>
-    </message>
-    <message>
-        <source>Experimental dynamic toolbars</source>
-        <translation>Experimentelle dynamische Symbolleisten</translation>
     </message>
     <message>
         <source>Rename new objects</source>

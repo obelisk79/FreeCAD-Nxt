@@ -32,6 +32,7 @@ from freecad.nxt.toolbars import (  # noqa: E402
     bridge,
     catalog,
     command_cache,
+    command_search,
     layouts,
     models,
     source,
@@ -281,6 +282,7 @@ class Acting(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.bridge.stop()
+        command_search.forget()
         self.window.close()
 
     def row_of(self, text: str) -> int:
@@ -672,7 +674,7 @@ class Searching(Acting):
         self.window.main.show()
         self.addCleanup(self.window.main.hide)
         self.bridge.openPalette()
-        palette = self.bridge._search_popup
+        palette = command_search.shared()._popup
         if palette is None:
             self.fail("no palette")
         self.assertTrue(palette.isVisible())
@@ -694,6 +696,43 @@ class Searching(Acting):
         self.assertEqual(RAN, ["Sketcher_CreateCircle"])
         self.bridge.searchCommands("", 0.0, 0.0, 200.0, "top")
         self.assertFalse(popup.isVisible())
+
+
+class FloatingSearch(unittest.TestCase):
+    """Ctrl+Space works without the dynamic toolbars."""
+
+    def setUp(self) -> None:
+        self.window = Window()
+        self.window.main.show()
+        command_search.forget()
+        self.searcher = command_search.shared(self.window.main)
+        self.searcher.install()
+
+    def tearDown(self) -> None:
+        command_search.forget()
+        self.window.close()
+
+    def test_shortcut_opens_it_and_enter_runs(self) -> None:
+        self.window.main.activateWindow()
+        QtTest.QTest.keyClick(self.window.main, QtCore.Qt.Key.Key_Space,
+                              QtCore.Qt.KeyboardModifier.ControlModifier)
+        popup = self.searcher._popup
+        if popup is None:
+            self.fail("Ctrl+Space opened nothing")
+        self.assertTrue(popup.isVisible())
+        popup.field.setText("circ")
+        RAN.clear()
+        QtTest.QTest.keyClick(popup.field, QtCore.Qt.Key.Key_Return)
+        self.assertEqual(RAN, ["Sketcher_CreateCircle"])
+
+    def test_a_loaded_workbench_is_read_again(self) -> None:
+        self.searcher.results("pad")
+        self.assertIsNotNone(self.searcher._commands)
+        bench = mock.Mock(**{"name.return_value": "NewBench"})
+        with mock.patch.object(command_search.Gui, "activeWorkbench",
+                               create=True, new=lambda: bench):
+            self.searcher._workbench_loaded()
+        self.assertIsNone(self.searcher._commands)
 
 
 class StandIns(unittest.TestCase):

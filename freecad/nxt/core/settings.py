@@ -46,9 +46,12 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     "AttachSketchByPoints": True,
     "SnapToFaces": True,
     "RepairProfiles": True,
-    # Experimental: dynamic toolbars, QML strips in place of FreeCAD's
-    # toolbars (toolbars/strip.py).
-    "ToolStrip": False,
+    # Nxt dynamic toolbars: QML strips in place of FreeCAD's toolbars
+    # (toolbars/strip.py).
+    "ToolStrip": True,
+    # The last Nxt version run with this FreeCAD profile ("" before
+    # 0.7.32, which began recording it): app/upgrade.py.
+    "LastVersion": "",
     # JSON: the tool strip's order per workbench (toolbars/layouts.py).
     "ToolStripLayouts": "",
     # The top strip's first row's icon size in pixels; 0 follows
@@ -111,6 +114,8 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     "AOResumeDelay": 250,
     # Inspector geometry; a size of 0 means never placed.
     "InspectorPinned": False,
+    # Docked on the main window's right instead of floating.
+    "InspectorDocked": False,
     "InspectorTable": False,
     "InspectorX": 0,
     "InspectorY": 0,

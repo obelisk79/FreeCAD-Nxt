@@ -62,6 +62,11 @@ class Services(QtCore.QObject):
 
     def install(self) -> None:
         try:
+            from . import upgrade
+            upgrade.run()
+        except Exception:
+            log.error("could not carry settings forward")
+        try:
             from ..tools.face_edit import DoubleClickEditor
             self._double_click = DoubleClickEditor(self)
             self._double_click.install()
@@ -138,12 +143,23 @@ class Services(QtCore.QObject):
         except Exception:
             log.error("could not install the stale drag guard")
             self._drag_guard = None
+        try:
+            # Ctrl+Space, with or without the dynamic toolbars
+            from ..toolbars import command_search
+            command_search.shared(self._main_window).install()
+        except Exception:
+            log.error("could not install the command search")
         self.quick_mass_changed()
         self._install_sketch_panel()
         self.tool_strip_changed()
         self.ambient_occlusion_changed()
 
     def remove(self) -> None:
+        try:
+            from ..toolbars import command_search
+            command_search.forget()
+        except Exception:
+            log.error("could not remove the command search")
         self._remove_isolation()
         self._remove_tool_strip()
         self._remove_occlusion()

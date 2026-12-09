@@ -1,7 +1,9 @@
 """The Property Inspector: every property of the selection, beside the panel.
 
 QML over a borrowed `Gui::PropertyView`, which is returned to its exact
-place. A child of the main window, since Wayland cannot place top-levels.
+place. A child of the main window, since Wayland cannot place top-levels;
+or, docked, in a dock on the window's right that steps aside while a task
+panel is open.
 """
 
 from __future__ import annotations
@@ -55,6 +57,7 @@ INSPECTOR_RADIUS = 4
 HEADER_SPACING = 4
 TITLE_POLL_MS = 250
 SAVE_DELAY_MS = 300
+DOCK_NAME = "NxtPropertyInspectorDock"
 
 
 def _app() -> QtCore.QCoreApplication:
@@ -220,12 +223,22 @@ class PropertyInspector(QtWidgets.QFrame):
             translate("Nxt", "Show FreeCAD's property table"), "",
             checkable=True)
         self._table.toggled.connect(self._on_table_toggled)
+        self._docking = self._tool_button(
+            translate("Nxt", "Dock on the right"), "⇥", checkable=True)
+        self._docking.setChecked(settings.get("InspectorDocked"))
+        self._docking.toggled.connect(self.set_docked)
         self._draw_pin()
+        self._dock: QtWidgets.QDockWidget | None = None
+        #: Open in the dock, but stood aside for a task panel.
+        self._aside = False
+        #: Just undocked: reopen where it last floated, pinned or not.
+        self._from_dock = False
 
         header = QtWidgets.QHBoxLayout()
         header.setSpacing(HEADER_SPACING)
         header.addWidget(self._title, 1)
         header.addWidget(self._table)
+        header.addWidget(self._docking)
         header.addWidget(self._pin)
         header.addWidget(self._close)
 
@@ -250,9 +263,9 @@ class PropertyInspector(QtWidgets.QFrame):
         self._inspector_bridge: Any = None
         self._inspector_failed = False
 
-        grip = QtWidgets.QSizeGrip(self)
-        grip.setToolTip(translate("Nxt", "Drag to resize"))
-        self._body.addWidget(grip, 0, QtCore.Qt.AlignmentFlag.AlignRight
+        self._grip = QtWidgets.QSizeGrip(self)
+        self._grip.setToolTip(translate("Nxt", "Drag to resize"))
+        self._body.addWidget(self._grip, 0, QtCore.Qt.AlignmentFlag.AlignRight
                              | QtCore.Qt.AlignmentFlag.AlignBottom)
 
         self._save_timer = QtCore.QTimer(self)
@@ -260,9 +273,12 @@ class PropertyInspector(QtWidgets.QFrame):
         self._save_timer.setInterval(SAVE_DELAY_MS)
         self._save_timer.timeout.connect(self._save_geometry)
 
+        # Also how a docked inspector learns a task panel opened or closed:
+        # FreeCAD signals neither.
         self._title_timer = QtCore.QTimer(self)
         self._title_timer.setInterval(TITLE_POLL_MS)
         self._title_timer.timeout.connect(self._sync_title)
+        self._title_timer.timeout.connect(self._follow_task)
 
         self.resize(INSPECTOR_SIZE)
         self.hide()
@@ -313,11 +329,115 @@ class PropertyInspector(QtWidgets.QFrame):
                                    "to get it back\n")
             App.Console.PrintError(traceback.format_exc())
 
+    # -- docking --
+
+    @property
+    def docked(self) -> bool:
+        return self._docking.isChecked()
+
+    def _floating(self) -> bool:
+        """Over the main window, not in the dock, whatever the setting."""
+        return isinstance(self.parentWidget(), QtWidgets.QMainWindow)
+
+    def set_docked(self, on: bool) -> None:
+        """Dock on the window's right, or float; an open one reopens so."""
+        if on and self.isVisible() and self._floating():
+            self._save_geometry(force=True)
+        settings.put("InspectorDocked", on)
+        if self._docking.isChecked() != on:
+            self._docking.blockSignals(True)
+            self._docking.setChecked(on)
+            self._docking.blockSignals(False)
+        was_open = self.isVisible() or self._aside
+        if was_open:
+            self.close_inspector()
+        if on:
+            self._enter_dock()
+        else:
+            self._leave_dock()
+            self._from_dock = True
+        if was_open:
+            self.open_at()
+
+    def _enter_dock(self) -> None:
+        mw = cast(QtWidgets.QMainWindow, self.parentWidget()
+                  if self._dock is None else self._dock.parentWidget())
+        if self._dock is None:
+            self._dock = QtWidgets.QDockWidget(
+                translate("NxtMenu", "Property Inspector"), mw)
+            self._dock.setObjectName(DOCK_NAME)
+            # The inspector's own header stands for the title bar.
+            self._dock.setTitleBarWidget(QtWidgets.QWidget(self._dock))
+            self._dock.hide()
+            mw.addDockWidget(QtCore.Qt.DockWidgetArea.RightDockWidgetArea,
+                             self._dock)
+            mw.resizeDocks([self._dock], [INSPECTOR_SIZE.width()],
+                           QtCore.Qt.Orientation.Horizontal)
+            # Shown or hidden from FreeCAD's Panels menu: opened or closed.
+            self._dock.toggleViewAction().triggered.connect(
+                self._on_dock_action)
+        self._dock.setWidget(self)
+        self._grip.hide()
+        self._title.setCursor(QtCore.Qt.CursorShape.ArrowCursor)
+        self._title.setToolTip("")
+
+    def _leave_dock(self) -> None:
+        if self._dock is None:
+            return
+        mw = self._dock.parentWidget()
+        self._dock.hide()
+        # Reparented, it leaves the dock.
+        self.setParent(mw)
+        self.setWindowFlag(QtCore.Qt.WindowType.SubWindow)
+        self.hide()
+        self._grip.show()
+        self._title.setCursor(QtCore.Qt.CursorShape.OpenHandCursor)
+        self._title.setToolTip(translate("Nxt", "Drag to move"))
+
+    def _on_dock_action(self, shown: bool) -> None:
+        if shown and not self.isVisible():
+            self.open_at()
+        elif not shown and self.is_open():
+            self.close_inspector()
+
+    def remove_dock(self) -> None:
+        """Take the dock out of the main window, for unloading."""
+        if self._dock is None:
+            return
+        self._leave_dock()
+        dock, self._dock = self._dock, None
+        mw = dock.parentWidget()
+        if isinstance(mw, QtWidgets.QMainWindow):
+            mw.removeDockWidget(dock)
+        dock.deleteLater()
+
+    def _follow_task(self) -> None:
+        """A docked inspector steps aside while a task panel is open."""
+        if not self.docked or self._dock is None:
+            return
+        task = bool(Gui.Control.activeDialog())
+        if task and not self._aside and self._dock.isVisible():
+            self._aside = True
+            if self._inspector_bridge is not None:
+                self._inspector_bridge.stop()
+            self._dock.hide()
+        elif not task and self._aside:
+            self._aside = False
+            self._dock.show()
+            if (self._inspector is not None
+                    and self._pages.currentWidget() is self._inspector):
+                self._inspector_bridge.start()
+
     # -- showing --
 
     def open_at(self, left: int | None = None,
                 top: int | None = None) -> None:
-        """Open with its top-left at global (`left`, `top`)."""
+        """Open with its top-left at global (`left`, `top`).
+
+        Docked, it opens in its dock, or once the task panel closes.
+        """
+        if self.docked and self._dock is None:
+            self._enter_dock()
         self._follow_theme()
         built = self._build_inspector()
         if built and settings.get("InspectorTable"):
@@ -328,9 +448,15 @@ class PropertyInspector(QtWidgets.QFrame):
             return
         else:
             self._pages.setCurrentWidget(self._native)
-        self._place(left, top)
         self._sync_title()
         self._title_timer.start()
+        if self.docked and self._dock is not None:
+            self.show()
+            self._dock.show()
+            self._aside = False
+            self._follow_task()
+            return
+        self._place(left, top)
         _app().installEventFilter(self)
         self.show()
         self.raise_()
@@ -344,6 +470,9 @@ class PropertyInspector(QtWidgets.QFrame):
         self._let_go()
         if self._inspector_bridge is not None:
             self._inspector_bridge.stop()
+        self._aside = False
+        if self._dock is not None:
+            self._dock.hide()
         self.hide()
         self._give_back()
 
@@ -421,9 +550,10 @@ class PropertyInspector(QtWidgets.QFrame):
         return self._pin.isChecked()
 
     def _place(self, left: int | None, top: int | None) -> None:
-        """Pinned: where it was last put. Unpinned: beside the row."""
+        """Pinned or just undocked: where it last floated; else by the row."""
         saved = self._saved_geometry()
-        if self.pinned and saved is not None:
+        from_dock, self._from_dock = self._from_dock, False
+        if (self.pinned or from_dock) and saved is not None:
             self.setGeometry(saved)
             self._keep_inside()
             return
@@ -462,7 +592,8 @@ class PropertyInspector(QtWidgets.QFrame):
     # -- moving and remembering --
 
     def mousePressEvent(self, event: QtGui.QMouseEvent) -> None:  # noqa: N802
-        if event.button() == QtCore.Qt.MouseButton.LeftButton:
+        if (event.button() == QtCore.Qt.MouseButton.LeftButton
+                and not self.docked):
             self._grab = event.globalPosition().toPoint()
             self._grab_origin = self.pos()
             self._title.setCursor(QtCore.Qt.CursorShape.ClosedHandCursor)
@@ -486,7 +617,7 @@ class PropertyInspector(QtWidgets.QFrame):
 
     def resizeEvent(self, event: QtGui.QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
-        if self.isVisible():
+        if self.isVisible() and not self.docked:
             self._save_timer.start()
 
     def _draw_pin(self) -> None:
@@ -533,9 +664,12 @@ class PropertyInspector(QtWidgets.QFrame):
         settings.put("InspectorPinned", pinned)
         self._save_geometry()
 
-    def _save_geometry(self) -> None:
-        """Remember where a pinned inspector sits; unpinned is transient."""
-        if not self.pinned:
+    def _save_geometry(self, force: bool = False) -> None:
+        """Remember where a pinned inspector sits; unpinned is transient.
+
+        `force`: wherever it floats, as it is docked.
+        """
+        if not (self.pinned or force) or not self._floating():
             return
         for key, value in (("InspectorX", self.x()), ("InspectorY", self.y()),
                            ("InspectorWidth", self.width()),
@@ -563,6 +697,9 @@ class PropertyInspector(QtWidgets.QFrame):
         else:
             text = "%s · %d selected" % (", ".join(names[:2]), len(names))
         self._title.setText(text)
+
+    def is_open(self) -> bool:
+        return self.isVisible() or self._aside
 
     # -- closing on a click elsewhere --
 
@@ -678,12 +815,22 @@ def shutdown() -> None:
         return
     with contextlib.suppress(RuntimeError):
         _inspector.close_inspector()
+        _inspector.remove_dock()
         _inspector.deleteLater()
     _inspector = None
 
 
 def is_open() -> bool:
-    return _inspector is not None and _inspector.isVisible()
+    return _inspector is not None and _inspector.is_open()
+
+
+def follow_dock_setting() -> None:
+    """Dock or float an existing inspector as the setting now says."""
+    if _inspector is not None:
+        with contextlib.suppress(RuntimeError):
+            on = bool(settings.get("InspectorDocked"))
+            if on != _inspector.docked:
+                _inspector.set_docked(on)
 
 
 def toggle() -> None:

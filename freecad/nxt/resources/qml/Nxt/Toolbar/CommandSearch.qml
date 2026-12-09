@@ -14,7 +14,7 @@ Item {
     property bool across: true
     //: For drag ghosts, as a tool item's.
     readonly property string icon: ""
-    readonly property string label: qsTr("Command search")
+    readonly property string label: qsTr("Search Box")
 
     width: across ? Math.round(size * 7) : size
     height: across ? size : Math.round(size * 1.2)

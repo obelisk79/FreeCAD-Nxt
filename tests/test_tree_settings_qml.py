@@ -53,7 +53,7 @@ class Prefs(QtCore.QObject):
         super().__init__()
         self.store: dict[str, Any] = {
             "PartLayout": "expression", "RowDensity": "normal",
-            "ReferenceChips": "problems", "EditOnDoubleClick": True,
+            "ReferenceChips": "problems", "HighlightRelated": True,
             "TreeLines": False}
         self.writes: list[tuple[str, Any]] = []
         self.opened = 0
@@ -163,7 +163,7 @@ def click(window: QtGui.QWindow, item: Any) -> None:
 
 
 def switch_of(window: QtGui.QWindow,
-              label: str = "Double-click a face to edit its feature"
+              label: str = "Highlight related objects"
               ) -> Any:
     """The switch with this label (a Switch, whatever its QML type)."""
     return next(i for i in items_of(window.contentItem())
@@ -178,8 +178,7 @@ check("it opens in a window of its own", len(windows) == 1)
 window = windows[0]
 check("wider than the panel", window.width() > view.width())
 for label in ("Nxt Quick Settings", "Expression rows", "Compact", "Problems",
-              "Double-click a face to edit its feature",
-              "More preferences…"):
+              "Highlight related objects", "More preferences…"):
     try:
         text_item(window, label)
         found = True
@@ -198,19 +197,13 @@ check("each control writes its own key",
       prefs.writes[-1] == ("RowDensity", "roomy"))
 click(window, switch_of(window))
 check("the switch writes false", prefs.writes[-1]
-      == ("EditOnDoubleClick", False))
+      == ("HighlightRelated", False))
 check("and shows it", switch_of(window).property("checked") is False)
-prefs.store["EditOnDoubleClick"] = True
+prefs.store["HighlightRelated"] = True
 prefs.changed.emit()
 settle()
 check("it follows the store, not the last click",
       switch_of(window).property("checked") is True)
-
-repair = "Auto repair 'Wire not closed' errors"
-check("auto repair has a switch", switch_of(window, repair) is not None)
-click(window, switch_of(window, repair))
-check("which writes its setting",
-      prefs.writes[-1] == ("RepairProfiles", True))
 
 lines = "Show tree lines"
 check("another switch shows its own stored value",
@@ -219,7 +212,10 @@ click(window, switch_of(window, lines))
 check("and writes its own key",
       prefs.writes[-1] == ("TreeLines", True))
 for moved in ("Mark under-constrained sketches", "Show tooltips on rows",
-              "Show objects picked in the 3D view"):
+              "Show objects picked in the 3D view",
+              "Double-click a face to edit its feature",
+              "Auto repair 'Wire not closed' errors",
+              "Nxt dynamic toolbars", "Experimental dynamic toolbars"):
     check("%r is on the Preferences page only" % moved,
           not any(i.property("text") == moved
                   for i in items_of(window.contentItem())))

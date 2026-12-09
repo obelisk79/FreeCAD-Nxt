@@ -114,8 +114,12 @@ Item {
             }
         }
 
+        // By hover alone: a MouseArea's containsMouse could stay set when
+        // its leave never came, and the tip stuck after a click.
+        HoverHandler { id: tileHover }
+
         NxtToolTip {
-            shown: hand.containsMouse && !hand.pressed
+            shown: tileHover.hovered && !hand.pressed && !tile.dragging
             text: tile.placed ? qsTr("Already on the toolbar")
                               : (tile.tip || tile.label)
         }
@@ -144,8 +148,8 @@ Item {
 
         Tile {
             key: drawer.searchKey
-            label: qsTr("Command search")
-            tip: qsTr("Drag command search onto a toolbar (Ctrl+Space opens it anywhere)")
+            label: qsTr("Search Box")
+            tip: qsTr("A 'Fuzzy' command search (Ctrl+Space)")
             width: Math.round(drawer.cellWidth / 2)
             height: search.height
         }
@@ -195,11 +199,49 @@ Item {
             }
         }
 
-        // Every row's size but the top strip's first, and leaving edit
+        // The rows' icon sizes and the first row's lock, and leaving edit
         // mode.
         Row {
             id: editButtons
             spacing: drawer.gap
+
+            // The top strip's first row: its label, its lock (the same in
+            // every workbench) and its own icon size; then every other
+            // row's.
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("First row")
+                color: theme.textDim
+                font.pixelSize: theme.fontSmall
+            }
+
+            IconButton {
+                readonly property bool locked:
+                    strip.lockedUnits.indexOf("first-row") >= 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: drawer.itemSize
+                iconScale: 0.55
+                highlighted: locked
+                tip: locked
+                     ? qsTr("First row locked: it shows the same tools in every workbench. Click to let each workbench keep its own first row again.")
+                     : qsTr("Lock the first row: show the same tools in it in every workbench, whichever is active. The other rows stay per workbench.")
+                paint: locked ? Glyphs.lock : Glyphs.unlock
+                onClicked: strip.setLocked("first-row", !locked)
+            }
+
+            SizeStepper {
+                anchors.verticalCenter: parent.verticalCenter
+                size: strip.iconSize
+                sizes: strip.iconSizes
+                onPicked: (size) => strip.setIconSize(size)
+            }
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1
+                height: Math.round(drawer.itemSize * 0.7)
+                color: theme.border
+            }
 
             SizeStepper {
                 anchors.verticalCenter: parent.verticalCenter

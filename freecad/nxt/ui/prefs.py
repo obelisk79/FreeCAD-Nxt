@@ -80,6 +80,9 @@ def apply(keys: set[str] | frozenset[str]) -> None:
                 bridge.refresh_detail_strip()
     if menu_button.SETTING in keys:
         menu_button.apply()
+    if "InspectorDocked" in keys:
+        from ..inspector import host
+        host.follow_dock_setting()
     if "QuickMass" in keys:
         from ..app import services
         live = services.instance()
@@ -212,7 +215,7 @@ class NxtPreferencesPage:
                    "made), its name opens for editing in the tree."))
         layout.addRow(self._rename)
         self._tool_strip = QtWidgets.QCheckBox(translate(
-            "Nxt", "Experimental: Dynamic toolbars"), tree)
+            "Nxt", "Nxt dynamic toolbars"), tree)
         self._tool_strip.setToolTip(translate(
             "Nxt", "Nxt's toolbars in place of FreeCAD's: each command "
                    "on its own, arranged per workbench in edit mode."))
@@ -261,6 +264,11 @@ class NxtPreferencesPage:
             translate("Nxt", "Keep the Property Inspector open (pinned)"),
             panel)
         layout.addRow(self._pinned)
+        self._docked = QtWidgets.QCheckBox(translate(
+            "Nxt", "Dock the Property Inspector on the right"), panel)
+        self._docked.setToolTip(translate(
+            "Nxt", "It steps aside while a task panel is open."))
+        layout.addRow(self._docked)
         self._updates = QtWidgets.QCheckBox(translate(
             "Nxt", "Check installed addons for updates at startup"), panel)
         self._updates.setToolTip(translate(
@@ -367,6 +375,7 @@ class NxtPreferencesPage:
         self._percent.setValue(int(settings.get("HeaderMaxPercent")))
         self._min_width.setValue(int(settings.get("HeaderMinWidth")))
         self._pinned.setChecked(bool(settings.get("InspectorPinned")))
+        self._docked.setChecked(bool(settings.get("InspectorDocked")))
         self._updates.setChecked(bool(settings.get("CheckAddonUpdates")))
         self._menu_button.setChecked(bool(settings.get(menu_button.SETTING)))
         self._show_drag(gizmos.read())
@@ -399,6 +408,7 @@ class NxtPreferencesPage:
         settings.put("HeaderMaxPercent", self._percent.value())
         settings.put("HeaderMinWidth", self._min_width.value())
         settings.put("InspectorPinned", self._pinned.isChecked())
+        settings.put("InspectorDocked", self._docked.isChecked())
         settings.put("CheckAddonUpdates", self._updates.isChecked())
         settings.put(menu_button.SETTING, self._menu_button.isChecked())
         settings.put("FloatingValues", self._floating.isChecked())
@@ -413,7 +423,8 @@ class NxtPreferencesPage:
             "rotation": self._rotation.value(),
         })
         try:
-            apply(set(QUICK) | _VIEW | {menu_button.SETTING})
+            apply(set(QUICK) | _VIEW | {menu_button.SETTING,
+                                        "InspectorDocked"})
         except Exception as exc:
             App.Console.PrintError("Nxt: could not apply preferences: %s\n"
                                    % exc)
@@ -444,6 +455,7 @@ class NxtPreferencesPage:
         self._percent.setValue(int(settings.DEFAULTS["HeaderMaxPercent"]))
         self._min_width.setValue(int(settings.DEFAULTS["HeaderMinWidth"]))
         self._pinned.setChecked(bool(settings.DEFAULTS["InspectorPinned"]))
+        self._docked.setChecked(bool(settings.DEFAULTS["InspectorDocked"]))
         self._updates.setChecked(
             bool(settings.DEFAULTS["CheckAddonUpdates"]))
         self._menu_button.setChecked(
