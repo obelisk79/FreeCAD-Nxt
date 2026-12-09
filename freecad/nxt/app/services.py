@@ -312,15 +312,18 @@ class Services(QtCore.QObject):
     def tasks_inspector_changed(self) -> None:
         """Put the inspector in the Tasks panel, or take it out again."""
         from ..core import settings
+        try:
+            from ..inspector import host
+            host.follow_tasks_setting()     # floating or docked, it gives way
+        except Exception:
+            log.error("could not move the floating inspector aside")
         if not settings.get("InspectorInTasks"):
             self._remove_tasks_inspector()
             return
         if self._tasks_inspector is not None:
             return
         try:
-            from ..inspector import host
             from ..tools.tasks_inspector import TasksInspector
-            host.close()        # the floating window gives way
             self._tasks_inspector = TasksInspector(self)
             self._tasks_inspector.install()
         except Exception:

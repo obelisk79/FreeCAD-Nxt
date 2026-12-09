@@ -394,5 +394,90 @@ class InspectorPageTests(_Harness):
         self.assertTrue(inspector._back.isHidden())
 
 
+class DockedOrInTasksTests(_Harness):
+    """`InspectorInTasks` wins over `InspectorDocked`, both ways live."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        bridge = FakeInspectorBridge()
+
+        def make(parent: QtWidgets.QWidget) -> QtWidgets.QWidget:
+            page = QtWidgets.QLabel("inspector", parent)
+            page.nxt_bridge = bridge
+            return page
+
+        real = property_inspector.make_inspector
+        property_inspector.make_inspector = make
+        self.addCleanup(setattr, property_inspector, "make_inspector", real)
+        Gui.Control = types.SimpleNamespace(activeDialog=lambda: None,
+                                            showTaskView=lambda: None)
+        self.addCleanup(delattr, Gui, "Control")
+        FakeParams.store["InspectorDocked"] = True
+
+    def our_dock(self) -> QtWidgets.QDockWidget | None:
+        QtCore.QCoreApplication.sendPostedEvents(
+            None, QtCore.QEvent.Type.DeferredDelete)
+        return MAIN.findChild(QtWidgets.QDockWidget,
+                              property_inspector.DOCK_NAME)
+
+    def in_tasks(self, on: bool) -> None:
+        FakeParams.store["InspectorInTasks"] = on
+        property_inspector.follow_tasks_setting()
+        settle()
+
+    def test_turning_it_on_closes_and_removes_the_dock(self) -> None:
+        property_inspector.open_inspector()
+        settle()
+        self.assertTrue(self.our_dock().isVisible())
+        inspector = property_inspector._inspector
+        self.in_tasks(True)
+        self.assertIsNone(self.our_dock())
+        self.assertFalse(inspector.isVisible())
+        self.assertTrue(inspector._docking.isHidden())
+
+    def test_while_on_neither_the_dock_nor_the_card_shows(self) -> None:
+        property_inspector.open_inspector()
+        settle()
+        inspector = property_inspector._inspector
+        self.in_tasks(True)
+        inspector.open_at()             # as FreeCAD's Panels menu would
+        FakeParams.store["InspectorDocked"] = False
+        property_inspector.follow_dock_setting()
+        FakeParams.store["InspectorDocked"] = True
+        property_inspector.follow_dock_setting()
+        settle()
+        self.assertIsNone(self.our_dock())
+        self.assertFalse(inspector.isVisible())
+
+    def test_turning_it_off_follows_the_dock_setting_again(self) -> None:
+        property_inspector.open_inspector()
+        settle()
+        inspector = property_inspector._inspector
+        self.in_tasks(True)
+        self.in_tasks(False)
+        self.assertFalse(inspector._docking.isHidden())
+        property_inspector.open_inspector()
+        settle()
+        self.assertTrue(self.our_dock().isVisible())
+        self.assertIs(self.our_dock().widget(), inspector)
+
+    def test_a_new_inspector_hides_the_dock_button(self) -> None:
+        FakeParams.store["InspectorInTasks"] = True
+        inspector = property_inspector._instance()
+        self.assertTrue(inspector._docking.isHidden())
+
+    def test_the_services_move_it_aside_either_way(self) -> None:
+        from freecad.nxt.app import services
+        property_inspector.open_inspector()
+        settle()
+        inspector = property_inspector._inspector
+        FakeParams.store["InspectorInTasks"] = False
+        live = types.SimpleNamespace(_remove_tasks_inspector=lambda: None)
+        inspector._docking.hide()
+        services.Services.tasks_inspector_changed(live)  # type: ignore
+        self.assertFalse(inspector._docking.isHidden())
+        self.assertTrue(self.our_dock().isVisible())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
