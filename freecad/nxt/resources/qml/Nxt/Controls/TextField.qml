@@ -47,6 +47,12 @@ Item {
         && (field.bound || fieldHover.hovered || input.activeFocus)
 
     signal edited(string value)
+    //: The keyboard left while expression suggestions were open: commit
+    //: then, not as it left (it may have gone to the list).
+    signal assistAbandoned()
+    readonly property alias assistHolding: assist.holding
+    readonly property alias assistReturning: assist.returning
+    readonly property alias assistFragment: assist.fragment
     signal accepted()
     signal dismissed()
     signal upPressed()
@@ -249,6 +255,7 @@ Item {
         id: assist
         input: input
         owner: field.owner
+        onAbandoned: field.assistAbandoned()
     }
 
     //: Room the glyphs at the end take: clear, fx, steppers.

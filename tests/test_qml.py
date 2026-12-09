@@ -533,17 +533,21 @@ def run(overlay):
     else:
         problems.append("overlay=%s: no document label found" % overlay)
 
-    # The key values in an open strip: a plain value and an expression
-    # shown in their fields, and the link to the inspector with its count.
+    # The key values in an open strip: a plain value and an expression's
+    # value, alone (its expression is in the tooltip), and the link to
+    # the inspector with its count.
     texts = {c.property("text") for c in visual_tree(root)
              if c.metaObject().className().startswith(("QQuickText",
                                                        "QQuickTextInput"))
              and c.property("visible") and c.property("opacity") > 0}
-    expression_shown = any("4 mm</font>  (Sketch.Width * 2)" in t
-                           for t in texts if isinstance(t, str))
+    expression_shown = [t for t in texts if isinstance(t, str)
+                        and "4 mm</font>" in t]
     if not expression_shown:
-        problems.append("overlay=%s: an expression's value not shown with "
-                        "it" % overlay)
+        problems.append("overlay=%s: an expression's value not shown"
+                        % overlay)
+    elif any("Sketch.Width" in t for t in expression_shown):
+        problems.append("overlay=%s: an expression shown beside its value"
+                        % overlay)
     for want in ("10 mm", "Dimension  ▾", "on",
                  "All properties · 31…"):
         if want not in texts:

@@ -41,7 +41,6 @@ Grid {
     TextMetrics {
         id: valueMetrics
         font.pixelSize: theme.fontSmall
-        text: entry.spec.expression ? "= " + entry.spec.expression
-                                    : (entry.spec.text || "")
+        text: entry.spec.text || ""
     }
 }

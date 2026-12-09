@@ -116,9 +116,11 @@ Rectangle {
         }
 
         onActiveFocusChanged: {
+            if (assist.returning)
+                return;
             if (activeFocus)
                 selectAll();
-            else if (text !== field.text)
+            else if (text !== field.text && !assist.holding)
                 field.commit(text);
         }
         // The panel's formatting is shown back first, so focus loss finds nothing changed.
@@ -167,6 +169,7 @@ Rectangle {
         id: assist
         input: input
         owner: field.owner
+        onAbandoned: if (input.text !== field.text) field.commit(input.text)
     }
 
     Accessible.role: Accessible.EditableText

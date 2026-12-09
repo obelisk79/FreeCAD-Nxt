@@ -103,11 +103,21 @@ Rectangle {
                 return out;
             }
 
+            // The list is a window of its own: its filter has the keyboard
+            // only once that window is the active one. Until then typing
+            // went to the main window, where FreeCAD's shortcuts took it.
+            function takeKeyboard() {
+                var window = filter.Window.window;
+                if (window)
+                    window.requestActivate();
+                filter.forceActiveFocus();
+            }
+
             onOpened: {
                 list.query = "";
                 filter.text = "";
                 if (picker.searchable)
-                    filter.forceActiveFocus();
+                    Qt.callLater(list.takeKeyboard);
                 var at = list.shown.indexOf(picker.current);
                 if (at >= 0)
                     view.positionViewAtIndex(at, ListView.Center);

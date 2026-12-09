@@ -25,6 +25,12 @@ FUNCTIONS: tuple[str, ...] = (
 )
 CONSTANTS: tuple[str, ...] = ("pi", "e")
 LIMIT = 12
+#: The "<<" that opens a label in an expression.
+LABEL_OPEN = 2
+VARSET = "App::VarSet"
+SHEET = "Spreadsheet::Sheet"
+#: FreeCAD's Property::PropDynamic: a property added to the object.
+PROP_DYNAMIC = 21
 
 #: Names, <<labels>>, dots and "#"; anything else ends a reference.
 _REFERENCE = re.compile(r"(?:<<[^>]*>>|<<[^>]*$|[\w#.])*$")
@@ -48,7 +54,8 @@ class Suggestion:
 
     label: str
     insert: str
-    kind: str           # "object", "property", "function", "constant"
+    kind: str           # "object", "property", "variable", "function",
+    #                     "constant"
     detail: str = ""
 
     def as_dict(self) -> dict[str, str]:
@@ -56,11 +63,28 @@ class Suggestion:
                 "kind": self.kind, "detail": self.detail}
 
 
+@dataclass(frozen=True)
+class Variable:
+    """A value to use by its name alone: a VarSet's or a sheet alias."""
+
+    name: str
+    owner: str          # the owner's reference: "VarSet", "<<Params>>"
+    shown: str          # the owner as the user knows it
+    value: str
+
+
 def token_at(text: str, cursor: int) -> Token:
     """The reference being typed just before `cursor`."""
     before = text[:max(0, min(cursor, len(text)))]
     match = _REFERENCE.search(before)
     start = match.start() if match else len(before)
+    # A label's "<<" half typed ("=<b"): its opening, not "less than",
+    # where no value comes before it.
+    head = before[:start]
+    opening = len(head) - len(head.rstrip("<"))
+    ahead = head[:len(head) - opening][-1:]
+    if 0 < opening <= LABEL_OPEN and not ahead.strip("=+-*/^%(,;:?! "):
+        start -= opening
     fragment = before[start:]
     if fragment.startswith("="):
         fragment, start = fragment[1:], start + 1
@@ -166,8 +190,12 @@ def _ranked(found: Iterable[tuple[int, int, Suggestion]]
 
 def suggest(token: Token, objects: Sequence[tuple[str, str]],
             owner_properties: Sequence[str],
-            properties_of: Any) -> list[Suggestion]:
-    """Suggestions for the token, best first."""
+            properties_of: Any,
+            variables: Sequence[Variable] = ()) -> list[Suggestion]:
+    """Suggestions for the token, best first.
+
+    A variable is offered by its name alone, and goes in with its owner.
+    """
     found: list[tuple[int, int, Suggestion]] = []
     if token.owner:
         props = properties_of(unreference(token.owner))
@@ -178,10 +206,30 @@ def suggest(token: Token, objects: Sequence[tuple[str, str]],
                     prop, prop, "property", unreference(token.owner))))
         return _ranked(found)[:LIMIT]
 
+    if token.prefix.startswith("<"):
+        # A label being typed: only objects, matched without its "<<".
+        bare = token.prefix.lstrip("<")
+        for order, (name, label) in enumerate(objects):
+            rank = _matches(bare, label, name)
+            if rank >= 0:
+                shown = label if label and label != name else name
+                found.append((rank, order, Suggestion(
+                    shown, reference(name, label) + ".", "object",
+                    name if shown != name else "")))
+        return _ranked(found)[:LIMIT]
+
     for order, prop in enumerate(owner_properties):
         rank = _matches(token.prefix, prop)
         if rank >= 0 and token.prefix:
             found.append((rank, order, Suggestion(prop, prop, "property")))
+    base = len(found)
+    for order, variable in enumerate(variables):
+        rank = _matches(token.prefix, variable.name)
+        if rank >= 0 and token.prefix:
+            found.append((rank, base + order, Suggestion(
+                variable.name, "%s.%s" % (variable.owner, variable.name),
+                "variable", "%s · %s" % (variable.shown, variable.value)
+                if variable.value else variable.shown)))
     base = len(found)
     for order, (name, label) in enumerate(objects):
         rank = _matches(token.prefix, name, label)
@@ -211,6 +259,18 @@ def apply_suggestion(text: str, token: Token, cursor: int,
         end += 1
     new = text[:token.start] + insert + text[end:]
     return new, token.start + len(insert)
+
+
+def incomplete(text: str) -> bool:
+    """Whether "=..." stops part-way: nothing, or a name half typed.
+
+    Such text is not set as the keyboard leaves its field.
+    """
+    if not text.strip().startswith("="):
+        return False
+    expression = strip_marker(text)
+    return (not expression or expression.endswith((".", "<"))
+            or expression.count("<<") > expression.count(">>"))
 
 
 def strip_marker(text: str) -> str:
@@ -266,6 +326,45 @@ def why(obj: Any, expression: str) -> str:
                         set(getattr(obj, "PropertiesList", ())))
 
 
+def _aliases(obj: Any) -> list[str]:
+    """A sheet's aliases, as its cells are named; none for the rest."""
+    if getattr(obj, "TypeId", "") != SHEET:
+        return []
+    with contextlib.suppress(Exception):
+        return [alias for alias in (obj.getAlias(cell)
+                                    for cell in obj.getUsedCells())
+                if alias]
+    return []
+
+
+def variables(doc: Any, skip: Any = None) -> list[Variable]:
+    """The VarSets' added properties and the sheets' aliases in `doc`.
+
+    Not `skip`'s: the field's own object offers them as its properties.
+    """
+    out: list[Variable] = []
+    for obj in getattr(doc, "Objects", ()):
+        kind = getattr(obj, "TypeId", "")
+        if obj is skip or kind not in (VARSET, SHEET):
+            continue
+        owner = reference(obj.Name, obj.Label)
+        shown = obj.Label
+        with contextlib.suppress(Exception):
+            if kind == VARSET:
+                for prop in obj.PropertiesList:
+                    if PROP_DYNAMIC in obj.getPropertyStatus(prop):
+                        out.append(Variable(prop, owner, shown,
+                                            describe_value(getattr(
+                                                obj, prop, ""))))
+            else:
+                for cell in obj.getUsedCells():
+                    alias = obj.getAlias(cell)
+                    if alias:
+                        out.append(Variable(alias, owner, shown,
+                                            describe_value(obj.get(alias))))
+    return out
+
+
 def _visible_properties(obj: Any) -> list[str]:
     out = []
     for prop in getattr(obj, "PropertiesList", ()):
@@ -292,11 +391,18 @@ class Expressions(QtCore.QObject):
             found = resolve(name, objects)
             if len(found) != 1:
                 return None
-            return _visible_properties(doc.getObject(found[0][0]))
+            owner_obj = doc.getObject(found[0][0])
+            return _aliases(owner_obj) + _visible_properties(owner_obj)
 
         token = token_at(text, cursor)
         return [s.as_dict() for s in suggest(
-            token, objects, _visible_properties(obj), properties_of)]
+            token, objects, _visible_properties(obj), properties_of,
+            variables(doc, obj) if token.prefix and not token.owner
+            else ())]
+
+    @QtCore.Slot(str, result=bool)
+    def incomplete(self, text: str) -> bool:
+        return incomplete(text)
 
     @QtCore.Slot(str, int, result=bool)
     def naming(self, text: str, cursor: int) -> bool:
@@ -315,6 +421,18 @@ class Expressions(QtCore.QObject):
     def anchorOffset(self, item: Any) -> QtCore.QPointF:  # noqa: N802
         """Popup offset; the Wayland workaround lives in quick_host."""
         return quick_host.popup_offset(item)
+
+    @QtCore.Slot(QtCore.QObject)
+    def refocus(self, item: Any) -> None:
+        """Give the keyboard back to the view holding `item`.
+
+        A click on the suggestions' window can take it, on Windows.
+        """
+        view = quick_host.view_of(item.window()) if item is not None \
+            else None
+        if view is not None:
+            view.activateWindow()
+            view.setFocus()
 
     @QtCore.Slot(QtCore.QObject, result=QtCore.QRectF)
     def popupRoom(self, item: Any) -> QtCore.QRectF:  # noqa: N802

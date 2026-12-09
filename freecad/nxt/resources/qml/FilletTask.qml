@@ -63,7 +63,8 @@ Item {
                     typed = false
                 }
                 function apply() {
-                    if (typed && !task.setRadiusText(text))
+                    if (typed && (assistFragment
+                                  || !task.setRadiusText(text)))
                         revert()
                     typed = false
                 }
@@ -74,13 +75,16 @@ Item {
                 onDismissed: { revert(); input.focus = false }
                 onStepped: { typed = true; apply() }
                 input.onActiveFocusChanged: {
+                    if (assistReturning)
+                        return
                     if (input.activeFocus) {
                         revert()
                         Qt.callLater(input.selectAll)
-                    } else {
+                    } else if (!assistHolding) {
                         apply()
                     }
                 }
+                onAssistAbandoned: apply()
 
                 Connections {
                     target: task

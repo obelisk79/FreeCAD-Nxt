@@ -151,6 +151,66 @@ class ValueTests(unittest.TestCase):
         self.assertEqual(ex.unreference("Doc#Pad"), "Pad")
 
 
+class LabelTests(unittest.TestCase):
+    """A label typed with its "<<", whole or half (#282)."""
+
+    OBJECTS = [("Spreadsheet", "bottom"), ("Pad", "Pad")]
+
+    def found(self, text: str) -> list:
+        return ex.suggest(ex.token_at(text, len(text)), self.OBJECTS,
+                          ["Length"], lambda _n: None)
+
+    def test_a_half_typed_opening_is_part_of_the_name(self) -> None:
+        self.assertEqual(ex.token_at("=<b", 3), ex.Token(1, "", "<b"))
+        self.assertEqual(ex.token_at("=<<bo", 5), ex.Token(1, "", "<<bo"))
+
+    def test_less_than_after_a_value_is_not(self) -> None:
+        self.assertEqual(ex.token_at("=a<b", 4), ex.Token(3, "", "b"))
+
+    def test_labels_match_without_their_opening(self) -> None:
+        for text in ("=<b", "=<<bo"):
+            self.assertEqual([s.insert for s in self.found(text)],
+                             ["<<bottom>>."])
+
+    def test_a_pick_replaces_the_opening(self) -> None:
+        for text in ("=<b", "=<<bo"):
+            token = ex.token_at(text, len(text))
+            self.assertEqual(ex.apply_suggestion(
+                text, token, len(text), "<<bottom>>.")[0], "=<<bottom>>.")
+
+    def test_part_way_expressions(self) -> None:
+        for text in ("=", " = ", "=Sheet.", "=<<bot", "=<", "=a+<"):
+            self.assertTrue(ex.incomplete(text), text)
+        for text in ("=<<bottom>>.standoff", "=2*Length", "12 mm", ""):
+            self.assertFalse(ex.incomplete(text), text)
+
+
+class VariableTests(unittest.TestCase):
+    """A VarSet's variable or a sheet alias, by its name alone."""
+
+    VARIABLES = [ex.Variable("pLen", "VarSet", "VarSet", "50 mm"),
+                 ex.Variable("pLen", "<<Params>>", "Params", "20 mm"),
+                 ex.Variable("width", "Sheet", "Sheet", "12 mm")]
+
+    def found(self, text: str, own: list[str] | None = None) -> list:
+        return ex.suggest(ex.token_at(text, len(text)), [("Pad", "Pad")],
+                          own or [], lambda _n: None, self.VARIABLES)
+
+    def test_a_variable_goes_in_with_its_owner(self) -> None:
+        found = [s for s in self.found("=pL") if s.kind == "variable"]
+        self.assertEqual([(s.label, s.insert, s.detail) for s in found],
+                         [("pLen", "VarSet.pLen", "VarSet · 50 mm"),
+                          ("pLen", "<<Params>>.pLen", "Params · 20 mm")])
+
+    def test_after_the_owners_own_properties(self) -> None:
+        found = self.found("=wi", own=["Width"])
+        self.assertEqual([s.kind for s in found][:2],
+                         ["property", "variable"])
+
+    def test_not_before_a_name_is_typed(self) -> None:
+        self.assertNotIn("variable", [s.kind for s in self.found("=")])
+
+
 class CaseTests(unittest.TestCase):
     """A name typed in the wrong case, as FreeCAD would not take it."""
 

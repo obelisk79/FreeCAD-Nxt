@@ -312,6 +312,8 @@ def describe(objects: list[DocObject], tab: str = DATA,
 def assign(container: Any, obj: DocObject, prop: str, value: Any,
            unit: str) -> None:
     kind = property_kinds.kind_of(container.getTypeIdOfProperty(prop))
+    if expressions.incomplete(str(value)):
+        return
     if property_kinds.is_expression(value) and container is obj:
         expression = expressions.prepared(obj, value)
         # FreeCAD binds a name it cannot find, and fails at recompute.

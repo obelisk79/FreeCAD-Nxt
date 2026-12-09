@@ -370,6 +370,10 @@ Rectangle {
                         // "=..." sets an expression; anything else is a
                         // value, which replaces an expression.
                         function apply() {
+                            if (assistFragment) {
+                                revert();
+                                return;
+                            }
                             if (typed && text.trim() !== stored) {
                                 if (text.trim().charAt(0) === "=")
                                     sketch.setExpression(line.ref, text);
@@ -407,9 +411,10 @@ Rectangle {
                             input.focus = false;
                         }
                         input.onActiveFocusChanged: {
-                            if (!input.activeFocus)
+                            if (!input.activeFocus && !assistHolding)
                                 apply();
                         }
+                        onAssistAbandoned: apply()
                         onStoredChanged: if (!typed) revert()
                         HoverHandler { id: valueHover }
                         NxtToolTip {

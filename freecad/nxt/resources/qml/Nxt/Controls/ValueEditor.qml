@@ -55,14 +55,25 @@ Item {
     readonly property string shown: editor.hasExpression
                                     ? "= " + editor.spec.expression
                                     : (editor.spec.text || "")
-    //: What is read at rest: the value, with the expression that sets it
-    //: after it, as FreeCAD's own editor shows it.
+    //: What is read at rest: the value; the expression that sets it is
+    //: in the tooltip, as it rarely fits beside it.
     readonly property string resting: editor.spec.mixed ? ""
                                       : (editor.spec.text || "")
     readonly property string worked: editor.resting
                                      + (editor.spec.unit
                                         ? " " + editor.spec.unit : "")
     readonly property bool editing: field.input.activeFocus
+
+    //: Keeps what was typed as the keyboard leaves `field`.
+    function leave(field) {
+        if (field.assistFragment) {
+            field.text = editor.spec.mixed ? "" : editor.shown;
+            return;
+        }
+        if (field.text !== editor.shown
+                && !(editor.spec.mixed && field.text === ""))
+            editor.edited(field.text);
+    }
 
     function escaped(text) {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -293,9 +304,8 @@ Item {
                 // A value an expression sets: the value in the accent,
                 // the expression after it; the field edits the expression.
                 styled: editor.hasExpression && !editor.spec.mixed
-                        ? "<font color=\"%1\">%2</font>  (%3)"
+                        ? "<font color=\"%1\">%2</font>"
                           .arg(theme.accent).arg(editor.escaped(editor.worked))
-                          .arg(editor.escaped(editor.spec.expression))
                         : ""
                 placeholder: editor.spec.mixed ? qsTr("— mixed") : ""
                 stepFor: (editor.kind === "quantity" || editor.kind === "number")
@@ -305,13 +315,14 @@ Item {
                 Component.onCompleted: field.text = editor.spec.mixed
                                                     ? "" : editor.shown
                 HoverHandler { id: fieldHover }
+                // The expression that sets the value, in full.
                 NxtToolTip {
-                    shown: fieldHover.hovered && field.styledTruncated
-                           && !editor.editing
-                    text: editor.worked + "  (" + editor.spec.expression + ")"
+                    shown: fieldHover.hovered && editor.hasExpression
+                           && !editor.spec.mixed && !editor.editing
+                    text: "= " + editor.spec.expression
                 }
                 onAccepted: {
-                    editor.edited(field.text);
+                    editor.leave(field);
                     field.input.focus = false;
                 }
                 onDismissed: {
@@ -345,13 +356,15 @@ Item {
                     // own fields do: OK, or a click elsewhere, would lose
                     // an expression picked but not yet confirmed.
                     function onActiveFocusChanged() {
+                        if (field.assistReturning)
+                            return;
                         if (field.input.activeFocus)
                             Qt.callLater(editor.selectValue);
-                        else if (field.text !== editor.shown
-                                 && !(editor.spec.mixed && field.text === ""))
-                            editor.edited(field.text);
+                        else if (!field.assistHolding)
+                            editor.leave(field);
                     }
                 }
+                onAssistAbandoned: editor.leave(field)
             }
 
         }
@@ -677,14 +690,17 @@ Item {
                                 parent.width - (edit.visible
                                                 ? edit.width + 6 : 0))
                 visible: editor.kind !== "link"
-                text: editor.hasExpression
-                      ? editor.worked + "  (" + editor.spec.expression + ")"
-                      : editor.worked
+                text: editor.worked
                 elide: Text.ElideRight
                 font.pixelSize: theme.fontSmall
                 font.italic: editor.locked
                 color: theme.textDim
                 Accessible.name: qsTr("%1, read only").arg(editor.spec.label || "")
+                HoverHandler { id: lockedHover }
+                NxtToolTip {
+                    shown: lockedHover.hovered && editor.hasExpression
+                    text: "= " + editor.spec.expression
+                }
             }
 
             // FreeCAD's own editor, for unknown kinds and links.

@@ -297,6 +297,8 @@ class Field(QtCore.QObject):
         spin = self._live_spin()
         if spin is None or self._closing:
             return False
+        if expressions.incomplete(text):
+            return False
         if text.strip().startswith("="):
             return self._bind_expression(spin, text)
         value = units.internal_value(text)

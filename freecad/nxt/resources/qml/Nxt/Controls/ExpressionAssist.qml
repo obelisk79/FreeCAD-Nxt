@@ -25,6 +25,22 @@ Item {
     //: Hidden by Escape until the text changes.
     property bool hushed: false
     property var result: ({ok: false, text: ""})
+    //: The field lost the keyboard with the list open, perhaps to a press
+    //: on it: it keeps what was typed until abandoned() says otherwise.
+    readonly property bool holding: popup.visible
+    //: The keyboard coming back to the field after a pick: not a new edit.
+    property bool returning: false
+    //: "=..." stopping part-way ("=", "=Sheet.", "=<<lab"): the field
+    //: reverts it rather than set it.
+    readonly property bool fragment: available && input !== null
+                                     && expressions.incomplete(input.text)
+    //: A name half typed with suggestions for it: the result's error
+    //: would only say it is half typed.
+    readonly property bool quiet: assist.naming && !assist.result.ok
+                                  && assist.suggestions.length > 0
+
+    //: The keyboard left with the list open, and did not come back.
+    signal abandoned()
 
     width: 0
     height: 0
@@ -50,6 +66,14 @@ Item {
         // so the anchor item is moved (shifted by quick_host.window_offset).
         anchor.x = below.x + shift.x;
         anchor.y = below.y + shift.y;
+        // Under the field, kept on the screen rather than in the view.
+        var room = expressions.popupRoom(assist);
+        if (room.width > 0) {
+            var at = assist.mapToItem(null, anchor.x, anchor.y);
+            var over = at.x + popup.width - (room.x + room.width);
+            if (over > 0)
+                anchor.x -= Math.min(over, at.x - room.x);
+        }
         popup.open();
     }
 
@@ -61,6 +85,12 @@ Item {
                                         chosen.insert);
         input.text = done.text;
         input.cursorPosition = done.cursor;
+        if (!input.activeFocus) {
+            assist.returning = true;
+            returned.restart();
+            input.forceActiveFocus();
+            expressions.refocus(assist);
+        }
     }
 
     function hush() {
@@ -113,7 +143,34 @@ Item {
             assist.refresh();
         }
         function onCursorPositionChanged() { assist.refresh(); }
-        function onActiveFocusChanged() { assist.refresh(); }
+        // A press on the suggestions can take the keyboard first (their
+        // own window, on Windows): the list waits for the press to land.
+        function onActiveFocusChanged() {
+            if (!assist.input.activeFocus && popup.visible) {
+                settle.restart();
+                return;
+            }
+            settle.stop();
+            assist.refresh();
+        }
+    }
+
+    Timer {
+        id: settle
+        interval: 250
+        onTriggered: {
+            if (assist.input.activeFocus) {
+                assist.refresh();
+                return;
+            }
+            popup.close();
+            assist.abandoned();
+        }
+    }
+    Timer {
+        id: returned
+        interval: 300
+        onTriggered: assist.returning = false
     }
 
     Item {
@@ -134,7 +191,8 @@ Item {
         delay: 0
         enter: null
         exit: null
-        margins: 4
+        // Placed by refresh(), not kept inside the view's window.
+        margins: -1
         padding: 4
         width: Math.max(220, list.implicitWidth + 8)
 
@@ -172,6 +230,7 @@ Item {
                             text: line.modelData.kind === "function" ? "ƒ"
                                 : line.modelData.kind === "object" ? "◇"
                                 : line.modelData.kind === "constant" ? "π"
+                                : line.modelData.kind === "variable" ? "x"
                                 : "·"
                             width: 10
                             font.pixelSize: theme.fontSmall
@@ -194,7 +253,11 @@ Item {
                     }
 
                     HoverHandler { id: lineHover }
-                    TapHandler { onTapped: assist.accept(line.index) }
+                    // On the press: a release may come after the list
+                    // closed, once the field has lost the keyboard.
+                    TapHandler {
+                        onPressedChanged: if (pressed) assist.accept(line.index)
+                    }
                 }
             }
 
@@ -208,10 +271,11 @@ Item {
             Rectangle {
                 width: parent.width
                 height: 1
-                visible: assist.suggestions.length > 0
+                visible: assist.suggestions.length > 0 && !assist.quiet
                 color: theme.border
             }
             Text {
+                visible: !assist.quiet
                 width: Math.max(212, implicitWidth)
                 leftPadding: 6
                 topPadding: 2
