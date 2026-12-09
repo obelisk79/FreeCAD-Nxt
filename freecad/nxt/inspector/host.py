@@ -227,6 +227,7 @@ class PropertyInspector(QtWidgets.QFrame):
             translate("Nxt", "Dock on the right"), "⇥", checkable=True)
         self._docking.setChecked(settings.get("InspectorDocked"))
         self._docking.toggled.connect(self.set_docked)
+        self._docking.setHidden(bool(settings.get("InspectorInTasks")))
         self._draw_pin()
         self._dock: QtWidgets.QDockWidget | None = None
         #: Open in the dock, but stood aside for a task panel.
@@ -360,6 +361,8 @@ class PropertyInspector(QtWidgets.QFrame):
             self.open_at()
 
     def _enter_dock(self) -> None:
+        if settings.get("InspectorInTasks"):
+            return
         mw = cast(QtWidgets.QMainWindow, self.parentWidget()
                   if self._dock is None else self._dock.parentWidget())
         if self._dock is None:
@@ -411,6 +414,14 @@ class PropertyInspector(QtWidgets.QFrame):
             mw.removeDockWidget(dock)
         dock.deleteLater()
 
+    def follow_tasks_setting(self) -> None:
+        """Give way to the inspector in the Tasks panel, dock and all."""
+        in_tasks = bool(settings.get("InspectorInTasks"))
+        self._docking.setHidden(in_tasks)
+        if in_tasks:
+            self.close_inspector()
+            self.remove_dock()
+
     def _follow_task(self) -> None:
         """A docked inspector steps aside while a task panel is open."""
         if not self.docked or self._dock is None:
@@ -435,7 +446,10 @@ class PropertyInspector(QtWidgets.QFrame):
         """Open with its top-left at global (`left`, `top`).
 
         Docked, it opens in its dock, or once the task panel closes.
+        Never with `InspectorInTasks`: the Tasks panel holds it then.
         """
+        if settings.get("InspectorInTasks"):
+            return
         if self.docked and self._dock is None:
             self._enter_dock()
         self._follow_theme()
@@ -843,6 +857,13 @@ def follow_dock_setting() -> None:
             on = bool(settings.get("InspectorDocked"))
             if on != _inspector.docked:
                 _inspector.set_docked(on)
+
+
+def follow_tasks_setting() -> None:
+    """Close and undock an existing inspector while `InspectorInTasks`."""
+    if _inspector is not None:
+        with contextlib.suppress(RuntimeError):
+            _inspector.follow_tasks_setting()
 
 
 def toggle() -> None:
