@@ -248,7 +248,7 @@ class ViewResources:
         #: The setting AOEdgeBlend, and the composite's uniforms that
         #: hold it: changed in place, without a rebuild, so it can be
         #: tuned while watching.
-        self.edge_blend = 3.0
+        self.edge_blend = 2.25
         self.blends: list[Any] = []
 
     def set_edge_blend(self, value: float) -> None:

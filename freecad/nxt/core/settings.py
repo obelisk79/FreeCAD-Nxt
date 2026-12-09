@@ -95,14 +95,14 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     # (tools/ambient_occlusion.py); the choices are listed there.
     "AmbientOcclusion": True,
     "AOQuality": "medium",
-    "AOIntensity": 0.8,
+    "AOIntensity": 1.0,
     # Model units; 0 is automatic, from the size of the model.
     "AORadius": 0.0,
     # The automatic radius, as a percentage of the model's diagonal.
     "AOSpread": 14.0,
     # How far, in pixels, the edge of the lines' mask is blended into the
     # shading around it; 0 is a hard edge.
-    "AOEdgeBlend": 3.0,
+    "AOEdgeBlend": 2.25,
     "AOTemporal": True,
     # Troubleshooting: each, off, takes one part of the effect out, to
     # find the one that crashes FreeCAD on some systems.

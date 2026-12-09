@@ -67,7 +67,7 @@ class LookTests(unittest.TestCase):
 
     def test_defaults(self) -> None:
         look = ao.look(settings.get, 2.0)
-        self.assertEqual(look, ao_pipeline.Look("medium", 0.8, 2.0, True))
+        self.assertEqual(look, ao_pipeline.Look("medium", 1.0, 2.0, True))
         self.assertTrue(settings.DEFAULTS["AmbientOcclusion"])
 
     def test_unknown_quality_falls_back(self) -> None:
@@ -269,7 +269,7 @@ class ClosedViewTests(unittest.TestCase):
         self.frame.start()
         self.state.place(ao_pipeline.Effect(self.prepass, self.root),
                          self.parent,
-                         ao_pipeline.Look("medium", 0.8, 2.0, True),
+                         ao_pipeline.Look("medium", 1.0, 2.0, True),
                          types.SimpleNamespace(settle=lambda: None))
 
     def tearDown(self) -> None:
