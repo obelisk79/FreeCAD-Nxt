@@ -14,6 +14,7 @@ from ..app import services
 from ..app.i18n import on_change, translate
 from ..core import fc, log, settings
 from ..core.qt import QtCore, QtGui
+from ..core.shown import is_shown, set_shown
 from ..core.transaction import transaction
 from ..inspector import properties
 from ..tools import editing, visibility
@@ -537,13 +538,13 @@ class TreeBridge(QtCore.QObject):
         if doc is None:
             return
         obj = doc.getObject(name)
-        vo = getattr(obj, "ViewObject", None)
-        if vo is None:
+        if getattr(obj, "ViewObject", None) is None:
             return
         try:
             with transaction(doc, "Toggle visibility"):
-                vo.Visibility = not bool(vo.Visibility)
-                if vo.Visibility:
+                show = not is_shown(obj)
+                set_shown(obj, show)
+                if show:
                     self._show_alone(doc, [name])
         except Exception:
             log.error("visibility toggle failed for %s" % name)

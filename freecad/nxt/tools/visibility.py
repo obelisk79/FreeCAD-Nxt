@@ -19,6 +19,7 @@ import FreeCADGui as Gui
 from ..core import view3d
 from ..core.events import ApplicationEventFilter
 from ..core.qt import QtCore, QtGui, QtWidgets
+from ..core.shown import is_shown, set_shown
 from ..core.transaction import transaction
 
 BODY = "PartDesign::Body"
@@ -83,11 +84,6 @@ def _is(obj: Any, type_name: str) -> bool:
         return False
 
 
-def _shown(obj: Any) -> bool:
-    return bool(getattr(getattr(obj, "ViewObject", None), "Visibility",
-                        False))
-
-
 def _picked(doc: Any, top: Any, sub: str) -> Any:
     """The object one selection entry means.
 
@@ -129,19 +125,19 @@ def toggle(doc: Any, objects: list[Any],
     """Show or hide `objects` together, as one undo step.
 
     If any is shown all are hidden; `show_alone` runs after showing.
-    Only their own visibility changes, as clicking their eyes would.
+    Only their own visibility changes, as clicking their eyes would: in a
+    Link Group, the group's for them too.
     """
-    views = [(o, o.ViewObject) for o in objects
-             if getattr(o, "ViewObject", None) is not None]
-    if not views:
+    shown = [o for o in objects if getattr(o, "ViewObject", None) is not None]
+    if not shown:
         return
-    show = not any(bool(vo.Visibility) for _o, vo in views)
+    show = not any(is_shown(o) for o in shown)
     try:
         with transaction(doc, "Toggle visibility"):
-            for _obj, vo in views:
-                vo.Visibility = show
+            for obj in shown:
+                set_shown(obj, show)
             if show and show_alone is not None:
-                show_alone(doc, [o.Name for o, _vo in views])
+                show_alone(doc, [o.Name for o in shown])
     except Exception:
         App.Console.PrintError("Nxt: visibility toggle failed\n")
 

@@ -14,6 +14,7 @@ from typing import Any
 
 import FreeCAD as App
 
+from ..core.shown import is_shown
 from . import health
 
 #: A FreeCAD document object or document; FreeCAD ships no usable stubs.
@@ -453,9 +454,8 @@ class Snapshot:
             if _derived(obj, BODY_BASES):
                 bodies.append(name)
 
-            view = getattr(obj, "ViewObject", None)
-            if view is not None:
-                node.visible = bool(getattr(view, "Visibility", True))
+            if getattr(obj, "ViewObject", None) is not None:
+                node.visible = is_shown(obj)
 
             state = getattr(obj, "State", None) or ()   # a fresh list per read
             node.touched = "Touched" in state
