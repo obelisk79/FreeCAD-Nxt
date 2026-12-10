@@ -76,7 +76,9 @@ void main() {
     float vis = c.r;
     if (all(greaterThan(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) {
         vec4 h = texture2D(dt_hist, puv);
-        if (h.b > 0.5 && abs(h.g + pe.z) < dt_tolerance) {
+        // a history texel that is not a number (h.r != h.r) is dropped,
+        // or it would be carried along every frame after
+        if (h.b > 0.5 && h.r == h.r && abs(h.g + pe.z) < dt_tolerance) {
             count = min(h.b + 1.0, dt_maxCount);
             vis = mix(h.r, c.r, 1.0 / count);
         }

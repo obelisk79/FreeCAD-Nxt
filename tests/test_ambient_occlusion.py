@@ -394,7 +394,17 @@ class ShaderTests(unittest.TestCase):
             "edge_on": "%r, %r" % ao_pipeline.EDGE_ON_FADE}
         self.assertIn("smoothstep(0.05, 0.25, dot(n, V))", shader)
         self.assertNotIn("%(", shader)
-        self.assertNotIn("clamp(vis", shader)
+        self.assertIn("(vis == vis) ? clamp(vis, 0.0, DT_HALF_PI) : 1.0",
+                      shader)
+
+    def test_depth_pass_never_writes_a_nan_normal(self) -> None:
+        shader = ao_pipeline.DEPTH_FRAGMENT % {"opaque": "0.99",
+                                               "huge": "1e+30"}
+        self.assertNotIn("normalize(cross", shader)
+        self.assertIn("vec3(0.0, 0.0, 1.0)", shader)
+
+    def test_history_drops_what_is_not_a_number(self) -> None:
+        self.assertIn("h.r == h.r", ao_temporal.FRAGMENT)
 
     def test_composite_applies_the_intensity_curve(self) -> None:
         shader = ao_pipeline.COMPOSITE_FRAGMENT % {

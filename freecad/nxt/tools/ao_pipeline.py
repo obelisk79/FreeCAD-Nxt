@@ -83,6 +83,9 @@ POWER = 1.5
 #: and the blur cannot average across the silhouette, so the occlusion's
 #: noise would show as dots along curved outlines.
 EDGE_ON_FADE = (0.05, 0.25)
+#: Squared lengths beyond this are not finite in practice: a facet
+#: normal that long came from a broken derivative.
+FLOAT_HUGE = 1e30
 #: How far, in AO texels, the 4x4 blur moves the occlusion: its window
 #: runs -2..+1 to cover one 4x4 noise cell exactly, so it is centred
 #: half a texel low. The composite reads it back where it belongs.
@@ -161,7 +164,13 @@ varying vec3 dt_eye;
 varying float dt_alpha;
 void main() {
     if (dt_alpha < %(opaque)s) discard;
-    vec3 n = normalize(cross(dFdx(dt_eye), dFdy(dt_eye)));
+    // a pixel too small for its facet (a sharp tip, a needle-thin
+    // triangle) has no cross product: normalize() would give NaN, which
+    // the passes after spread and the history drags along as trails
+    vec3 c = cross(dFdx(dt_eye), dFdy(dt_eye));
+    float l2 = dot(c, c);
+    vec3 n = (l2 > 0.0 && l2 < %(huge)s) ? c * inversesqrt(l2)
+                                         : vec3(0.0, 0.0, 1.0);
     if (n.z < 0.0) n = -n;
     gl_FragColor = vec4(-dt_eye.z, n);  // a zero normal: background
 }
@@ -304,6 +313,10 @@ void main() {
     // face, and only its average over slices (blur, history) settles at
     // 1. Clamped here, the average fell below it and darkened flat faces.
     vis = mix(1.0, vis / float(DT_DIRS), smoothstep(%(edge_on)s, dot(n, V)));
+    // A slice's estimate tops out at pi / 2 (an open face seen at a
+    // slant), so that bound keeps the average whole; anything not a
+    // number (vis != vis) counts as unoccluded, never as black.
+    vis = (vis == vis) ? clamp(vis, 0.0, DT_HALF_PI) : 1.0;
     gl_FragColor = vec4(vis, c.r, 1.0, 1.0);
 }
 """
@@ -594,7 +607,8 @@ class Builder:
             self.depth_test(True), self.overriding(blend), camera,
             self.overriding(lines),
             self.program(DEPTH_VERTEX, DEPTH_FRAGMENT
-                         % {"opaque": repr(OPAQUE_ALPHA)}, []), scene)
+                         % {"opaque": repr(OPAQUE_ALPHA),
+                            "huge": repr(FLOAT_HUGE)}, []), scene)
         return self.texture(*size, coin.SoSceneTexture2.RGBA32F,
                             depth_scene)
 
