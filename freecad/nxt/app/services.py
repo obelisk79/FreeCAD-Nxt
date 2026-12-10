@@ -339,6 +339,9 @@ class Services(QtCore.QObject):
             self._occlusion.remove()
         except Exception:
             log.error("could not remove the ambient occlusion")
+        # a child of this object: without this it, its timers and its
+        # views' timers would live on with every switch off and on
+        self._occlusion.deleteLater()
         self._occlusion = None
 
     # -- sketch task panel -- #

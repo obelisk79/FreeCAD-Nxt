@@ -155,6 +155,28 @@ class DrawnTest(unittest.TestCase):
         self.drawn.of([root])
         self.assertEqual(self.searches, 2)
 
+    def test_copy_kept_when_only_a_shared_part_changed(self) -> None:
+        root = Separator(Shape(), Shape())
+        self.found[id(root)] = {(1,)}
+        first = self.drawn.of([root])[0]
+        root.node_id += 1               # a hovered face, say
+        self.assertIs(self.drawn.of([root])[0], first)
+
+    def test_copy_made_again_when_its_groups_changed(self) -> None:
+        root = Separator(Shape(), Shape())
+        self.found[id(root)] = {(1,)}
+        first = self.drawn.of([root])[0]
+        root.children.append(Shape())
+        root.node_id += 1
+        self.assertIsNot(self.drawn.of([root])[0], first)
+
+    def test_root_itself_left_out_draws_nothing(self) -> None:
+        root = Switch(Shape())          # the section view's quick fill
+        self.found[id(root)] = {()}
+        drawn = self.drawn.of([root])[0]
+        self.assertIsNot(drawn, root)
+        self.assertEqual(drawn.getNumChildren(), 0)
+
     def test_gone_root_forgotten(self) -> None:
         root = Separator(Shape())
         self.drawn.of([root])

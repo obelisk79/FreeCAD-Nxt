@@ -59,8 +59,9 @@ QUALITIES = ("low", "medium", "high")
 def display(mode: str, moving: bool) -> tuple[bool, int]:
     """Whether the effect shows, and at which level, for a camera state."""
     if moving and mode == PAUSE:
-        return False, 0
-    return True, 1 if moving and mode == REDUCE else 0
+        return False, ao_pipeline.CHOSEN
+    reduced = moving and mode == REDUCE
+    return True, ao_pipeline.REDUCED if reduced else ao_pipeline.CHOSEN
 
 
 def diagonal(box: tuple[float, ...] | None) -> float:
@@ -80,18 +81,17 @@ def auto_radius(length: float, spread: float) -> float:
     return float("%.1e" % radius) if radius > 0 else 0.0
 
 
-def look(get: Callable[[str], Any], radius: float) -> ao_pipeline.Look:
+def look(get: Callable[[str], Any]) -> ao_pipeline.Look:
     """The effect as the settings ask for it and this system can show."""
     quality = str(get("AOQuality"))
     line_px, point_px = ao_lines.widths()
     return ao_pipeline.Look(
         quality=quality if quality in QUALITIES else "medium",
-        intensity=float(get("AOIntensity")),
-        radius=radius,
         temporal=bool(get("AOTemporal")) and ao_temporal.available(),
         line_px=line_px, point_px=point_px,
         line_mask=bool(get("AOLineMask")),
-        shared_context=bool(get("AOSharedContext")))
+        shared_context=bool(get("AOSharedContext")),
+        interactive_level=str(get("AOWhileNavigating")) == REDUCE)
 
 
 def address(node: Any) -> int:
@@ -186,6 +186,10 @@ class Mirror:
         # Sealed: the model's changes reach the effect's textures only at
         # a frame's start (settle), never mid-frame (FramePass).
         self.group.enableNotify(False)
+        #: The selection root's child count when the roots were read:
+        #: the section view adds and removes roots of its own there,
+        #: without a document change.
+        self.count = -1
         #: The model roots and their node ids when last passed on.
         self.mark: tuple[tuple[int, int], ...] | None = None
         self.stale = True
@@ -194,16 +198,31 @@ class Mirror:
         #: Bumped by every change to the model: its lines move too.
         self.version = 0
         self._drawn = ao_scene.Drawn(coin, address)
+        #: The view providers' roots, and what the group draws of them:
+        #: kept here, as pivy's getChild costs about 0.1 ms a call.
+        self.roots: list[Any] = []
+        self.children: list[Any] = []
 
     def refresh(self, selection: Any) -> None:
-        roots = self._drawn.of(_model_roots(selection))
-        current = [self.group.getChild(i)
-                   for i in range(self.group.getNumChildren())]
-        if [address(n) for n in current] != [address(n) for n in roots]:
-            self.group.removeAllChildren()
-            for node in roots:
-                self.group.addChild(node)
+        self.count = selection.getNumChildren()
+        self.roots = _model_roots(selection)
+        self.recheck()
         self.stale = False
+
+    def recheck(self) -> None:
+        """Search again the roots that changed since they were searched.
+
+        A view provider can build its Origin markers after the document
+        signals that made the mirror stale: drawn by the passes, they
+        flip their scale every frame and the view redraws without end.
+        """
+        drawn = self._drawn.of(self.roots)
+        kept = [address(n) for n in self.children]
+        if [address(n) for n in drawn] != kept:
+            self.group.removeAllChildren()
+            for node in drawn:
+                self.group.addChild(node)
+            self.children = drawn
 
     def settle(self) -> None:
         """Pass the model's changes on to the textures, if it changed.
@@ -211,8 +230,7 @@ class Mirror:
         A root's node id changes with any change beneath it.
         """
         mark = tuple((address(child), child.getNodeId())
-                     for child in (self.group.getChild(i) for i in range(
-                         self.group.getNumChildren())))
+                     for child in self.children)
         if mark == self.mark:
             return
         self.mark = mark
@@ -237,6 +255,8 @@ class Mirror:
         self.group.removeAllChildren()
         self.group.unref()
         self._drawn.clear()
+        self.roots = []
+        self.children = []
 
 
 class ViewResources:
@@ -245,18 +265,32 @@ class ViewResources:
     def __init__(self) -> None:
         self.accumulators: dict[str, ao_temporal.Accumulator] = {}
         self._lines: ao_lines.LineMask | None = None
-        #: The setting AOEdgeBlend, and the composite's uniforms that
-        #: hold it: changed in place, without a rebuild, so it can be
-        #: tuned while watching.
-        self.edge_blend = 2.25
-        self.blends: list[Any] = []
+        #: The live uniforms' values (ao_pipeline.RADIUS...), and the
+        #: shader parameters of the current build that hold them.
+        self.values: dict[str, float] = {}
+        self.uniforms: dict[str, list[Any]] = {}
 
-    def set_edge_blend(self, value: float) -> None:
-        if value == self.edge_blend:
-            return
-        self.edge_blend = value
-        for blend in self.blends:
-            blend.value = value
+    def live(self, parameter: Any) -> Any:
+        """Have `parameter` follow its uniform's later values."""
+        name = parameter.name.getValue().getString()
+        self.uniforms.setdefault(name, []).append(parameter)
+        return parameter
+
+    def set(self, name: str, value: float) -> bool:
+        """Change a live uniform in place; whether it changed."""
+        if self.values.get(name) == value:
+            return False
+        self.values[name] = value
+        for parameter in self.uniforms.get(name, ()):
+            parameter.value = value
+        return True
+
+    def set_radius(self, value: float) -> None:
+        """The radius, and the histories shaded with the old one gone."""
+        if self.set(ao_pipeline.RADIUS, value):
+            for accumulator in self.accumulators.values():
+                accumulator.set_radius(value)
+            self.reset()
 
     @property
     def lines(self) -> ao_lines.LineMask:
@@ -308,13 +342,12 @@ class ViewState:
         self.sensor.attach(camera)
 
     def _camera_changed(self, data: Any, sensor: Any) -> None:
+        if str(settings.get("AOWhileNavigating")) == KEEP:
+            return
         pose = _pose(sensor.getAttachedNode())
         if pose == self.pose:
             return
         self.pose = pose
-        mode = str(settings.get("AOWhileNavigating"))
-        if mode == KEEP:
-            return
         self.resume.start(int(settings.get("AOResumeDelay")))
         if not self.moving:
             self.moving = True
@@ -529,8 +562,12 @@ class AmbientOcclusion(QtCore.QObject):
         mirror = self.mirrors.get(doc.Name)
         if mirror is None:
             mirror = self.mirrors[doc.Name] = Mirror()
+        if selection.getNumChildren() != mirror.count:
+            self.stale(doc.Name)
         if mirror.stale:
             mirror.refresh(selection)
+        elif not any(state.moving for state in self.views.values()):
+            mirror.recheck()
         state = self.views.get(key)
         if state is not None and state.root is not None and address(
                 state.parent) != address(parent):
@@ -551,16 +588,20 @@ class AmbientOcclusion(QtCore.QObject):
         if radius <= 0 or width < ao_pipeline.MIN_TEXTURE:
             state.take_down()
             return
-        wanted = look(settings.get, radius)
+        wanted = look(settings.get)
         lines = state.resources.lines
         lines.use(wanted.line_mask, wanted.shared_context)
         lines.refresh(mirror.version)
-        state.resources.set_edge_blend(float(settings.get("AOEdgeBlend")))
+        resources = state.resources
+        resources.set_radius(radius)
+        resources.set(ao_pipeline.INTENSITY,
+                      float(settings.get("AOIntensity")))
+        resources.set(ao_pipeline.EDGE_BLEND,
+                      float(settings.get("AOEdgeBlend")))
         signed = ao_pipeline.signature(width, height, address(camera),
                                        address(mirror.group),
                                        address(lines.node), wanted)
-        if (state.root is not None
-                and ao_pipeline.current_signature(state.root) == signed):
+        if state.effect is not None and state.effect.signed == signed:
             return
         mask_key = (address(camera), address(mirror.group), wanted)
         state.place(ao_pipeline.build(width, height, camera, mirror.group,

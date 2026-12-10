@@ -66,13 +66,13 @@ class LookTests(unittest.TestCase):
         ao_temporal.available = self.saved  # type: ignore[assignment]
 
     def test_defaults(self) -> None:
-        look = ao.look(settings.get, 2.0)
-        self.assertEqual(look, ao_pipeline.Look("medium", 1.0, 2.0, True))
+        look = ao.look(settings.get)
+        self.assertEqual(look, ao_pipeline.Look("medium", True))
         self.assertTrue(settings.DEFAULTS["AmbientOcclusion"])
 
     def test_unknown_quality_falls_back(self) -> None:
         STORE["AOQuality"] = "ultra"
-        self.assertEqual(ao.look(settings.get, 1.0).quality, "medium")
+        self.assertEqual(ao.look(settings.get).quality, "medium")
 
     def test_every_quality_has_passes(self) -> None:
         for quality in (*ao.QUALITIES, ao_pipeline.INTERACTIVE):
@@ -85,22 +85,64 @@ class LookTests(unittest.TestCase):
             self.assertLess(t_dirs * t_steps, dirs * steps, level)
             self.assertEqual(t_scales, scales, level)
 
+    def test_interactive_level_only_when_navigation_reduces(self) -> None:
+        for mode in ao.NAVIGATION:
+            STORE["AOWhileNavigating"] = mode
+            self.assertEqual(ao.look(settings.get).interactive_level,
+                             mode == ao.REDUCE, mode)
+
     def test_temporal_failure_falls_back(self) -> None:
         ao_temporal.available = self.saved  # type: ignore[assignment]
         self.addCleanup(setattr, ao_temporal, "failed", False)
         ao_temporal.failed = True
-        self.assertFalse(ao.look(settings.get, 1.0).temporal)
+        self.assertFalse(ao.look(settings.get).temporal)
 
     def test_temporal_needs_raw_gl(self) -> None:
         ao_temporal.available = lambda: False  # type: ignore[assignment]
-        self.assertFalse(ao.look(settings.get, 1.0).temporal)
+        self.assertFalse(ao.look(settings.get).temporal)
+
+    def test_a_built_effect_keeps_its_signature(self) -> None:
+        signed = ao_pipeline.signature(10, 10, 1, 2, 3,
+                                       ao.look(settings.get))
+        effect = ao_pipeline.Effect(object(), object(), signed)
+        self.assertEqual(effect.signed, signed)
 
     def test_a_new_look_is_a_new_signature(self) -> None:
-        a = ao.look(settings.get, 1.0)
-        STORE["AOIntensity"] = 2.0
-        b = ao.look(settings.get, 1.0)
+        a = ao.look(settings.get)
+        STORE["AOQuality"] = "high"
+        b = ao.look(settings.get)
         self.assertNotEqual(ao_pipeline.signature(10, 10, 1, 2, 3, a),
                             ao_pipeline.signature(10, 10, 1, 2, 3, b))
+
+    def test_live_settings_do_not_rebuild(self) -> None:
+        a = ao.look(settings.get)
+        STORE.update(AOIntensity=3.0, AORadius=50.0, AOEdgeBlend=1.0)
+        self.assertEqual(ao.look(settings.get), a)
+
+    def test_live_uniforms_change_in_place(self) -> None:
+        class Parameter:
+            def __init__(self, name: str) -> None:
+                self.name = types.SimpleNamespace(getValue=lambda: (
+                    types.SimpleNamespace(getString=lambda: name)))
+                self.value = 0.0
+
+        resources = ao.ViewResources()
+        built = [resources.live(Parameter(ao_pipeline.INTENSITY))
+                 for _ in range(2)]
+        self.assertTrue(resources.set(ao_pipeline.INTENSITY, 2.0))
+        self.assertFalse(resources.set(ao_pipeline.INTENSITY, 2.0))
+        self.assertEqual([p.value for p in built], [2.0, 2.0])
+
+    def test_a_new_radius_restarts_the_histories(self) -> None:
+        resources = ao.ViewResources()
+        calls = []
+        accumulator = types.SimpleNamespace(
+            set_radius=lambda r: calls.append(("radius", r)),
+            reset=lambda: calls.append(("reset",)))
+        resources.accumulators["medium"] = accumulator  # type: ignore
+        resources.set_radius(4.0)
+        resources.set_radius(4.0)
+        self.assertEqual(calls, [("radius", 4.0), ("reset",)])
 
 
 class SizeTests(unittest.TestCase):
@@ -269,7 +311,7 @@ class ClosedViewTests(unittest.TestCase):
         self.frame.start()
         self.state.place(ao_pipeline.Effect(self.prepass, self.root),
                          self.parent,
-                         ao_pipeline.Look("medium", 1.0, 2.0, True),
+                         ao_pipeline.Look("medium", True),
                          types.SimpleNamespace(settle=lambda: None))
 
     def tearDown(self) -> None:
@@ -348,10 +390,27 @@ class ShaderTests(unittest.TestCase):
 
     def test_occlusion_shader_is_filled_in(self) -> None:
         shader = ao_pipeline.GTAO_FRAGMENT % {
-            "dirs": 2, "steps": 3, "max_radius": "0.2", "power": "1.5",
+            "dirs": 2, "steps": 3, "max_radius": "0.2",
             "edge_on": "%r, %r" % ao_pipeline.EDGE_ON_FADE}
         self.assertIn("smoothstep(0.05, 0.25, dot(n, V))", shader)
         self.assertNotIn("%(", shader)
+        self.assertNotIn("clamp(vis", shader)
+
+    def test_composite_applies_the_intensity_curve(self) -> None:
+        shader = ao_pipeline.COMPOSITE_FRAGMENT % {
+            "power": "1.5", "raster": "1.0", "epsilon": "0.0001",
+            "blur_shift": "0.5"}
+        self.assertIn("pow(vis, max(dt_intensity, 0.0) * 1.5)", shader)
+        self.assertNotIn("%(", shader)
+
+    def test_line_mask_tolerance_follows_the_face_not_the_model(self) -> None:
+        shader = ao_pipeline.COMPOSITE_FRAGMENT % {
+            "power": "1.5", "raster": "1.0", "epsilon": "0.0001",
+            "blur_shift": "0.5"}
+        self.assertNotIn("dt_maskTolerance", shader)
+        self.assertIn("slope(duv, z) * reach + abs(z) * 0.0001", shader)
+        self.assertIn("m.r / max(m.a, 1e-6)", shader)
+        self.assertIn("dt_aoSize - 0.5 + 0.5", shader)
 
 
 class PyOpenGLTests(unittest.TestCase):

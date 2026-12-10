@@ -251,6 +251,9 @@ class QuickFill:
     def __init__(self) -> None:
         from pivy import coin
         self.switch = coin.SoSwitch()
+        # Its GL callbacks would corrupt the ambient occlusion's depth
+        # pass, which leaves it out by this name (ao_scene.LEFT_OUT_NAMES).
+        self.switch.setName("NxtSectionFill")
         self.root = coin.SoSeparator()
         # Never culled or cached: a box wholly on the clipped side would
         # skip the stencil set-up and leave the fill everywhere.

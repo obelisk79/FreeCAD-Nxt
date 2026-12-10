@@ -150,7 +150,7 @@ class Accumulator:
     def attach(self, width: int, height: int, frame: Any,
                radius: float) -> Any:
         """Serve a newly built pipeline; the node to place in it."""
-        self.tolerance = TOLERANCE_OF_RADIUS * radius
+        self.set_radius(radius)
         if (width, height) != (self.width, self.height):
             self.width, self.height = width, height
             self.previous = None
@@ -160,6 +160,9 @@ class Accumulator:
         self.frame = frame
         frame.ref()
         return self.node
+
+    def set_radius(self, radius: float) -> None:
+        self.tolerance = TOLERANCE_OF_RADIUS * radius
 
     def reset(self) -> None:
         """Forget the history: the model changed under a still camera.

@@ -10,7 +10,9 @@ ground truth AO (Jimenez et al. 2016):
    arc between them integrated exactly;
 3. blur: depth-aware 4x4 at AO resolution, averaging away the 4x4
    interleaved noise of the occlusion pass;
-4. composite: depth-aware upsample, blended black over the picture,
+4. composite: depth-aware upsample, the intensity's curve applied (only
+   now: the passes before it average linear visibility), blended black
+   over the picture,
    after the temporal filter (ao_temporal.py) where it runs; the model's
    lines and points (ao_lines.py), drawn into a mask of their own, are
    left undarkened.
@@ -44,9 +46,14 @@ ROOT_NAME = "NxtAmbientOcclusion"
 PREPASS_NAME = ROOT_NAME + "Prepass"
 #: On/off, flipped while the camera moves when the AO pauses then.
 SWITCH_NAME = ROOT_NAME + "Switch"
-#: Child 0 is the chosen quality, child 1 the Interactive level.
+#: Its children: the chosen quality, then the Interactive level.
 LEVEL_NAME = ROOT_NAME + "Level"
-INFO_NAME = ROOT_NAME + "Info"
+CHOSEN, REDUCED = 0, 1
+#: Uniforms the view's resources change in place, without a rebuild, so
+#: their settings can be tuned while watching (ViewResources.set).
+RADIUS = "dt_radius"
+INTENSITY = "dt_intensity"
+EDGE_BLEND = "dt_maskBlend"
 
 #: Quality -> (slices, steps per side, depth scale, AO scale); each AO
 #: pixel reads 2 * slices * steps depths.
@@ -76,6 +83,10 @@ POWER = 1.5
 #: and the blur cannot average across the silhouette, so the occlusion's
 #: noise would show as dots along curved outlines.
 EDGE_ON_FADE = (0.05, 0.25)
+#: How far, in AO texels, the 4x4 blur moves the occlusion: its window
+#: runs -2..+1 to cover one 4x4 noise cell exactly, so it is centred
+#: half a texel low. The composite reads it back where it belongs.
+BLUR_SHIFT = 0.5
 #: Scene texture sizes are 16 bit.
 MAX_TEXTURE = 8192
 MIN_TEXTURE = 8
@@ -91,19 +102,24 @@ OPAQUE_ALPHA = 0.99
 GL_ALL_ATTRIB_BITS = 0x000FFFFF
 GL_MODELVIEW = 0x1700
 GL_PROJECTION = 0x1701
-#: How much nearer than the face under it a picked edge or vertex may be
-#: and still count as seen, as a fraction of the radius: an edge lies on
-#: its faces, a hidden one far behind the face in front.
-MASK_TOLERANCE_OF_RADIUS = 0.05
+#: How far behind the face under it an edge or vertex may lie and still
+#: count as seen: the face's own depth change across the mask's tent,
+#: plus MASK_RASTER_TEXELS for rasterization, plus this share of the
+#: depth for float precision. A tolerance in model units (a share of the
+#: radius) let edges behind thin walls, panels and frames show through.
+MASK_DEPTH_EPSILON = 1e-4
+MASK_RASTER_TEXELS = 1.0
 
 
 @dataclass(frozen=True)
 class Look:
-    """What the effect looks like; a new one means a rebuild."""
+    """What the effect's node trees are built for; a new one, a rebuild.
+
+    The radius, intensity and edge blend are not here: they are live
+    uniforms (RADIUS, INTENSITY, EDGE_BLEND).
+    """
 
     quality: str
-    intensity: float
-    radius: float
     temporal: bool
     #: FreeCAD's line width and point size, plus a margin, in pixels.
     line_px: float = 2.0
@@ -113,6 +129,10 @@ class Look:
     #: the prepass's render action sharing the view's GL cache context.
     line_mask: bool = True
     shared_context: bool = True
+    #: Whether the cheaper Interactive level is built, to show while the
+    #: camera moves (AOWhileNavigating "reduce"); otherwise it would only
+    #: hold textures that are never drawn.
+    interactive_level: bool = False
 
 
 DEPTH_VERTEX = """#version 120
@@ -192,7 +212,6 @@ uniform sampler2D dt_depthTex;
 uniform vec2 dt_texel;
 uniform vec2 dt_size;
 uniform float dt_radius;
-uniform float dt_intensity;
 uniform float dt_frame;
 varying vec2 dt_uv;
 
@@ -281,10 +300,11 @@ void main() {
         float arc1 = (cosN + 2.0 * h1 * sinN - cos(2.0 * h1 - nAng)) * 0.25;
         vis += projLen * (arc0 + arc1);
     }
-    vis = clamp(vis / float(DT_DIRS), 0.0, 1.0);
-    vis = mix(1.0, vis, smoothstep(%(edge_on)s, dot(n, V)));
-    float visibility = pow(vis, max(dt_intensity, 0.0) * %(power)s);
-    gl_FragColor = vec4(visibility, c.r, 1.0, 1.0);
+    // Unclamped and linear: one slice's estimate overshoots 1 on an open
+    // face, and only its average over slices (blur, history) settles at
+    // 1. Clamped here, the average fell below it and darkened flat faces.
+    vis = mix(1.0, vis / float(DT_DIRS), smoothstep(%(edge_on)s, dot(n, V)));
+    gl_FragColor = vec4(vis, c.r, 1.0, 1.0);
 }
 """
 
@@ -321,14 +341,29 @@ uniform vec2 dt_aoSize;
 uniform vec2 dt_depthSize;
 uniform vec2 dt_maskSize;
 uniform float dt_radius;
-uniform float dt_maskTolerance;
+uniform float dt_intensity;
 uniform float dt_maskBlend;    // tent spacing, in mask texels
 varying vec2 dt_uv;
 
-// 1 where a seen line or point covers the mask texel at `uv`
-float line(vec2 uv, float z) {
+// 1 where a seen line or point covers the mask at `uv`. The tent reads
+// between texels, where the filter mixes a line with empty texels
+// (r = a = 0): r alone then reads nearer than the line, and hidden lines
+// showed through faces; r / a is the line's own depth again.
+float line(vec2 uv, float z, float tolerance) {
     vec4 m = texel(dt_maskTex, uv);
-    return step(0.5, m.a) * step(m.r, z + dt_maskTolerance);
+    float depth = m.r / max(m.a, 1e-6);
+    return step(0.5, m.a) * step(depth, z + tolerance);
+}
+
+// The face's depth change per depth texel: on each axis the smaller of
+// the two sides, so a silhouette beside the texel does not count.
+float slope(vec2 duv, float z) {
+    vec2 t = 1.0 / dt_depthSize;
+    float sx = min(abs(texel(dt_depthTex, duv + vec2(t.x, 0.0)).r - z),
+                   abs(texel(dt_depthTex, duv - vec2(t.x, 0.0)).r - z));
+    float sy = min(abs(texel(dt_depthTex, duv + vec2(0.0, t.y)).r - z),
+                   abs(texel(dt_depthTex, duv - vec2(0.0, t.y)).r - z));
+    return max(sx, sy);
 }
 
 void main() {
@@ -336,6 +371,10 @@ void main() {
     vec4 d = texel(dt_depthTex, duv);
     if (dot(d.gba, d.gba) < 0.5) discard;
     float z = d.r;
+    float reach = (dt_maskBlend + %(raster)s)
+                  * max(dt_depthSize.x / dt_maskSize.x,
+                        dt_depthSize.y / dt_maskSize.y);
+    float tolerance = slope(duv, z) * reach + abs(z) * %(epsilon)s;
     // a 3x3 tent over the mask (centre 1/4, sides 1/8, corners 1/16):
     // a soft edge in place of a hard, aliased one, which left jaggies
     // and a rim of unshaded face beside antialiased lines
@@ -346,11 +385,13 @@ void main() {
         for (int y = -1; y <= 1; y++) {
             float w = (2.0 - abs(float(x))) * (2.0 - abs(float(y))) / 16.0;
             covered += w * line(muv + vec2(float(x), float(y)) * mt
-                                    * dt_maskBlend, z);
+                                    * dt_maskBlend, z, tolerance);
         }
     }
     if (covered > 0.99) discard;
-    vec2 p = dt_uv * dt_aoSize - 0.5;
+    // the 4x4 blur centres each texel's average half a texel low (its
+    // window runs -2..+1), so the AO is read half a texel on
+    vec2 p = dt_uv * dt_aoSize - 0.5 + %(blur_shift)s;
     vec2 base = floor(p);
     vec2 f = p - base;
     vec2 half_texel = 0.5 / dt_aoSize;
@@ -375,7 +416,9 @@ void main() {
     float dither = fract(52.9829189 * fract(dot(gl_FragCoord.xy,
                                                vec2(0.06711056,
                                                     0.00583715))));
-    float darkness = (1.0 - sum / max(weight, 1e-6)) * (1.0 - covered);
+    float vis = clamp(sum / max(weight, 1e-6), 0.0, 1.0);
+    float visibility = pow(vis, max(dt_intensity, 0.0) * %(power)s);
+    float darkness = (1.0 - visibility) * (1.0 - covered);
     gl_FragColor = vec4(0.0, 0.0, 0.0,
                         clamp(darkness + (dither - 0.5) / 255.0, 0.0, 1.0));
 }
@@ -389,17 +432,13 @@ def texture_size(width: int, height: int, scale: float) -> tuple[int, int]:
             max(int(height * shrink), MIN_TEXTURE))
 
 
+Signature = tuple[int, int, int, int, int, Look]
+
+
 def signature(width: int, height: int, camera: int, scene: int,
-              mask: int, look: Look) -> str:
+              mask: int, look: Look) -> Signature:
     """Everything the node tree depends on: a new one, a rebuild."""
-    return "%dx%d|%x|%x|%x|%s" % (width, height, camera, scene, mask,
-                                  look)
-
-
-def current_signature(root: Any) -> str | None:
-    """The signature the effect under `root` was built with."""
-    info = find(root, INFO_NAME)
-    return info.string.getValue().getString() if info is not None else None
+    return width, height, camera, scene, mask, look
 
 
 def find(group: Any, name: str) -> Any:
@@ -623,10 +662,22 @@ class Effect:
     prepass: Any
     #: Placed right after the view's selection root.
     composite: Any
+    #: What it was built for (signature).
+    signed: tuple[Any, ...] = ()
+
+
+def _mask(make: Builder, width: int, height: int, camera: Any,
+          scene: Any, mask_key: tuple[Any, ...], look: Look,
+          resources: Any) -> tuple[Any, tuple[int, int]]:
+    """The lines' mask texture, and its size: one for every level."""
+    size = texture_size(width, height, 1.0)
+    lines = resources.lines.follow(
+        mask_key, size, lambda: [camera, *make.mask_state(look), scene])
+    return make.mask_pass(size, lines, camera, scene), size
 
 
 def _pipeline(make: Builder, width: int, height: int, camera: Any,
-              scene: Any, mask_key: tuple[Any, ...], look: Look,
+              scene: Any, mask: tuple[Any, tuple[int, int]], look: Look,
               level: str, resources: Any) -> tuple[Any, Any]:
     """The passes of one quality level: (prepass, composite)."""
     # Full floats throughout: (visibility, eye depth) in half floats kept
@@ -634,6 +685,7 @@ def _pipeline(make: Builder, width: int, height: int, camera: Any,
     # history then weighed neighbours unevenly: grainy shading, worse on
     # some GPUs than others.
     float_rgba = make.coin.SoSceneTexture2.RGBA32F
+    values, live = resources.values, resources.live
     budget = TEMPORAL_QUALITY if look.temporal else QUALITY
     dirs, steps, depth_scale, ao_scale = budget[level]
     depth_size = texture_size(width, height, depth_scale)
@@ -646,7 +698,6 @@ def _pipeline(make: Builder, width: int, height: int, camera: Any,
     frame = make.scalar("dt_frame", 0.0)
     occlusion = GTAO_FRAGMENT % {"dirs": dirs, "steps": steps,
                                  "max_radius": repr(MAX_SCREEN_RADIUS),
-                                 "power": repr(POWER),
                                  "edge_on": "%r, %r" % EDGE_ON_FADE}
     ao_scene = make.group(
         make.separator(), camera, make.unit(0), depth_tex,
@@ -655,8 +706,7 @@ def _pipeline(make: Builder, width: int, height: int, camera: Any,
                      [make.sampler("dt_depthTex", 0),
                       make.vec2("dt_texel", 1.0 / dw, 1.0 / dh),
                       make.vec2("dt_size", dw, dh),
-                      make.scalar("dt_radius", look.radius),
-                      make.scalar("dt_intensity", look.intensity),
+                      live(make.scalar(RADIUS, values[RADIUS])),
                       frame]),
         make.quad())
     ao_tex = make.texture(aw, ah, float_rgba, ao_scene)
@@ -666,17 +716,11 @@ def _pipeline(make: Builder, width: int, height: int, camera: Any,
         make.program(QUAD_VERTEX, BLUR_FRAGMENT,
                      [make.sampler("dt_aoTex", 0),
                       make.vec2("dt_aoTexel", 1.0 / aw, 1.0 / ah),
-                      make.scalar("dt_radius", look.radius)]),
+                      live(make.scalar(RADIUS, values[RADIUS]))]),
         make.quad())
     blur_tex = make.texture(aw, ah, float_rgba, blur_scene)
 
-    mask_size = texture_size(width, height, 1.0)
-    blend = make.scalar("dt_maskBlend", resources.edge_blend)
-    resources.blends.append(blend)
-    lines = resources.lines.follow(
-        mask_key, mask_size,
-        lambda: [camera, *make.mask_state(look), scene])
-    mask_tex = make.mask_pass(mask_size, lines, camera, scene)
+    mask_tex, mask_size = mask
 
     # each texture renders here if its scene changed; the composite then
     # finds them up to date and only binds them
@@ -688,43 +732,44 @@ def _pipeline(make: Builder, width: int, height: int, camera: Any,
                make.unit(0), blur_tex)
     accumulator = resources.accumulator(level) if look.temporal else None
     if accumulator is not None:
-        body.addChild(accumulator.attach(aw, ah, frame, look.radius))
+        body.addChild(accumulator.attach(aw, ah, frame, values[RADIUS]))
     composite = make.group(
         body, make.depth_test(False),
-        make.program(QUAD_VERTEX, COMPOSITE_FRAGMENT,
+        make.program(QUAD_VERTEX,
+                     COMPOSITE_FRAGMENT % {
+                         "power": repr(POWER),
+                         "blur_shift": repr(BLUR_SHIFT),
+                         "raster": repr(MASK_RASTER_TEXELS),
+                         "epsilon": repr(MASK_DEPTH_EPSILON)},
                      [make.sampler("dt_aoTex", 0),
                       make.sampler("dt_depthTex", 1),
                       make.sampler("dt_maskTex", 2),
                       make.vec2("dt_aoSize", aw, ah),
                       make.vec2("dt_depthSize", dw, dh),
                       make.vec2("dt_maskSize", *mask_size),
-                      make.scalar("dt_radius", look.radius),
-                      make.scalar("dt_maskTolerance",
-                                  MASK_TOLERANCE_OF_RADIUS * look.radius),
-                      blend]),
+                      live(make.scalar(RADIUS, values[RADIUS])),
+                      live(make.scalar(INTENSITY, values[INTENSITY])),
+                      live(make.scalar(EDGE_BLEND, values[EDGE_BLEND]))]),
         make.framed_quad())
     return prepass, composite
 
 
-def _levels(make: Builder, root: Any, signed: str) -> Any:
-    """Give `root` the info, on/off switch and level switch; the latter."""
+def _levels(make: Builder, root: Any) -> Any:
+    """Give `root` the on/off switch and level switch; the latter."""
     coin = make.coin
-    info = coin.SoInfo()
-    info.setName(INFO_NAME)
-    info.string = signed
     switch = coin.SoSwitch()
     switch.setName(SWITCH_NAME)
     switch.whichChild = coin.SO_SWITCH_ALL
     levels = coin.SoSwitch()
     levels.setName(LEVEL_NAME)
-    levels.whichChild = 0
-    make.group(root, info, make.group(switch, levels))
+    levels.whichChild = CHOSEN
+    make.group(root, make.group(switch, levels))
     return levels
 
 
 def build(width: int, height: int, camera: Any, scene: Any,
           mask_key: tuple[Any, ...], look: Look, resources: Any,
-          signed: str) -> Effect:
+          signed: Signature) -> Effect:
     """The effect's two node trees.
 
     `mask_key` changes when the model's lines must be searched again;
@@ -732,7 +777,7 @@ def build(width: int, height: int, camera: Any, scene: Any,
     """
     make = Builder()
     coin = make.coin
-    resources.blends.clear()
+    resources.uniforms.clear()
     # Inside an annotation, the passes render while Coin replays delayed
     # paths: an annotation in the model then draws in place, into the
     # texture, instead of queueing a path for after the prepass.
@@ -743,17 +788,22 @@ def build(width: int, height: int, camera: Any, scene: Any,
     for root in (prepass, composite):
         root.renderCulling = coin.SoSeparator.OFF
         root.pickCulling = coin.SoSeparator.OFF
-    early = _levels(make, prepass, signed)
-    late = _levels(make, composite, signed)
-    chosen = _pipeline(make, width, height, camera, scene, mask_key, look,
+    early = _levels(make, prepass)
+    late = _levels(make, composite)
+    mask = _mask(make, width, height, camera, scene, mask_key, look,
+                 resources)
+    chosen = _pipeline(make, width, height, camera, scene, mask, look,
                        look.quality, resources)
-    reduced = chosen if look.quality == INTERACTIVE else _pipeline(
-        make, width, height, camera, scene, mask_key, look, INTERACTIVE,
-        resources)
+    # without its own Interactive level, child 1 repeats the chosen one,
+    # so a switch to it before the rebuild still shows the effect
+    reduced = (_pipeline(make, width, height, camera, scene, mask, look,
+                         INTERACTIVE, resources)
+               if look.interactive_level and look.quality != INTERACTIVE
+               else chosen)
     for passes in (chosen, reduced):
         early.addChild(passes[0])
         late.addChild(passes[1])
-    return Effect(prepass, composite)
+    return Effect(prepass, composite, signed)
 
 
 class FramePass:
