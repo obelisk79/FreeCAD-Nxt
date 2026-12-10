@@ -39,10 +39,18 @@ NOT_MODEL_TYPES = frozenset({"EventCallback", "TransformSeparator",
 OBJECT_GROUP = "ObjectGroup"
 #: What a view's size, camera and model are checked for, in ms.
 POLL_MS = 400
+#: Polls after a document change in which the model is searched again
+#: for what the passes leave out: view providers can build their Origin
+#: markers a little after the signal. Never on every poll: navigating
+#: changes the markers' node ids, and each search costs pivy calls
+#: enough to freeze the view for a second on a few bodies.
+RECHECK_POLLS = 3
 #: The setting AOSpread is a percentage of the model's diagonal.
 PERCENT = 100.0
 #: Properties whose change moves the model's bounding box.
-GEOMETRY_PROPERTIES = frozenset({"Shape", "Placement", "Visibility", "Mesh",
+VISIBILITY = "Visibility"
+DISPLAY_MODE = "DisplayMode"
+GEOMETRY_PROPERTIES = frozenset({"Shape", "Placement", VISIBILITY, "Mesh",
                                  "Points"})
 #: Camera fields that navigation changes; clipping planes are refitted
 #: by FreeCAD on model edits and do not count.
@@ -197,6 +205,8 @@ class Mirror:
         self.diagonal: float | None = None
         #: Bumped by every change to the model: its lines move too.
         self.version = 0
+        #: Polls left in which to search the roots again (RECHECK_POLLS).
+        self.recheck_due = 0
         self._drawn = ao_scene.Drawn(coin, address)
         #: The view providers' roots, and what the group draws of them:
         #: kept here, as pivy's getChild costs about 0.1 ms a call.
@@ -224,19 +234,20 @@ class Mirror:
                 self.group.addChild(node)
             self.children = drawn
 
-    def settle(self) -> None:
-        """Pass the model's changes on to the textures, if it changed.
+    def settle(self) -> bool:
+        """Pass the model's changes on to the textures; whether it changed.
 
         A root's node id changes with any change beneath it.
         """
         mark = tuple((address(child), child.getNodeId())
                      for child in self.children)
         if mark == self.mark:
-            return
+            return False
         self.mark = mark
         self.group.enableNotify(True)
         self.group.touch()
         self.group.enableNotify(False)
+        return True
 
     def measured_diagonal(self, view: Any) -> float:
         if self.diagonal is None:
@@ -385,7 +396,13 @@ class ViewState:
         if self.frame is None:
             self.frame = ao_pipeline.FramePass()
         self.frame.shared = look.shared_context
-        self.frame.before = mirror.settle
+        resources = self.resources
+
+        def before() -> None:
+            if mirror.settle():
+                resources.lines.node.touch()    # the mask redraws them
+
+        self.frame.before = before
         effect.composite.ref()
         parent.addChild(effect.composite)
         parent.insertChild(self.frame.node, 0)
@@ -434,7 +451,8 @@ class _Observer:
 
     def slotChangedObject(self, obj: Any, prop: str) -> None:  # noqa: N802
         if prop in GEOMETRY_PROPERTIES:
-            self.owner.moved(obj.Document.Name)
+            self.owner.moved(obj.Document.Name,
+                             recheck=prop == VISIBILITY)
 
     def slotUndoDocument(self, doc: Any) -> None:  # noqa: N802
         self.owner.stale(doc.Name)
@@ -462,6 +480,13 @@ class _EditObserver:
     def slotResetEdit(self, _view_provider: Any) -> None:  # noqa: N802
         if not settings.get("AOInSketchEdit"):
             self.owner.sync()
+
+    def slotChangedObject(self, view_provider: Any,  # noqa: N802
+                          prop: str) -> None:
+        # the lines' mask holds the shown display mode's lines only
+        if prop == DISPLAY_MODE:
+            with contextlib.suppress(Exception):
+                self.owner.moved(view_provider.Object.Document.Name)
 
 
 class AmbientOcclusion(QtCore.QObject):
@@ -507,13 +532,17 @@ class AmbientOcclusion(QtCore.QObject):
             mirror.stale = True
             mirror.diagonal = None
             mirror.version += 1
+            mirror.recheck_due = RECHECK_POLLS
         self.redraw(doc_name)
 
-    def moved(self, doc_name: str) -> None:
+    def moved(self, doc_name: str, recheck: bool = False) -> None:
+        """The model changed in place; `recheck`: something was shown."""
         mirror = self.mirrors.get(doc_name)
         if mirror is not None:
             mirror.diagonal = None
             mirror.version += 1
+            if recheck:
+                mirror.recheck_due = RECHECK_POLLS
         self.redraw(doc_name)
 
     def redraw(self, doc_name: str | None = None) -> None:
@@ -566,7 +595,9 @@ class AmbientOcclusion(QtCore.QObject):
             self.stale(doc.Name)
         if mirror.stale:
             mirror.refresh(selection)
-        elif not any(state.moving for state in self.views.values()):
+        elif mirror.recheck_due and not any(
+                state.moving for state in self.views.values()):
+            mirror.recheck_due -= 1
             mirror.recheck()
         state = self.views.get(key)
         if state is not None and state.root is not None and address(

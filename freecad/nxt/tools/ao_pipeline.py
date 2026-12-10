@@ -57,8 +57,10 @@ EDGE_BLEND = "dt_maskBlend"
 
 #: Quality -> (slices, steps per side, depth scale, AO scale); each AO
 #: pixel reads 2 * slices * steps depths.
+#: The depth scale stays 1: a pass smaller than the view would rescale
+#: the model's SoShapeScale kits every frame (ao_scene.py).
 QUALITY = {
-    "interactive": (2, 3, 0.5, 0.5),
+    "interactive": (2, 3, 1.0, 0.5),
     "low": (2, 4, 1.0, 0.5),
     "medium": (3, 4, 1.0, 1.0),
     "high": (4, 6, 1.0, 1.0),
@@ -67,7 +69,7 @@ QUALITY = {
 #: each frame and the history adds them up, so one or two slices a frame
 #: give the look of four or more once settled.
 TEMPORAL_QUALITY = {
-    "interactive": (1, 3, 0.5, 0.5),
+    "interactive": (1, 3, 1.0, 0.5),
     "low": (1, 3, 1.0, 0.5),
     "medium": (1, 4, 1.0, 1.0),
     "high": (2, 4, 1.0, 1.0),
@@ -629,23 +631,14 @@ class Builder:
                   scene: Any) -> Any:
         """The model's lines and points, as eye depths, at full size.
 
-        `lines` is the node that draws them (ao_lines.LineMask). It
-        draws them from a root of its own, so a change of the camera or
-        the model would not reach this texture, which would keep the
-        lines where they were: white ghosts of edges while orbiting. So
-        both are traversed here too, the model drawn invisible, only to
-        pass their changes on. (A switch showing no child would not do:
-        Coin's SoSwitch drops notifications from children it hides.)
+        `lines` is the node that draws them (ao_lines.LineMask), from a
+        root of its own: the camera here passes its changes on to this
+        texture, and the model's reach it through `lines` (FramePass's
+        `before` touches it). Drawing the model here invisibly, only to
+        pass its changes on, cost a whole traversal of it every frame.
         """
-        coin = self.coin
-        invisible = coin.SoDrawStyle()
-        invisible.style = coin.SoDrawStyle.INVISIBLE
-        for name in ("pointSize", "lineWidth", "linePattern"):
-            invisible.getField(name).setIgnored(True)
-        watch = self.group(self.separator(), camera,
-                           self.overriding(invisible), scene)
         mask_scene = self.group(
-            self.separator(), watch,
+            self.separator(), camera,
             self.depth_test(False), self.depth_test(True), lines)
         return self.texture(*size, self.coin.SoSceneTexture2.RGBA32F,
                             mask_scene)

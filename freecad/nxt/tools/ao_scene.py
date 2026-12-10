@@ -1,21 +1,25 @@
 """What the effect's passes draw of each view provider root.
 
-The passes draw the model again, with their own viewport. Two kinds of
-node must stay out of them:
+The passes draw the model again. Some nodes must stay out of them:
 
-- SoShapeScale kits (an Origin's axes and planes, joint markers) size
-  themselves for the viewport of whatever pass draws them. Drawn again
-  by the half-size depth pass, they flip their scale every frame: the
-  plane picker shows wrong and the view never stops redrawing.
 - An SoAnnotation drawn inside a pass queues a delayed path that Coin
   replays from the pass's own scene: lost gizmos, or a crash.
 - Nodes named in LEFT_OUT_NAMES drive GL behind Coin's back (the
   section view's quick fill switches depth testing and the stencil):
   inside a pass they corrupt its depth texture.
 
-A node kit holding either is left out whole: a kit's children cannot be
-rebuilt. Only the groups above a left-out node are copied; everything
-else stays shared with the model. After ShowRoom's view_utils.without.
+SoShapeScale kits (an Origin's axes and planes, joint markers) size
+themselves for the viewport of whatever pass draws them, and flipped
+their scale every frame in a half-size depth pass: every pass that
+draws the model now has the view's size (ao_pipeline.QUALITY), and the
+kits stay in. Leaving them out meant copying the groups above each one,
+hidden Origins too: some 20000 in a STEP assembly, 40 s to switch the
+effect on.
+
+A node kit holding a left-out node is left out whole: a kit's children
+cannot be rebuilt. Only the groups above a left-out node are copied;
+everything else stays shared with the model. After ShowRoom's
+view_utils.without.
 """
 
 from __future__ import annotations
@@ -25,9 +29,7 @@ from typing import Any
 Chain = tuple[int, ...]
 
 #: The node types left out, and whether behind hidden switches too.
-#: Hidden scaled kits as well: shown later by a switch (the plane picker)
-#: without a document change, they would be drawn until the next search.
-LEFT_OUT = (("SoShapeScale", True), ("SoAnnotation", True))
+LEFT_OUT = (("SoAnnotation", True),)
 #: Nodes left out by name, behind hidden switches too (section_fill.py).
 LEFT_OUT_NAMES = ("NxtSectionFill",)
 
@@ -79,13 +81,16 @@ def left_out(coin: Any, root: Any) -> set[Chain]:
     return chains
 
 
-def without(coin: Any, node: Any, chains: set[Chain]) -> Any:
+def without(coin: Any, node: Any, chains: set[Chain],
+            copied: list[Any] | None = None) -> Any:
     """A copy of the groups above `chains`, sharing everything else.
 
     A left-out child becomes an empty group, so a switch's whichChild
     still points at the same child; a copied switch follows its
-    original's.
+    original's. The groups copied are added to `copied`.
     """
+    if copied is not None:
+        copied.append(node)
     if node.isOfType(coin.SoSwitch.getClassTypeId()):
         copy = coin.SoSwitch()
         copy.whichChild.connectFrom(node.whichChild)
@@ -99,27 +104,20 @@ def without(coin: Any, node: Any, chains: set[Chain]) -> Any:
         if () in below:
             child = coin.SoGroup()
         elif below:
-            child = without(coin, child, below)
+            child = without(coin, child, below, copied)
         copy.addChild(child)
     return copy
 
 
-def listing(root: Any, chains: set[Chain],
-            address: Any) -> tuple[tuple[int, ...], ...]:
-    """The children of every group `without` copies, by address.
+def shape(groups: list[Any]) -> tuple[int, ...]:
+    """How many children each group a copy was made from has.
 
     Unchanged, the copy still matches the scene: what it shares follows
-    the scene by itself, and its switches follow the originals'.
+    the scene by itself, and its switches follow the originals'. One
+    pivy call a group: reading every child's address was some 15000
+    calls for a few bodies, a second's freeze.
     """
-    above = sorted({c[:i] for c in chains for i in range(len(c))})
-    found = []
-    for path in above:
-        node = root
-        for i in path:
-            node = node.getChild(i)
-        found.append(tuple(address(node.getChild(i))
-                           for i in range(node.getNumChildren())))
-    return tuple(found)
+    return tuple(group.getNumChildren() for group in groups)
 
 
 class Drawn:
@@ -135,8 +133,10 @@ class Drawn:
         self._coin = coin
         self._address = address
         #: Per root address: its node id, what the passes draw of it, and
-        #: what that copy was made from (chains left out, their listing).
-        self._kept: dict[int, tuple[int, Any, set[Chain], Any]] = {}
+        #: what that copy was made from (chains left out, the groups
+        #: copied and their shape).
+        self._kept: dict[int, tuple[int, Any, set[Chain], list[Any],
+                                    tuple[int, ...]]] = {}
 
     def of(self, roots: list[Any]) -> list[Any]:
         """What the passes draw of `roots`; forgets roots no longer here."""
@@ -150,15 +150,17 @@ class Drawn:
         if kept is not None and kept[0] == node_id:
             return kept[1]
         chains = left_out(self._coin, root)
-        made = listing(root, chains, self._address)
-        if kept is not None and kept[2] == chains and kept[3] == made:
-            result = kept[1]
+        if (kept is not None and kept[2] == chains
+                and shape(kept[3]) == kept[4]):
+            result, copied = kept[1], kept[3]
         elif () in chains:              # the root itself is left out
-            result = self._coin.SoGroup()
+            result, copied = self._coin.SoGroup(), []
+        elif chains:
+            copied = []
+            result = without(self._coin, root, chains, copied)
         else:
-            result = (without(self._coin, root, chains) if chains
-                      else root)
-        self._kept[key] = (node_id, result, chains, made)
+            result, copied = root, []
+        self._kept[key] = (node_id, result, chains, copied, shape(copied))
         return result
 
     def clear(self) -> None:

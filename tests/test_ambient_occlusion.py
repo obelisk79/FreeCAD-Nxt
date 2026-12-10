@@ -91,6 +91,12 @@ class LookTests(unittest.TestCase):
             self.assertEqual(ao.look(settings.get).interactive_level,
                              mode == ao.REDUCE, mode)
 
+    def test_passes_draw_the_model_at_the_view_size(self) -> None:
+        # smaller, the model's SoShapeScale kits rescale every frame
+        for table in (ao_pipeline.QUALITY, ao_pipeline.TEMPORAL_QUALITY):
+            for level, (_d, _s, depth_scale, _a) in table.items():
+                self.assertEqual(depth_scale, 1.0, level)
+
     def test_temporal_failure_falls_back(self) -> None:
         ao_temporal.available = self.saved  # type: ignore[assignment]
         self.addCleanup(setattr, ao_temporal, "failed", False)
@@ -132,6 +138,20 @@ class LookTests(unittest.TestCase):
         self.assertTrue(resources.set(ao_pipeline.INTENSITY, 2.0))
         self.assertFalse(resources.set(ao_pipeline.INTENSITY, 2.0))
         self.assertEqual([p.value for p in built], [2.0, 2.0])
+
+    def test_model_searched_again_only_after_a_change(self) -> None:
+        effect = ao.AmbientOcclusion()
+        mirror = types.SimpleNamespace(stale=False, diagonal=1.0,
+                                       version=0, mark=None,
+                                       recheck_due=0)
+        effect.mirrors["Doc"] = mirror  # type: ignore[assignment]
+        effect.moved("Doc")             # a shape edit: nothing new shown
+        self.assertEqual(mirror.recheck_due, 0)
+        effect.moved("Doc", recheck=True)
+        self.assertEqual(mirror.recheck_due, ao.RECHECK_POLLS)
+        mirror.recheck_due = 0
+        effect.stale("Doc")
+        self.assertEqual(mirror.recheck_due, ao.RECHECK_POLLS)
 
     def test_a_new_radius_restarts_the_histories(self) -> None:
         resources = ao.ViewResources()

@@ -10,9 +10,10 @@ as eye depths, and the composite skips the pixels they cover.
 The paths start at a group of our own (the view's camera, the mask's
 draw style and shader, then the model's mirror), never at the view's
 scene graph: closing a document frees that graph, and nothing here may
-hold on to it. They are searched through every switch child, so a
-display mode change needs no new search: switches still apply along the
-paths when they are drawn.
+hold on to it. Only shown lines are searched, so a display mode change
+or a shown object asks for a new search (the model's version): through
+every switch child, an assembly's hidden display modes and Origins gave
+seven times the paths, each one drawn every frame.
 """
 
 from __future__ import annotations
@@ -112,13 +113,14 @@ class LineMask:
             search = coin.SoSearchAction()
             search.setType(coin.SoType.fromName(name), True)
             search.setInterest(coin.SoSearchAction.ALL)
-            search.setSearchingAll(True)
+            search.setSearchingAll(False)
             search.apply(self.root)
             found = search.getPaths()
             for i in range(found.getLength()):
                 self.paths.append(found[i])
         self.paths.sort()
         self.paths.uniquify()
+        self.node.touch()               # the mask texture draws them anew
 
     def release(self) -> None:
         self.paths.truncate(0)

@@ -170,6 +170,13 @@ class DrawnTest(unittest.TestCase):
         root.node_id += 1
         self.assertIsNot(self.drawn.of([root])[0], first)
 
+    def test_copy_kept_after_navigation_alone(self) -> None:
+        root = Separator(Separator(Shape(), Shape()), Shape())
+        self.found[id(root)] = {(0, 1)}   # an Origin's scaled kit, say
+        first = self.drawn.of([root])[0]
+        root.node_id += 1               # the kit rescaled for the camera
+        self.assertIs(self.drawn.of([root])[0], first)
+
     def test_root_itself_left_out_draws_nothing(self) -> None:
         root = Switch(Shape())          # the section view's quick fill
         self.found[id(root)] = {()}
