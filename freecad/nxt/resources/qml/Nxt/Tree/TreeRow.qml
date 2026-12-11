@@ -50,6 +50,8 @@ Item {
     //: "Total Cycle Time:" under an Operations group: no object behind it.
     required property bool isTotal
     required property bool isCam
+    //: Shown by a link from another document: selected, not edited.
+    required property bool linked
 
     // Feature that made the face picked in the 3D view; outlined, not selected.
     readonly property bool pickOrigin: nxt.pickOrigins.indexOf(row.name) >= 0
@@ -100,7 +102,10 @@ Item {
         onTriggered: if (row.selected && !row.renaming) row.beginRename()
     }
 
-    function armRename() { renameDelay.restart(); }
+    function armRename() {
+        if (!row.linked)
+            renameDelay.restart();
+    }
     function disarmRename() { renameDelay.stop(); }
 
     // Hit-tests the label's glyphs, not its box.
@@ -122,6 +127,8 @@ Item {
 
     // Edits Label, never Name (the immutable link identifier).
     function beginRename() {
+        if (row.linked)
+            return;
         renameInput.text = row.label;
         row.renaming = true;
         host.takeKeyboard();
@@ -730,6 +737,7 @@ Item {
                     height: theme.iconSize
 
                     EyeToggle {
+                        visible: !row.linked
                         anchors.fill: parent
                         open: row.objectVisible
                         ink: row.selected ? theme.accentText : theme.textDim
@@ -892,7 +900,8 @@ Item {
             }
 
             onPositionChanged: function (mouse) {
-                if (!armed || !row.dragGhost || row.dragGhost.cancelled)
+                if (!armed || !row.dragGhost || row.dragGhost.cancelled
+                        || row.linked)
                     return;
                 var here = mapToItem(row.dragGhost.parent, mouse.x, mouse.y);
                 if (!row.dragGhost.Drag.active) {

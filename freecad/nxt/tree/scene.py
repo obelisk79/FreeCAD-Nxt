@@ -65,6 +65,18 @@ def is_virtual(name: str) -> bool:
     return name.startswith(VIRTUAL_PREFIX)
 
 
+#: Rows for what a link shows from another document: "Link>Body>Pad",
+#: never the bare name, which a local object may share (#269). ">" is
+#: never in object names.
+LINKED = ">"
+#: Deepest a link's rows from another document are listed.
+LINKED_DEPTH = 8
+
+
+def is_linked(name: str) -> bool:
+    return LINKED in name
+
+
 def natural_key(text: str) -> list[int | str]:
     """Sketch2 before Sketch10."""
     return [int(part) if part.isdigit() else part.lower()
@@ -277,6 +289,7 @@ def _link_table(holder: DocObject) -> LinkTable:
     table: LinkTable = {}
     try:
         properties = holder.PropertiesList
+        home = getattr(holder, "Document", None)
     except Exception:
         return table
     for prop in properties:
@@ -290,6 +303,9 @@ def _link_table(holder: DocObject) -> LinkTable:
         except Exception:  # nosec B112  # an object FreeCAD can't describe
             continue
         for obj, subs in link_entries(value):
+            # Keyed by name: another document's object may share one.
+            if getattr(obj, "Document", home) is not home:
+                continue
             entry = table.setdefault(obj.Name, [])
             entry.append((prop, list(subs)))
     return table
@@ -372,6 +388,12 @@ class Node:
     dof: int | None = None          # remaining degrees of freedom, if known
     constrained: bool | None = None  # fully constrained? None when unknown
     timeline: int = -1              # position among siblings, by creation
+    #: Rows a link shows from another document: the local link, the path
+    #: below it ("Body.Pad."), and the object itself. Read-only.
+    via: str = ""
+    subname: str = ""
+    source_doc: str = ""
+    source_name: str = ""
 
     def __post_init__(self) -> None:
         self.label = self.label or self.name
@@ -395,6 +417,11 @@ class Snapshot:
     solver_findings: bool = False
     _group_owner: dict[str | None, str] = field(default_factory=dict,
                                                 repr=False)
+    #: Local objects claiming children from another document.
+    _linked_claims: dict[str, list[DocObject]] = field(
+        default_factory=dict, repr=False)
+    #: (link, subname) -> the row showing it.
+    linked_rows: dict[tuple[str, str], str] = field(default_factory=dict)
 
     def __post_init__(self, doc: DocObject) -> None:
         if doc is not None:
@@ -426,6 +453,7 @@ class Snapshot:
         self._resolve_references(names, by_name, links)
         self._resolve_bodies(by_name, bodies)
         self._drop_self_children()
+        self._add_linked()
 
     def _create_nodes(self, names: list[str],
                       objects: list[DocObject]) -> list[str]:
@@ -433,46 +461,54 @@ class Snapshot:
         bodies: list[str] = []
         for name, obj in zip(names, objects):
             node = Node(name)
-            node.label = getattr(obj, "Label", name)
-            node.type_id = getattr(obj, "TypeId", "")
-            node.is_profile = is_profile(obj, self.widen)
-            node.is_lifted = node.is_profile
-            node.is_container = is_container(obj)
-            node.nests_operands = nests_operands(obj)
-            node.is_binder = _derived(obj, BINDER_BASES)
-            node.is_coordinate_system = _derived(
-                obj, COORDINATE_SYSTEM_BASES)
-            node.is_joint = is_joint(obj)
-            node.is_datum = (_derived(obj, DATUM_BASES)
-                             and not _derived(obj, ORIGIN_BASES)
-                             and not _in_coordinate_system(obj))
-            # Binders need no AttachExtension yet: the attachment editor
-            # offers to add one (a SubShapeBinder has none by default).
-            node.attachable = node.is_binder or (
-                (node.is_datum or _derived(obj, PROFILE_BASES))
-                and _has_attacher(obj))
-            if _derived(obj, BODY_BASES):
+            if self._describe(node, obj):
                 bodies.append(name)
-
-            if getattr(obj, "ViewObject", None) is not None:
-                node.visible = is_shown(obj)
-
-            state = getattr(obj, "State", None) or ()   # a fresh list per read
-            node.touched = "Touched" in state
-            node.in_error = "Invalid" in state or "Error" in state
-            node.suppressed = bool(getattr(obj, "Suppressed", False))
-            node.frozen = _frozen(obj)
-
-            if node.is_profile:
-                node.severity, node.notes = health.inspect(obj, node.in_error)
-                node.dof = health.degrees_of_freedom(obj)
-                node.constrained = health.fully_constrained(obj)
-            elif node.in_error:
-                node.severity = health.ERROR
-                node.notes = [health.failed_to_recompute()]
-
             self.nodes[name] = node
         return bodies
+
+    def _describe(self, node: Node, obj: DocObject) -> bool:
+        """Fill `node` from `obj`; whether it is a Body."""
+        name = node.name
+        is_body = False
+        node.label = getattr(obj, "Label", name)
+        node.type_id = getattr(obj, "TypeId", "")
+        node.is_profile = is_profile(obj, self.widen)
+        node.is_lifted = node.is_profile
+        node.is_container = is_container(obj)
+        node.nests_operands = nests_operands(obj)
+        node.is_binder = _derived(obj, BINDER_BASES)
+        node.is_coordinate_system = _derived(
+            obj, COORDINATE_SYSTEM_BASES)
+        node.is_joint = is_joint(obj)
+        node.is_datum = (_derived(obj, DATUM_BASES)
+                         and not _derived(obj, ORIGIN_BASES)
+                         and not _in_coordinate_system(obj))
+        # Binders need no AttachExtension yet: the attachment editor
+        # offers to add one (a SubShapeBinder has none by default).
+        node.attachable = node.is_binder or (
+            (node.is_datum or _derived(obj, PROFILE_BASES))
+            and _has_attacher(obj))
+        if _derived(obj, BODY_BASES):
+            is_body = True
+
+        if getattr(obj, "ViewObject", None) is not None:
+            node.visible = is_shown(obj)
+
+        state = getattr(obj, "State", None) or ()   # a fresh list per read
+        node.touched = "Touched" in state
+        node.in_error = "Invalid" in state or "Error" in state
+        node.suppressed = bool(getattr(obj, "Suppressed", False))
+        node.frozen = _frozen(obj)
+
+        if node.is_profile:
+            node.severity, node.notes = health.inspect(obj, node.in_error)
+            node.dof = health.degrees_of_freedom(obj)
+            node.constrained = health.fully_constrained(obj)
+        elif node.in_error:
+            node.severity = health.ERROR
+            node.notes = [health.failed_to_recompute()]
+
+        return is_body
 
     def _read_claims(self, names: list[str], objects: list[DocObject]
                      ) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
@@ -480,8 +516,15 @@ class Snapshot:
         claims: dict[str, list[str]] = {}
         claimed_by: dict[str, list[str]] = {}
         for name, obj in zip(names, objects):
-            children = [child.Name for child in claim_children(obj)
-                        if child.Name in self.nodes]
+            home = getattr(obj, "Document", None)
+            children: list[str] = []
+            for child in claim_children(obj):
+                # Another document's: rows of its own, not this one's
+                # object of the same name (_add_linked).
+                if getattr(child, "Document", home) is not home:
+                    self._linked_claims.setdefault(name, []).append(child)
+                elif child.Name in self.nodes:
+                    children.append(child.Name)
             claimed_by[name] = children
             for child_name in children:
                 claims.setdefault(child_name, []).append(name)
@@ -1012,6 +1055,57 @@ class Snapshot:
                 if nxt is None or nxt not in self.nodes:
                     break
                 cursor = nxt
+
+    def _add_linked(self) -> None:
+        """Rows for what links show from other documents (#269).
+
+        Keyed by their path from the local link, as FreeCAD selects them
+        ("Link>Body>Pad" is the link's sub-object "Body.Pad."). They are
+        shown and selected; nothing else is done to them from here.
+        """
+        for owner, objects in self._linked_claims.items():
+            parent = self.nodes.get(owner)
+            if parent is None:
+                continue
+            for obj in objects:
+                self._add_linked_row(parent, owner, [], obj, set())
+
+    def _add_linked_row(self, parent: Node, via: str, path: list[str],
+                        obj: DocObject, trail: set[tuple[str, str]]
+                        ) -> None:
+        try:
+            ident = (obj.Document.Name, obj.Name)
+        except Exception:  # an object being deleted
+            return
+        if ident in trail or len(path) >= LINKED_DEPTH:
+            return
+        path = path + [obj.Name]
+        key = LINKED.join([via] + path)
+        if key in self.nodes:
+            return
+        node = Node(key)
+        with contextlib.suppress(Exception):
+            self._describe(node, obj)
+        node.is_lifted = node.is_profile = False
+        node.parent = parent.name
+        node.via = via
+        node.subname = ".".join(path) + "."
+        node.source_doc, node.source_name = ident
+        self.nodes[key] = node
+        self.linked_rows[(via, node.subname)] = key
+        parent.children.append(key)
+        for child in claim_children(obj):
+            self._add_linked_row(node, via, path, child, trail | {ident})
+
+    def linked_row(self, top: str, subname: str) -> str | None:
+        """The row for a selection inside link `top`, deepest first."""
+        parts = subname.split(".")[:-1]
+        while parts:
+            key = self.linked_rows.get((top, ".".join(parts) + "."))
+            if key is not None:
+                return key
+            parts.pop()
+        return None
 
     def _drop_self_children(self) -> None:
         """Keep a node listed as its own child from hanging the flattener."""

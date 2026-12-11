@@ -91,9 +91,19 @@ def _picked(doc: Any, top: Any, sub: str) -> Any:
     path, else the object that owns it; a path alone is its last object.
     """
     path, _dot, element = sub.rpartition(".")
-    chain = [top] + [o for o in (doc.getObject(n)
-                                 for n in path.split(".") if n)
-                     if o is not None]
+    # Followed from `top`, not looked up by name: through a link, a name
+    # may be another document's (#269), and Space leaves those alone.
+    chain = [top]
+    steps = [n for n in path.split(".") if n]
+    follow = getattr(top, "getSubObject", None)
+    for depth in range(1, len(steps) + 1):
+        obj = follow(".".join(steps[:depth]) + ".", 1) if follow \
+            else doc.getObject(steps[depth - 1])
+        if obj is None:
+            continue
+        if getattr(obj, "Document", doc) is not doc:
+            return None
+        chain.append(obj)
     if element:
         bodies = [o for o in chain if _is(o, BODY)]
         return bodies[-1] if bodies else chain[-1]

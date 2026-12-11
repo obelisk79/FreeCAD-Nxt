@@ -84,5 +84,7 @@ def current_selection() -> list[ObjectFacts]:
     if doc is None:
         return []
     snapshot = scene.Snapshot(doc)
+    # Another document's object, through a link, may share a local name.
     return [of(obj, snapshot.nodes.get(obj.Name), snapshot.nodes)
-            for obj in Gui.Selection.getSelection(doc.Name)]
+            for obj in Gui.Selection.getSelection(doc.Name)
+            if obj.Document is doc]

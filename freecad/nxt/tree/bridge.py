@@ -348,11 +348,7 @@ class TreeBridge(QtCore.QObject):
             self._origins = []
             self.pickOriginsChanged.emit()
             self._arrows_timer.start()
-        names: list[str] = []
-        with contextlib.suppress(Exception):
-            for obj in Gui.Selection.getSelection(self._snapshot.doc_name):
-                if obj.Name not in names:
-                    names.append(obj.Name)
+        names = self._selection_rows(self._snapshot.doc_name)
         before = set(self._tree.selection())
         self._tree.set_selection(names)
         self._mark_related(names)
@@ -363,6 +359,34 @@ class TreeBridge(QtCore.QObject):
             if added:
                 self._picked += [n for n in added if n not in self._picked]
                 self._reveal_timer.start()
+
+    def _selection_rows(self, doc_name: str) -> list[str]:
+        """The rows FreeCAD's selection in `doc_name` means, in order."""
+        names: list[str] = []
+        with contextlib.suppress(Exception):
+            for entry in Gui.Selection.getSelectionEx(doc_name, 0):
+                for sub in entry.SubElementNames or [""]:
+                    name = self._selected_row(entry.Object, sub)
+                    if name not in names:
+                        names.append(name)
+        return names
+
+    def _selected_row(self, top: Any, sub: str) -> str:
+        """The row a selection entry means.
+
+        The object its path ends at ("Body", "Pad." is Pad), as FreeCAD
+        resolves it; inside a link to another document, that link's row
+        for it, never this document's object of the same name (#269).
+        """
+        if not sub:
+            return str(top.Name)
+        linked = self._snapshot.linked_row(top.Name, sub)
+        if linked is not None:
+            return linked
+        obj = top.getSubObject(sub, 1)
+        if obj is None or obj.Document is not top.Document:
+            return str(top.Name)
+        return str(obj.Name)
 
     def picked(self, doc_name: str, top: str, subname: str) -> None:
         """Reveal the feature that made a pick outside the panel."""
@@ -470,7 +494,13 @@ class TreeBridge(QtCore.QObject):
             if not additive:
                 Gui.Selection.clearSelection()
             for name in names:
-                if not scene.is_virtual(name):
+                node = self._snapshot.nodes.get(name) \
+                    if scene.is_linked(name) else None
+                if node is not None:
+                    # Another document's, as the link shows it.
+                    Gui.Selection.addSelection(doc.Name, node.via,
+                                               node.subname)
+                elif not scene.is_virtual(name):
                     Gui.Selection.addSelection(doc.Name, name)
         except Exception:
             log.error("selection push failed")
@@ -489,10 +519,14 @@ class TreeBridge(QtCore.QObject):
         if additive:
             with contextlib.suppress(Exception):
                 doc: Any = App.ActiveDocument
-                already = {o.Name for o
-                           in Gui.Selection.getSelection(doc.Name)}
-                if name in already:
-                    Gui.Selection.removeSelection(doc.Name, name)
+                if name in self._selection_rows(doc.Name):
+                    node = self._snapshot.nodes.get(name) \
+                        if scene.is_linked(name) else None
+                    if node is not None:
+                        Gui.Selection.removeSelection(doc.Name, node.via,
+                                                      node.subname)
+                    else:
+                        Gui.Selection.removeSelection(doc.Name, name)
                     self.sync_selection()
                     return
         self._push_selection([name], additive)
@@ -667,7 +701,12 @@ class TreeBridge(QtCore.QObject):
         """Select the row unless already selected; open the menu there.
 
         (x, y) is in scene coordinates: Wayland hides the global pointer.
+        A row another document's link shows gets none: it is not edited
+        from here.
         """
+        if scene.is_linked(name):
+            self.select(name, False)
+            return
         if name and name not in self._selected_names():
             self.select(name, False)
         # Deferred: observers are still receiving the selection change.
@@ -873,14 +912,11 @@ class TreeBridge(QtCore.QObject):
     # -- keyboard and rename --
 
     def _sole_selection(self) -> str | None:
-        """The one selected object, or None."""
-        try:
-            selected = Gui.Selection.getSelection(self._snapshot.doc_name)
-        except Exception:
+        """The one selected object of this document, or None."""
+        selected = self._selection_rows(self._snapshot.doc_name)
+        if len(selected) != 1 or scene.is_linked(selected[0]):
             return None
-        if len(selected) != 1:
-            return None
-        return selected[0].Name
+        return selected[0]
 
     def _rename_new(self, name: str) -> None:
         """Select a new object and open its label for editing."""
@@ -909,13 +945,16 @@ class TreeBridge(QtCore.QObject):
         self.invalidate()
 
     def _selected_names(self) -> list[str]:
-        try:
-            doc = App.ActiveDocument
-            if doc is None:
-                return []
-            return [o.Name for o in Gui.Selection.getSelection(doc.Name)]
-        except Exception:
+        """The document's selected objects, for actions on them.
+
+        Not what links show from other documents: FreeCAD resolves those
+        to an object that may share a local one's name (#269).
+        """
+        doc = App.ActiveDocument
+        if doc is None:
             return []
+        return [n for n in self._selection_rows(doc.Name)
+                if not scene.is_linked(n)]
 
     @QtCore.Slot(str)
     def selectRange(self, name: str) -> None:
@@ -1054,7 +1093,8 @@ class TreeBridge(QtCore.QObject):
 
     @QtCore.Slot(str)
     def activate(self, name: str) -> None:
-        self._activation.activate(name)
+        if not scene.is_linked(name):
+            self._activation.activate(name)
 
     @QtCore.Slot()
     def activateRoot(self) -> None:

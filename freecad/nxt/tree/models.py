@@ -91,6 +91,8 @@ class TreeRowModel(QtCore.QAbstractListModel):
     SuppressedRole = _ROLE + 36
     FrozenRole = _ROLE + 38
     AttachableRole = _ROLE + 37
+    #: Shown by a link from another document: read-only here.
+    LinkedRole = _ROLE + 39
 
     _ROLE_NAMES = {
         NameRole: "name",
@@ -138,6 +140,7 @@ class TreeRowModel(QtCore.QAbstractListModel):
         FrozenRole: "frozen",
         # Detail strip: offers "Edit attachment", even with no support.
         AttachableRole: "attachable",
+        LinkedRole: "linked",
     }
 
     countChanged = QtCore.Signal()
@@ -524,7 +527,12 @@ class TreeRowModel(QtCore.QAbstractListModel):
         if role == self.SelectedRole:
             return name in self._selection
         if role == self.IconRole:
+            if node.source_doc:
+                return icons.url_for(node.source_doc, node.source_name,
+                                     self._icon_rev)
             return icons.url_for(self._snapshot.doc_name, name, self._icon_rev)
+        if role == self.LinkedRole:
+            return bool(node.via)
         if role == self.TypeRole:
             return node.type_id
         if role == self.RefsRole:
@@ -606,6 +614,7 @@ class TreeRowModel(QtCore.QAbstractListModel):
         ActiveRole: False, ActivePartRole: False, KeyPropsRole: [],
         PropertyCountRole: 0, IsTotalRole: True, IsCamRole: True,
         SuppressedRole: False, FrozenRole: False, AttachableRole: False,
+        LinkedRole: False,
     }
 
     def _total_data(self, role: int, name: str, depth: int) -> Any:

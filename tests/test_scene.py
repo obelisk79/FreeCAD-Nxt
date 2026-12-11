@@ -1504,5 +1504,47 @@ class OpeningTests(unittest.TestCase):
                                                 cap=3), set())
 
 
+class LinkedTests(unittest.TestCase):
+    """A link to another document's Body, beside a local Body (#269)."""
+
+    def setUp(self) -> None:
+        ext_body, ext_pad = body("Body"), feature("Fillet")
+        ext_body.claims(ext_pad)
+        self.ext = FakeDocument("Ext", [ext_body, ext_pad])
+        link = FakeObject("Link", "App::Link", ["App::Link"]).claims(ext_body)
+        clamp, fillet, chamfer = body("Body001"), feature("Fillet"), \
+            feature("Chamfer")
+        clamp.claims(fillet, chamfer)
+        self.doc = FakeDocument("Asm", [link, clamp, fillet, chamfer])
+        for doc in (self.ext, self.doc):
+            for obj in doc.Objects:
+                obj.Document = doc
+
+    def test_a_shared_name_stays_with_its_own_body(self) -> None:
+        snap = scene.Snapshot(self.doc)
+        self.assertEqual(snap.nodes["Fillet"].parent, "Body001")
+        self.assertEqual(snap.nodes["Body001"].children,
+                         ["Fillet", "Chamfer"])
+
+    def test_the_link_shows_the_other_documents_rows(self) -> None:
+        snap = scene.Snapshot(self.doc)
+        self.assertEqual(snap.nodes["Link"].children, ["Link>Body"])
+        self.assertEqual(snap.nodes["Link>Body"].children,
+                         ["Link>Body>Fillet"])
+        row = snap.nodes["Link>Body>Fillet"]
+        self.assertEqual((row.via, row.subname, row.source_doc,
+                          row.source_name),
+                         ("Link", "Body.Fillet.", "Ext", "Fillet"))
+        self.assertEqual(snap.linked_row("Link", "Body.Fillet.Face3"),
+                         "Link>Body>Fillet")
+        self.assertIsNone(snap.linked_row("Link", "Face3"))
+
+    def test_links_to_another_document_are_no_dependency(self) -> None:
+        clamp = self.doc.getObject("Body001")
+        clamp.link("BaseFeature", self.ext.getObject("Fillet"))
+        snap = scene.Snapshot(self.doc)
+        self.assertNotIn("Fillet", [r[0] for r in snap.nodes["Body001"].refs])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
