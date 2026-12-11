@@ -297,11 +297,12 @@ def cut_loops(points: Any, triangles: Any, n: Any,
 
 def mesh_cut(mesh: tuple[Any, Any], normal: App.Vector,
              distance: float) -> list[Any] | None:
-    """The faces where the plane cuts a solid's view mesh, as cut_faces
-    gives them; None where the mesh does not close along the cut.
+    """The faces where the plane cuts a solid's view mesh.
 
-    Holes come out as holes. The cut follows the surfaces as drawn, not
-    the exact solid, so the cap lines up with what is on screen.
+    As cut_faces gives them; None where the mesh does not close along
+    the cut. Holes come out as holes. The cut follows the surfaces as
+    drawn, not the exact solid, so the cap lines up with what is on
+    screen.
     """
     import Part
     numpy = _numpy()

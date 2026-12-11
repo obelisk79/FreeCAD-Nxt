@@ -886,9 +886,12 @@ class Section:
         nb = self.normal_b()
 
         def cut(k: int, normal: App.Vector, distance: float) -> list[Any]:
-            """Solid `k`'s cut faces. Without an exact cut in the document
-            (sketch edit), from the view's mesh: the kernel's slice of a
-            complex solid took up to 0.3 s, and could not yield."""
+            """Solid `k`'s cut faces.
+
+            Without an exact cut in the document (sketch edit), from the
+            view's mesh: the kernel's slice of a complex solid took up to
+            0.3 s, and could not yield.
+            """
             shape = shapes[k]
             if not self.exact_cut and not misses(shape, normal, distance):
                 mesh = self._meshes.mesh(k)

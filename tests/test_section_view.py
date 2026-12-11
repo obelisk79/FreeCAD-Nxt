@@ -63,6 +63,7 @@ class MeshCutTests(unittest.TestCase):
 
     def setUp(self) -> None:
         import numpy
+
         from freecad.nxt.tools import section_cap
         self.numpy, self.cut = numpy, section_cap.cut_loops
         self.up = numpy.array((0.0, 0.0, 1.0))

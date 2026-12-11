@@ -52,6 +52,18 @@ class TranslationTests(unittest.TestCase):
                 self.assertEqual(missing, [], "add these to %s, then run: "
                                  "python scripts/i18n.py build" % ts.name)
 
+    def test_every_ts_is_translated(self) -> None:
+        # An unfinished entry shows in English, though the .ts lists it.
+        for ts in i18n.locale_files():
+            with self.subTest(ts.name):
+                unfinished = sorted(
+                    m.findtext("source") or ""
+                    for m in parse(ts).getroot().iter("message")
+                    if m.find("translation") is not None
+                    and m.find("translation").get("type") == "unfinished")
+                self.assertEqual(unfinished, [], "translate these in %s"
+                                 % ts.name)
+
     def test_template_text_is_extracted(self) -> None:
         source = ROOT / "freecad/nxt/resources/translations/Nxt.ts"
         found = {(m.findtext("comment") or "", m.findtext("source"))

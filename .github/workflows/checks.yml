@@ -30,10 +30,11 @@ jobs:
         # None from ActiveDocument; the code runs without them too.
         # PySide6 6.12.0 over-releases None on Python 3.11 (any Python
         # callback from Qt aborts with "none_dealloc"); 3.12+ is immune.
-        # Lift the cap once a fixed 6.12.x is out.
+        # Lift the cap once a fixed 6.12.x is out. numpy ships with
+        # FreeCAD; the section cap's mesh cut is tested with it.
         run: >-
           pip install "pyside6>=6.8,<6.12" ruff pycodestyle mypy
-          freecad-stubs bandit defusedxml
+          freecad-stubs bandit defusedxml numpy
 
       - name: Lint (ruff)
         run: ruff check .

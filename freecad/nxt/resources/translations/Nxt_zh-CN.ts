@@ -120,7 +120,7 @@
     </message>
     <message>
         <source>First row</source>
-        <translation type="unfinished"></translation>
+        <translation>第一行</translation>
     </message>
     <message>
         <source>First row locked: it shows the same tools in every workbench. Click to let each workbench keep its own first row again.</source>
@@ -302,11 +302,11 @@
     </message>
     <message>
         <source>Ctrl or Shift selects several; drag a separator to move what follows it</source>
-        <translation type="unfinished"></translation>
+        <translation>按 Ctrl 或 Shift 多选；拖动分隔符可移动其后的内容</translation>
     </message>
     <message>
         <source>Drop here to start a new row</source>
-        <translation type="unfinished"></translation>
+        <translation>拖放到此处以开始新行</translation>
     </message>
 </context>
 <context>
@@ -1919,12 +1919,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a face</source>
         <comment>pd-extrude</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择一个面</translation>
     </message>
     <message>
         <source>Select a shape or faces</source>
         <comment>pd-extrude</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择形状或面</translation>
     </message>
     <message>
         <source>Offset</source>
@@ -1954,7 +1954,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a face or plane</source>
         <comment>pd-extrude</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择面或平面</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2109,7 +2109,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a face</source>
         <comment>pd-revolve</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择一个面</translation>
     </message>
     <message>
         <source>Up to</source>
@@ -2119,7 +2119,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a shape or faces</source>
         <comment>pd-revolve</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择形状或面</translation>
     </message>
     <message>
         <source>Second side</source>
@@ -2149,7 +2149,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a face or plane</source>
         <comment>pd-revolve</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择面或平面</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2364,22 +2364,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Pitch and height</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>螺距和高度</translation>
     </message>
     <message>
         <source>Pitch and turns</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>螺距和圈数</translation>
     </message>
     <message>
         <source>Height and turns</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>高度和圈数</translation>
     </message>
     <message>
         <source>Height, turns and growth</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>高度、圈数和增长</translation>
     </message>
     <message>
         <source>Operation</source>
@@ -2404,52 +2404,52 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Helix</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>螺旋</translation>
     </message>
     <message>
         <source>Defined by</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>定义方式</translation>
     </message>
     <message>
         <source>Pitch</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>螺距</translation>
     </message>
     <message>
         <source>Height</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>高度</translation>
     </message>
     <message>
         <source>Turns</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>圈数</translation>
     </message>
     <message>
         <source>Cone angle</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>锥角</translation>
     </message>
     <message>
         <source>Growth</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>增长</translation>
     </message>
     <message>
         <source>Turning</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>旋转</translation>
     </message>
     <message>
         <source>Right hand</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>右旋</translation>
     </message>
     <message>
         <source>Left hand</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>左旋</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2459,7 +2459,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fusion tolerance</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>融合公差</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -2489,7 +2489,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Box</source>
         <comment>pd-box</comment>
-        <translation type="unfinished"></translation>
+        <translation>立方体</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2524,22 +2524,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Cylinder</source>
         <comment>pd-cylinder</comment>
-        <translation type="unfinished"></translation>
+        <translation>圆柱体</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-cylinder</comment>
-        <translation type="unfinished"></translation>
+        <translation>扫掠</translation>
     </message>
     <message>
         <source>Skew</source>
         <comment>pd-cylinder</comment>
-        <translation type="unfinished"></translation>
+        <translation>倾斜</translation>
     </message>
     <message>
         <source>Second Angle</source>
         <comment>pd-cylinder</comment>
-        <translation type="unfinished"></translation>
+        <translation>第二角度</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2574,22 +2574,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Sphere</source>
         <comment>pd-sphere</comment>
-        <translation type="unfinished"></translation>
+        <translation>球体</translation>
     </message>
     <message>
         <source>Latitude</source>
         <comment>pd-sphere</comment>
-        <translation type="unfinished"></translation>
+        <translation>纬度</translation>
     </message>
     <message>
         <source>Angle2</source>
         <comment>pd-sphere</comment>
-        <translation type="unfinished"></translation>
+        <translation>Angle2</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-sphere</comment>
-        <translation type="unfinished"></translation>
+        <translation>扫掠</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2624,22 +2624,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Cone</source>
         <comment>pd-cone</comment>
-        <translation type="unfinished"></translation>
+        <translation>圆锥体</translation>
     </message>
     <message>
         <source>Base radius</source>
         <comment>pd-cone</comment>
-        <translation type="unfinished"></translation>
+        <translation>底面半径</translation>
     </message>
     <message>
         <source>Top radius</source>
         <comment>pd-cone</comment>
-        <translation type="unfinished"></translation>
+        <translation>顶面半径</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-cone</comment>
-        <translation type="unfinished"></translation>
+        <translation>扫掠</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2674,42 +2674,42 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Ellipsoid</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>椭球体</translation>
     </message>
     <message>
         <source>Radius Y at zero matches Radius X.</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>半径 Y 为零时与半径 X 相同。</translation>
     </message>
     <message>
         <source>Radius Z</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>半径 Z</translation>
     </message>
     <message>
         <source>Radius X</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>半径 X</translation>
     </message>
     <message>
         <source>Radius Y</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>半径 Y</translation>
     </message>
     <message>
         <source>Latitude</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>纬度</translation>
     </message>
     <message>
         <source>Angle2</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>Angle2</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>扫掠</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2744,32 +2744,32 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Torus</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>圆环体</translation>
     </message>
     <message>
         <source>Ring radius</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>环半径</translation>
     </message>
     <message>
         <source>Tube radius</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>管半径</translation>
     </message>
     <message>
         <source>Tube</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>管</translation>
     </message>
     <message>
         <source>Angle2</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>Angle2</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>扫掠</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2804,27 +2804,27 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Prism</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>棱柱</translation>
     </message>
     <message>
         <source>Sides</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>边数</translation>
     </message>
     <message>
         <source>Corner radius</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>圆角半径</translation>
     </message>
     <message>
         <source>Skew</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>倾斜</translation>
     </message>
     <message>
         <source>Second Angle</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>第二角度</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2864,52 +2864,52 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Base X</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>底面 X</translation>
     </message>
     <message>
         <source>Xmax</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Xmax</translation>
     </message>
     <message>
         <source>Base Z</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>底面 Z</translation>
     </message>
     <message>
         <source>Zmax</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Zmax</translation>
     </message>
     <message>
         <source>Top X</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>顶面 X</translation>
     </message>
     <message>
         <source>X2max</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>X2max</translation>
     </message>
     <message>
         <source>Top Z</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>顶面 Z</translation>
     </message>
     <message>
         <source>Z2max</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Z2max</translation>
     </message>
     <message>
         <source>Height</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>高度</translation>
     </message>
     <message>
         <source>Ymax</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Ymax</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2944,12 +2944,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Bodies</source>
         <comment>pd-boolean</comment>
-        <translation type="unfinished"></translation>
+        <translation>实体</translation>
     </message>
     <message>
         <source>Select bodies</source>
         <comment>pd-boolean</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择实体</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2959,7 +2959,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-boolean</comment>
-        <translation type="unfinished"></translation>
+        <translation>模糊公差</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -2969,27 +2969,27 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>整个实体</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>特征</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换模式</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择特征</translation>
     </message>
     <message>
         <source>Plane</source>
@@ -2999,7 +2999,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a plane or face</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择平面或面</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3009,7 +3009,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>模糊公差</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3019,17 +3019,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>整个实体</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>特征</translation>
     </message>
     <message>
         <source>Overall length</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>总长度</translation>
     </message>
     <message>
         <source>Spacing</source>
@@ -3039,17 +3039,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Transform</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换模式</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择特征</translation>
     </message>
     <message>
         <source>Direction</source>
@@ -3059,7 +3059,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select an edge or axis</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择边或轴</translation>
     </message>
     <message>
         <source>Mode</source>
@@ -3074,17 +3074,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Occurrences</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>实例数</translation>
     </message>
     <message>
         <source>Second direction</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>第二方向</translation>
     </message>
     <message>
         <source>Mode2</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Mode2</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3094,7 +3094,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>模糊公差</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3104,17 +3104,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>整个实体</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>特征</translation>
     </message>
     <message>
         <source>Overall angle</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>总角度</translation>
     </message>
     <message>
         <source>Spacing</source>
@@ -3124,17 +3124,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Transform</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换模式</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择特征</translation>
     </message>
     <message>
         <source>Axis</source>
@@ -3144,7 +3144,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select an edge or axis</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择边或轴</translation>
     </message>
     <message>
         <source>Mode</source>
@@ -3159,7 +3159,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Occurrences</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>实例数</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3169,7 +3169,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>模糊公差</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3179,32 +3179,32 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>整个实体</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>特征</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换模式</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择特征</translation>
     </message>
     <message>
         <source>Circles</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>圆</translation>
     </message>
     <message>
         <source>Axis</source>
@@ -3214,32 +3214,32 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select an edge or axis</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择边或轴</translation>
     </message>
     <message>
         <source>Ring spacing</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>环间距</translation>
     </message>
     <message>
         <source>Spacing on ring</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>环上间距</translation>
     </message>
     <message>
         <source>Symmetry</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>对称</translation>
     </message>
     <message>
         <source>Start at feature</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>从特征开始</translation>
     </message>
     <message>
         <source>Binormal axis</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>副法线轴</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3249,7 +3249,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>模糊公差</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3259,17 +3259,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>整个实体</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>特征</translation>
     </message>
     <message>
         <source>Count</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>数量</translation>
     </message>
     <message>
         <source>Spacing</source>
@@ -3279,22 +3279,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Both</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>两者</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换模式</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择特征</translation>
     </message>
     <message>
         <source>Path</source>
@@ -3304,52 +3304,52 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select edges</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择边</translation>
     </message>
     <message>
         <source>By</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>按</translation>
     </message>
     <message>
         <source>Occurrences</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>实例数</translation>
     </message>
     <message>
         <source>Offsets</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>偏移</translation>
     </message>
     <message>
         <source>End Offset</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>终点偏移</translation>
     </message>
     <message>
         <source>Cyclic offset</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>循环偏移</translation>
     </message>
     <message>
         <source>Alignment</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>对齐</translation>
     </message>
     <message>
         <source>Align to path</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>沿路径对齐</translation>
     </message>
     <message>
         <source>Tangent axis</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>切线轴</translation>
     </message>
     <message>
         <source>Select an edge or axis</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择边或轴</translation>
     </message>
     <message>
         <source>Vertical axis</source>
@@ -3359,12 +3359,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Relative to first</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>相对于第一个</translation>
     </message>
     <message>
         <source>Origin point</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>原点</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3374,7 +3374,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>模糊公差</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3384,47 +3384,47 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>整个实体</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>特征</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换模式</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择特征</translation>
     </message>
     <message>
         <source>Points</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>点</translation>
     </message>
     <message>
         <source>Select a sketch or points</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择草图或点</translation>
     </message>
     <message>
         <source>Relative to first</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>相对于第一个</translation>
     </message>
     <message>
         <source>Origin point</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>原点</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3434,7 +3434,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>模糊公差</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3444,27 +3444,27 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>整个实体</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>特征</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>变换模式</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>选择特征</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3474,7 +3474,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>模糊公差</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -4151,11 +4151,11 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <name>ToolStrip</name>
     <message>
         <source>%1 items</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 项</translation>
     </message>
     <message>
         <source>More tools</source>
-        <translation type="unfinished"></translation>
+        <translation>更多工具</translation>
     </message>
     <message>
         <source>Remove from the toolbar</source>
@@ -4171,7 +4171,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>Done editing the toolbar</source>
-        <translation type="unfinished"></translation>
+        <translation>完成工具栏编辑</translation>
     </message>
     <message>
         <source>Edit the toolbar</source>

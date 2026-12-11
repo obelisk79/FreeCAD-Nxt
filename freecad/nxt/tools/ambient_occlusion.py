@@ -522,8 +522,11 @@ class AmbientOcclusion(QtCore.QObject):
         self.mirrors.clear()
 
     def stale(self, doc_name: str, recheck: bool = True) -> None:
-        """Read the model's roots again; `recheck`: new view providers
-        may still build their markers (RECHECK_POLLS)."""
+        """Read the model's roots again.
+
+        `recheck`: new view providers may still build their markers
+        (RECHECK_POLLS).
+        """
         mirror = self.mirrors.get(doc_name)
         if mirror is not None:
             mirror.stale = True

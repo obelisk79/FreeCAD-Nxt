@@ -120,7 +120,7 @@
     </message>
     <message>
         <source>First row</source>
-        <translation type="unfinished"></translation>
+        <translation>Первый ряд</translation>
     </message>
     <message>
         <source>First row locked: it shows the same tools in every workbench. Click to let each workbench keep its own first row again.</source>
@@ -302,11 +302,11 @@
     </message>
     <message>
         <source>Ctrl or Shift selects several; drag a separator to move what follows it</source>
-        <translation type="unfinished"></translation>
+        <translation>Ctrl или Shift выбирает несколько; перетащите разделитель, чтобы переместить то, что идёт за ним</translation>
     </message>
     <message>
         <source>Drop here to start a new row</source>
-        <translation type="unfinished"></translation>
+        <translation>Перетащите сюда, чтобы начать новый ряд</translation>
     </message>
 </context>
 <context>
@@ -1919,12 +1919,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a face</source>
         <comment>pd-extrude</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите грань</translation>
     </message>
     <message>
         <source>Select a shape or faces</source>
         <comment>pd-extrude</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите форму или грани</translation>
     </message>
     <message>
         <source>Offset</source>
@@ -1954,7 +1954,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a face or plane</source>
         <comment>pd-extrude</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите грань или плоскость</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2109,7 +2109,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a face</source>
         <comment>pd-revolve</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите грань</translation>
     </message>
     <message>
         <source>Up to</source>
@@ -2119,7 +2119,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a shape or faces</source>
         <comment>pd-revolve</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите форму или грани</translation>
     </message>
     <message>
         <source>Second side</source>
@@ -2149,7 +2149,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a face or plane</source>
         <comment>pd-revolve</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите грань или плоскость</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2364,22 +2364,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Pitch and height</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Шаг и высота</translation>
     </message>
     <message>
         <source>Pitch and turns</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Шаг и витки</translation>
     </message>
     <message>
         <source>Height and turns</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Высота и витки</translation>
     </message>
     <message>
         <source>Height, turns and growth</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Высота, витки и прирост</translation>
     </message>
     <message>
         <source>Operation</source>
@@ -2404,52 +2404,52 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Helix</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Спираль</translation>
     </message>
     <message>
         <source>Defined by</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Задано через</translation>
     </message>
     <message>
         <source>Pitch</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Шаг</translation>
     </message>
     <message>
         <source>Height</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Высота</translation>
     </message>
     <message>
         <source>Turns</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Витки</translation>
     </message>
     <message>
         <source>Cone angle</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Угол конуса</translation>
     </message>
     <message>
         <source>Growth</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Прирост</translation>
     </message>
     <message>
         <source>Turning</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Вращение</translation>
     </message>
     <message>
         <source>Right hand</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Правая</translation>
     </message>
     <message>
         <source>Left hand</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Левая</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2459,7 +2459,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fusion tolerance</source>
         <comment>pd-helix</comment>
-        <translation type="unfinished"></translation>
+        <translation>Допуск объединения</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -2489,7 +2489,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Box</source>
         <comment>pd-box</comment>
-        <translation type="unfinished"></translation>
+        <translation>Куб</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2524,22 +2524,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Cylinder</source>
         <comment>pd-cylinder</comment>
-        <translation type="unfinished"></translation>
+        <translation>Цилиндр</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-cylinder</comment>
-        <translation type="unfinished"></translation>
+        <translation>Заметание</translation>
     </message>
     <message>
         <source>Skew</source>
         <comment>pd-cylinder</comment>
-        <translation type="unfinished"></translation>
+        <translation>Наклон</translation>
     </message>
     <message>
         <source>Second Angle</source>
         <comment>pd-cylinder</comment>
-        <translation type="unfinished"></translation>
+        <translation>Второй угол</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2574,22 +2574,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Sphere</source>
         <comment>pd-sphere</comment>
-        <translation type="unfinished"></translation>
+        <translation>Сфера</translation>
     </message>
     <message>
         <source>Latitude</source>
         <comment>pd-sphere</comment>
-        <translation type="unfinished"></translation>
+        <translation>Широта</translation>
     </message>
     <message>
         <source>Angle2</source>
         <comment>pd-sphere</comment>
-        <translation type="unfinished"></translation>
+        <translation>Angle2</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-sphere</comment>
-        <translation type="unfinished"></translation>
+        <translation>Заметание</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2624,22 +2624,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Cone</source>
         <comment>pd-cone</comment>
-        <translation type="unfinished"></translation>
+        <translation>Конус</translation>
     </message>
     <message>
         <source>Base radius</source>
         <comment>pd-cone</comment>
-        <translation type="unfinished"></translation>
+        <translation>Радиус основания</translation>
     </message>
     <message>
         <source>Top radius</source>
         <comment>pd-cone</comment>
-        <translation type="unfinished"></translation>
+        <translation>Верхний радиус</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-cone</comment>
-        <translation type="unfinished"></translation>
+        <translation>Заметание</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2674,42 +2674,42 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Ellipsoid</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>Эллипсоид</translation>
     </message>
     <message>
         <source>Radius Y at zero matches Radius X.</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>Радиус Y, равный нулю, совпадает с радиусом X.</translation>
     </message>
     <message>
         <source>Radius Z</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>Радиус Z</translation>
     </message>
     <message>
         <source>Radius X</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>Радиус X</translation>
     </message>
     <message>
         <source>Radius Y</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>Радиус Y</translation>
     </message>
     <message>
         <source>Latitude</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>Широта</translation>
     </message>
     <message>
         <source>Angle2</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>Angle2</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-ellipsoid</comment>
-        <translation type="unfinished"></translation>
+        <translation>Заметание</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2744,32 +2744,32 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Torus</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>Тор</translation>
     </message>
     <message>
         <source>Ring radius</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>Радиус кольца</translation>
     </message>
     <message>
         <source>Tube radius</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>Радиус трубы</translation>
     </message>
     <message>
         <source>Tube</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>Труба</translation>
     </message>
     <message>
         <source>Angle2</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>Angle2</translation>
     </message>
     <message>
         <source>Sweep</source>
         <comment>pd-torus</comment>
-        <translation type="unfinished"></translation>
+        <translation>Заметание</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2804,27 +2804,27 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Prism</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>Призма</translation>
     </message>
     <message>
         <source>Sides</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>Стороны</translation>
     </message>
     <message>
         <source>Corner radius</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>Радиус скругления углов</translation>
     </message>
     <message>
         <source>Skew</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>Наклон</translation>
     </message>
     <message>
         <source>Second Angle</source>
         <comment>pd-prism</comment>
-        <translation type="unfinished"></translation>
+        <translation>Второй угол</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2864,52 +2864,52 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Base X</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Основание X</translation>
     </message>
     <message>
         <source>Xmax</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Xmax</translation>
     </message>
     <message>
         <source>Base Z</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Основание Z</translation>
     </message>
     <message>
         <source>Zmax</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Zmax</translation>
     </message>
     <message>
         <source>Top X</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Верх X</translation>
     </message>
     <message>
         <source>X2max</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>X2max</translation>
     </message>
     <message>
         <source>Top Z</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Верх Z</translation>
     </message>
     <message>
         <source>Z2max</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Z2max</translation>
     </message>
     <message>
         <source>Height</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Высота</translation>
     </message>
     <message>
         <source>Ymax</source>
         <comment>pd-wedge</comment>
-        <translation type="unfinished"></translation>
+        <translation>Ymax</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2944,12 +2944,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Bodies</source>
         <comment>pd-boolean</comment>
-        <translation type="unfinished"></translation>
+        <translation>Тела</translation>
     </message>
     <message>
         <source>Select bodies</source>
         <comment>pd-boolean</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите тела</translation>
     </message>
     <message>
         <source>Result</source>
@@ -2959,7 +2959,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-boolean</comment>
-        <translation type="unfinished"></translation>
+        <translation>Нечёткий допуск</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -2969,27 +2969,27 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>Всё тело</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>Элементы</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>Преобразование</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>Режим преобразования</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите элементы</translation>
     </message>
     <message>
         <source>Plane</source>
@@ -2999,7 +2999,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select a plane or face</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите плоскость или грань</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3009,7 +3009,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-mirrored</comment>
-        <translation type="unfinished"></translation>
+        <translation>Нечёткий допуск</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3019,17 +3019,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Всё тело</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Элементы</translation>
     </message>
     <message>
         <source>Overall length</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Общая длина</translation>
     </message>
     <message>
         <source>Spacing</source>
@@ -3039,17 +3039,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Transform</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Преобразование</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Режим преобразования</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите элементы</translation>
     </message>
     <message>
         <source>Direction</source>
@@ -3059,7 +3059,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select an edge or axis</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите ребро или ось</translation>
     </message>
     <message>
         <source>Mode</source>
@@ -3074,17 +3074,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Occurrences</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Количество копий</translation>
     </message>
     <message>
         <source>Second direction</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Второе направление</translation>
     </message>
     <message>
         <source>Mode2</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Mode2</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3094,7 +3094,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-linear-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Нечёткий допуск</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3104,17 +3104,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Всё тело</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Элементы</translation>
     </message>
     <message>
         <source>Overall angle</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Общий угол</translation>
     </message>
     <message>
         <source>Spacing</source>
@@ -3124,17 +3124,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Transform</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Преобразование</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Режим преобразования</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите элементы</translation>
     </message>
     <message>
         <source>Axis</source>
@@ -3144,7 +3144,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select an edge or axis</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите ребро или ось</translation>
     </message>
     <message>
         <source>Mode</source>
@@ -3159,7 +3159,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Occurrences</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Количество копий</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3169,7 +3169,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-polar-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Нечёткий допуск</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3179,32 +3179,32 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Всё тело</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Элементы</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Преобразование</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Режим преобразования</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите элементы</translation>
     </message>
     <message>
         <source>Circles</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Окружности</translation>
     </message>
     <message>
         <source>Axis</source>
@@ -3214,32 +3214,32 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select an edge or axis</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите ребро или ось</translation>
     </message>
     <message>
         <source>Ring spacing</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Шаг колец</translation>
     </message>
     <message>
         <source>Spacing on ring</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Шаг на кольце</translation>
     </message>
     <message>
         <source>Symmetry</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Симметрия</translation>
     </message>
     <message>
         <source>Start at feature</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Начать с элемента</translation>
     </message>
     <message>
         <source>Binormal axis</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Ось бинормали</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3249,7 +3249,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-circular-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Нечёткий допуск</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3259,17 +3259,17 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Всё тело</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Элементы</translation>
     </message>
     <message>
         <source>Count</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Количество</translation>
     </message>
     <message>
         <source>Spacing</source>
@@ -3279,22 +3279,22 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Both</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Оба</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Преобразование</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Режим преобразования</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите элементы</translation>
     </message>
     <message>
         <source>Path</source>
@@ -3304,52 +3304,52 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Select edges</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите рёбра</translation>
     </message>
     <message>
         <source>By</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>По</translation>
     </message>
     <message>
         <source>Occurrences</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Количество копий</translation>
     </message>
     <message>
         <source>Offsets</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Смещения</translation>
     </message>
     <message>
         <source>End Offset</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Конечное смещение</translation>
     </message>
     <message>
         <source>Cyclic offset</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Циклическое смещение</translation>
     </message>
     <message>
         <source>Alignment</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выравнивание</translation>
     </message>
     <message>
         <source>Align to path</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выровнять по пути</translation>
     </message>
     <message>
         <source>Tangent axis</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Касательная ось</translation>
     </message>
     <message>
         <source>Select an edge or axis</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите ребро или ось</translation>
     </message>
     <message>
         <source>Vertical axis</source>
@@ -3359,12 +3359,12 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Relative to first</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Относительно первого</translation>
     </message>
     <message>
         <source>Origin point</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Начальная точка</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3374,7 +3374,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-path-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Нечёткий допуск</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3384,47 +3384,47 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Всё тело</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Элементы</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Преобразование</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Режим преобразования</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите элементы</translation>
     </message>
     <message>
         <source>Points</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Точки</translation>
     </message>
     <message>
         <source>Select a sketch or points</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите эскиз или точки</translation>
     </message>
     <message>
         <source>Relative to first</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Относительно первого</translation>
     </message>
     <message>
         <source>Origin point</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Начальная точка</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3434,7 +3434,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-point-pattern</comment>
-        <translation type="unfinished"></translation>
+        <translation>Нечёткий допуск</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -3444,27 +3444,27 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Whole body</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>Всё тело</translation>
     </message>
     <message>
         <source>Features</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>Элементы</translation>
     </message>
     <message>
         <source>Transform</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>Преобразование</translation>
     </message>
     <message>
         <source>Transform Mode</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>Режим преобразования</translation>
     </message>
     <message>
         <source>Select features</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>Выберите элементы</translation>
     </message>
     <message>
         <source>Result</source>
@@ -3474,7 +3474,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Fuzzy tolerance</source>
         <comment>pd-multi-transform</comment>
-        <translation type="unfinished"></translation>
+        <translation>Нечёткий допуск</translation>
     </message>
     <message>
         <source>Merge faces</source>
@@ -4151,11 +4151,11 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <name>ToolStrip</name>
     <message>
         <source>%1 items</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 элементов</translation>
     </message>
     <message>
         <source>More tools</source>
-        <translation type="unfinished"></translation>
+        <translation>Другие инструменты</translation>
     </message>
     <message>
         <source>Remove from the toolbar</source>
@@ -4171,7 +4171,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>Done editing the toolbar</source>
-        <translation type="unfinished"></translation>
+        <translation>Завершить редактирование панели</translation>
     </message>
     <message>
         <source>Edit the toolbar</source>
