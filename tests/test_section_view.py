@@ -42,6 +42,68 @@ class Vec:
 App.Vector = Vec
 
 
+def cube(offset: float = 0.0) -> tuple[list[tuple[float, float, float]],
+                                       list[tuple[int, int, int]]]:
+    """A unit cube's mesh, its corners repeated per face as FreeCAD's are."""
+    faces = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1),
+             (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
+    corners = [(x + offset, y, z) for x in (0.0, 1.0) for y in (0.0, 1.0)
+               for z in (0.0, 1.0)]
+    points: list[tuple[float, float, float]] = []
+    triangles: list[tuple[int, int, int]] = []
+    for a, b, c, d in faces:
+        base = len(points)
+        points += [corners[a], corners[b], corners[c], corners[d]]
+        triangles += [(base, base + 1, base + 2), (base, base + 2, base + 3)]
+    return points, triangles
+
+
+class MeshCutTests(unittest.TestCase):
+    """section_cap.cut_loops: the sketch section's caps from the view mesh."""
+
+    def setUp(self) -> None:
+        import numpy
+        from freecad.nxt.tools import section_cap
+        self.numpy, self.cut = numpy, section_cap.cut_loops
+        self.up = numpy.array((0.0, 0.0, 1.0))
+
+    def test_closed_mesh_gives_one_closed_loop(self) -> None:
+        points, triangles = cube()
+        loops = self.cut(points, triangles, self.up, 0.5)
+        self.assertEqual(len(loops), 1)
+        loop = loops[0]
+        self.assertTrue(self.numpy.allclose(loop[:, 2], 0.5))
+        # the square's four corners are on it
+        for corner in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            self.assertTrue(self.numpy.any(self.numpy.all(
+                self.numpy.isclose(loop[:, :2], corner), axis=1)))
+
+    def test_two_solids_two_loops(self) -> None:
+        a, ta = cube()
+        b, tb = cube(offset=3.0)
+        triangles = ta + [(i + len(a), j + len(a), k + len(a))
+                          for i, j, k in tb]
+        self.assertEqual(len(self.cut(a + b, triangles, self.up, 0.5)), 2)
+
+    def test_open_mesh_is_refused(self) -> None:
+        points, triangles = cube()
+        side = triangles[:4] + triangles[6:]     # one side face missing
+        self.assertIsNone(self.cut(points, side, self.up, 0.5))
+
+    def test_plane_through_vertices_still_closes(self) -> None:
+        points = [(1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0),
+                  (0, 0, 1), (0, 0, -1)]        # an octahedron
+        triangles = [(k, (k + 1) % 4, tip) for tip in (4, 5)
+                     for k in range(4)]
+        loops = self.cut(points, triangles, self.up, 0.0)
+        self.assertEqual(len(loops), 1)
+        self.assertEqual(len(loops[0]), 4)
+
+    def test_missed_mesh_gives_nothing(self) -> None:
+        points, triangles = cube()
+        self.assertEqual(self.cut(points, triangles, self.up, 5.0), [])
+
+
 class PlaneTests(unittest.TestCase):
 
     def test_the_axes_span_the_plane(self) -> None:

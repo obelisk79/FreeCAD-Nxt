@@ -54,6 +54,14 @@ class Group:
     def getNodeId(self) -> int:  # noqa: N802
         return self.node_id
 
+    refs = 0
+
+    def ref(self) -> None:
+        self.refs += 1
+
+    def unref(self) -> None:
+        self.refs -= 1
+
 
 class Separator(Group):
     kinds = ("separator", "group")
@@ -183,6 +191,26 @@ class DrawnTest(unittest.TestCase):
         drawn = self.drawn.of([root])[0]
         self.assertIsNot(drawn, root)
         self.assertEqual(drawn.getNumChildren(), 0)
+
+    def test_copied_groups_held_while_kept(self) -> None:
+        inner = Separator(Shape(), Shape())
+        root = Separator(inner)
+        self.found[id(root)] = {(0, 1)}   # an annotation, say
+        self.drawn.of([root])
+        self.assertEqual((root.refs, inner.refs), (1, 1))
+        self.drawn.of([])               # the object was deleted
+        self.assertEqual((root.refs, inner.refs), (0, 0))
+
+    def test_copied_groups_released_when_copied_again(self) -> None:
+        root = Separator(Shape(), Shape())
+        self.found[id(root)] = {(1,)}
+        self.drawn.of([root])
+        root.children.append(Shape())
+        root.node_id += 1
+        self.drawn.of([root])
+        self.assertEqual(root.refs, 1)
+        self.drawn.clear()
+        self.assertEqual(root.refs, 0)
 
     def test_gone_root_forgotten(self) -> None:
         root = Separator(Shape())

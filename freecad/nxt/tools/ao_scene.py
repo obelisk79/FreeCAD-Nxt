@@ -134,14 +134,17 @@ class Drawn:
         self._address = address
         #: Per root address: its node id, what the passes draw of it, and
         #: what that copy was made from (chains left out, the groups
-        #: copied and their shape).
+        #: copied and their shape). The groups are held with a Coin
+        #: reference: a pivy wrapper alone keeps no node alive, and a
+        #: deleted object's groups were read after FreeCAD freed them.
         self._kept: dict[int, tuple[int, Any, set[Chain], list[Any],
                                     tuple[int, ...]]] = {}
 
     def of(self, roots: list[Any]) -> list[Any]:
         """What the passes draw of `roots`; forgets roots no longer here."""
         present = {self._address(n) for n in roots}
-        self._kept = {k: v for k, v in self._kept.items() if k in present}
+        for key in [k for k in self._kept if k not in present]:
+            _release(self._kept.pop(key)[3])
         return [self._one(n) for n in roots]
 
     def _one(self, root: Any) -> Any:
@@ -160,8 +163,20 @@ class Drawn:
             result = without(self._coin, root, chains, copied)
         else:
             result, copied = root, []
+        if kept is not None and copied is not kept[3]:
+            _release(kept[3])
+        if kept is None or copied is not kept[3]:
+            for group in copied:
+                group.ref()
         self._kept[key] = (node_id, result, chains, copied, shape(copied))
         return result
 
     def clear(self) -> None:
+        for kept in self._kept.values():
+            _release(kept[3])
         self._kept.clear()
+
+
+def _release(groups: list[Any]) -> None:
+    for group in groups:
+        group.unref()

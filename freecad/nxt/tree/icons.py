@@ -117,18 +117,23 @@ class IconProvider(QQuickImageProvider):
 
     @staticmethod
     def _desaturate(pixmap: QtGui.QPixmap) -> QtGui.QPixmap:
-        """The same icon in grey, alpha intact (Grayscale8 drops alpha)."""
-        image = pixmap.toImage().convertToFormat(
-            QtGui.QImage.Format.Format_ARGB32)
-        for y in range(image.height()):
-            for x in range(image.width()):
-                colour = image.pixelColor(x, y)
-                if colour.alpha() == 0:
-                    continue
-                grey = QtGui.qGray(colour.rgb())
-                image.setPixelColor(x, y, QtGui.QColor(grey, grey, grey,
-                                                       colour.alpha()))
-        return QtGui.QPixmap.fromImage(image)
+        """The same icon in grey, alpha intact.
+
+        Grayscale8 drops the alpha, so the original's is put back by
+        drawing it over the grey with DestinationIn. Done pixel by pixel
+        in Python, it took some 150 ms a tree rebuild.
+        """
+        image = pixmap.toImage()
+        grey = image.convertToFormat(
+            QtGui.QImage.Format.Format_Grayscale8).convertToFormat(
+            QtGui.QImage.Format.Format_ARGB32_Premultiplied)
+        painter = QtGui.QPainter(grey)
+        painter.setCompositionMode(
+            QtGui.QPainter.CompositionMode.CompositionMode_DestinationIn)
+        painter.drawImage(0, 0, image)
+        painter.end()
+        grey.setDevicePixelRatio(pixmap.devicePixelRatio())
+        return QtGui.QPixmap.fromImage(grey)
 
     def _blank(self, width: int, height: int) -> QtGui.QPixmap:
         pixmap = QtGui.QPixmap(max(width, 1), max(height, 1))

@@ -885,11 +885,27 @@ class Section:
         wedge = self.is_wedge()
         nb = self.normal_b()
 
+        def cut(k: int, normal: App.Vector, distance: float) -> list[Any]:
+            """Solid `k`'s cut faces. Without an exact cut in the document
+            (sketch edit), from the view's mesh: the kernel's slice of a
+            complex solid took up to 0.3 s, and could not yield."""
+            shape = shapes[k]
+            if not self.exact_cut and not misses(shape, normal, distance):
+                mesh = self._meshes.mesh(k)
+                if mesh is not None:
+                    try:
+                        faces = section_cap.mesh_cut(mesh, normal, distance)
+                    except Exception:  # noqa: BLE001 - the kernel's, then
+                        faces = None
+                    if faces is not None:
+                        return faces
+            return cut_faces([shape], normal, distance)[0]
+
         def sliced(normal: App.Vector) -> Iterator[None]:
             faces: list[list[Any]] = []
             meshes: list[Any] = []
-            for shape in shapes:
-                faces += cut_faces([shape], normal, normal.dot(point))
+            for k in range(len(shapes)):
+                faces.append(cut(k, normal, normal.dot(point)))
                 meshes.append(section_cap.cap_mesh(faces[-1])
                               if faces[-1] else None)
                 yield

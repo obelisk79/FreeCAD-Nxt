@@ -49,7 +49,6 @@ RECHECK_POLLS = 3
 PERCENT = 100.0
 #: Properties whose change moves the model's bounding box.
 VISIBILITY = "Visibility"
-DISPLAY_MODE = "DisplayMode"
 GEOMETRY_PROPERTIES = frozenset({"Shape", "Placement", VISIBILITY, "Mesh",
                                  "Points"})
 #: Camera fields that navigation changes; clipping planes are refitted
@@ -451,8 +450,11 @@ class _Observer:
 
     def slotChangedObject(self, obj: Any, prop: str) -> None:  # noqa: N802
         if prop in GEOMETRY_PROPERTIES:
-            self.owner.moved(obj.Document.Name,
-                             recheck=prop == VISIBILITY)
+            # only something shown can bring markers to leave out:
+            # Sketcher hides a dozen objects entering edit
+            shown = prop == VISIBILITY and bool(
+                getattr(obj, VISIBILITY, False))
+            self.owner.moved(obj.Document.Name, recheck=shown)
 
     def slotUndoDocument(self, doc: Any) -> None:  # noqa: N802
         self.owner.stale(doc.Name)
@@ -480,13 +482,6 @@ class _EditObserver:
     def slotResetEdit(self, _view_provider: Any) -> None:  # noqa: N802
         if not settings.get("AOInSketchEdit"):
             self.owner.sync()
-
-    def slotChangedObject(self, view_provider: Any,  # noqa: N802
-                          prop: str) -> None:
-        # the lines' mask holds the shown display mode's lines only
-        if prop == DISPLAY_MODE:
-            with contextlib.suppress(Exception):
-                self.owner.moved(view_provider.Object.Document.Name)
 
 
 class AmbientOcclusion(QtCore.QObject):
@@ -526,13 +521,16 @@ class AmbientOcclusion(QtCore.QObject):
         self.views.clear()
         self.mirrors.clear()
 
-    def stale(self, doc_name: str) -> None:
+    def stale(self, doc_name: str, recheck: bool = True) -> None:
+        """Read the model's roots again; `recheck`: new view providers
+        may still build their markers (RECHECK_POLLS)."""
         mirror = self.mirrors.get(doc_name)
         if mirror is not None:
             mirror.stale = True
             mirror.diagonal = None
             mirror.version += 1
-            mirror.recheck_due = RECHECK_POLLS
+            if recheck:
+                mirror.recheck_due = RECHECK_POLLS
         self.redraw(doc_name)
 
     def moved(self, doc_name: str, recheck: bool = False) -> None:
@@ -592,7 +590,8 @@ class AmbientOcclusion(QtCore.QObject):
         if mirror is None:
             mirror = self.mirrors[doc.Name] = Mirror()
         if selection.getNumChildren() != mirror.count:
-            self.stale(doc.Name)
+            # the section view's own nodes: no view provider to wait for
+            self.stale(doc.Name, recheck=False)
         if mirror.stale:
             mirror.refresh(selection)
         elif mirror.recheck_due and not any(

@@ -139,6 +139,24 @@ class LookTests(unittest.TestCase):
         self.assertFalse(resources.set(ao_pipeline.INTENSITY, 2.0))
         self.assertEqual([p.value for p in built], [2.0, 2.0])
 
+    def test_hidden_objects_need_no_search(self) -> None:
+        effect = ao.AmbientOcclusion()
+        mirror = types.SimpleNamespace(stale=False, diagonal=1.0,
+                                       version=0, mark=None,
+                                       recheck_due=0)
+        effect.mirrors["Doc"] = mirror  # type: ignore[assignment]
+        observer = ao._Observer(effect)
+        doc = types.SimpleNamespace(Name="Doc")
+        observer.slotChangedObject(
+            types.SimpleNamespace(Document=doc, Visibility=False),
+            "Visibility")
+        self.assertEqual(mirror.recheck_due, 0)
+        self.assertEqual(mirror.version, 1)     # still redrawn
+        observer.slotChangedObject(
+            types.SimpleNamespace(Document=doc, Visibility=True),
+            "Visibility")
+        self.assertEqual(mirror.recheck_due, ao.RECHECK_POLLS)
+
     def test_model_searched_again_only_after_a_change(self) -> None:
         effect = ao.AmbientOcclusion()
         mirror = types.SimpleNamespace(stale=False, diagonal=1.0,
@@ -152,6 +170,10 @@ class LookTests(unittest.TestCase):
         mirror.recheck_due = 0
         effect.stale("Doc")
         self.assertEqual(mirror.recheck_due, ao.RECHECK_POLLS)
+        mirror.recheck_due = 0
+        effect.stale("Doc", recheck=False)   # the section view's nodes
+        self.assertEqual(mirror.recheck_due, 0)
+        self.assertTrue(mirror.stale)
 
     def test_a_new_radius_restarts_the_histories(self) -> None:
         resources = ao.ViewResources()

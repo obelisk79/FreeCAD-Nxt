@@ -223,6 +223,104 @@ def _segments(points: Any, triangles: Any, n: Any, distance: float) -> Any:
     return pairs.reshape(-1, 3)
 
 
+#: Vertices closer than this share of the mesh's size are one: the
+#: view's mesh repeats each edge's vertices for the faces on either side.
+MERGE_SHARE = 1e-9
+
+
+def cut_loops(points: Any, triangles: Any, n: Any,
+              distance: float) -> list[Any] | None:
+    """The closed loops where the plane at `distance` along `n` cuts a mesh.
+
+    Each loop is an (m, 3) array of points in order. Crossings are made
+    per mesh edge, so the triangles either side of an edge share them
+    exactly and the loops close without a tolerance. None where the mesh
+    is open along the cut (a loop would not close).
+    """
+    numpy = _numpy()
+    points = numpy.asarray(points, dtype=float)
+    triangles = numpy.asarray(triangles, dtype=int).reshape(-1, 3)
+    if not len(triangles):
+        return []
+    scale = max(float(numpy.ptp(points, axis=0).max()), 1e-12)
+    grid = numpy.round(points / (scale * MERGE_SHARE)).astype(numpy.int64)
+    _rows, first, inverse = numpy.unique(grid, axis=0, return_index=True,
+                                         return_inverse=True)
+    merged = points[first]
+    tris = inverse.reshape(-1)[triangles]
+    heights = merged @ n - distance
+    # a vertex on the plane counts as above it: no crossing at a corner
+    heights[heights == 0.0] = scale * MERGE_SHARE
+    above = heights[tris] > 0
+    crossed = above.any(axis=1) & ~above.all(axis=1)
+    tris, above = tris[crossed], above[crossed]
+    if not len(tris):
+        return []
+    # each crossed triangle has exactly two edges whose ends straddle
+    pairs = numpy.stack([numpy.sort(tris[:, list(e)], axis=1)
+                         for e in EDGES], axis=1)          # (k, 3, 2)
+    straddle = numpy.stack([above[:, a] != above[:, b] for a, b in EDGES],
+                           axis=1)                         # (k, 3)
+    ends = pairs[straddle].reshape(-1, 2, 2)               # (k, 2, 2)
+    keys, link = numpy.unique(ends.reshape(-1, 2), axis=0,
+                              return_inverse=True)
+    link = link.reshape(-1, 2)
+    i, j = keys[:, 0], keys[:, 1]
+    t = heights[i] / (heights[i] - heights[j])
+    crossings = merged[i] + (merged[j] - merged[i]) * t[:, None]
+    neighbours: list[list[int]] = [[] for _ in range(len(keys))]
+    for a, b in link.tolist():
+        neighbours[a].append(b)
+        neighbours[b].append(a)
+    if any(len(near) != 2 for near in neighbours):
+        return None
+    seen = [False] * len(keys)
+    loops = []
+    for start in range(len(keys)):
+        if seen[start]:
+            continue
+        loop, previous, here = [start], -1, start
+        seen[start] = True
+        while True:
+            a, b = neighbours[here]
+            step = b if a == previous else a
+            if step == start:
+                break
+            if seen[step]:
+                return None
+            seen[step] = True
+            loop.append(step)
+            previous, here = here, step
+        loops.append(crossings[loop])
+    return loops
+
+
+def mesh_cut(mesh: tuple[Any, Any], normal: App.Vector,
+             distance: float) -> list[Any] | None:
+    """The faces where the plane cuts a solid's view mesh, as cut_faces
+    gives them; None where the mesh does not close along the cut.
+
+    Holes come out as holes. The cut follows the surfaces as drawn, not
+    the exact solid, so the cap lines up with what is on screen.
+    """
+    import Part
+    numpy = _numpy()
+    n = numpy.array((normal.x, normal.y, normal.z))
+    loops = cut_loops(mesh[0], mesh[1], n, distance)
+    if loops is None:
+        return None
+    wires = []
+    for loop in loops:
+        corners = [App.Vector(*p) for p in loop.tolist()]
+        kept = [c for k, c in enumerate(corners)
+                if not c.isEqual(corners[k - 1], 0.0)]
+        if len(kept) >= 3:
+            wires.append(Part.makePolygon([*kept, kept[0]]))
+    if not wires:
+        return []
+    return list(Part.makeFace(wires, "Part::FaceMakerBullseye").Faces)
+
+
 class Meshes:
     """Each solid's triangles, meshed the first time the plane crosses it.
 

@@ -10,10 +10,12 @@ as eye depths, and the composite skips the pixels they cover.
 The paths start at a group of our own (the view's camera, the mask's
 draw style and shader, then the model's mirror), never at the view's
 scene graph: closing a document frees that graph, and nothing here may
-hold on to it. Only shown lines are searched, so a display mode change
-or a shown object asks for a new search (the model's version): through
-every switch child, an assembly's hidden display modes and Origins gave
-seven times the paths, each one drawn every frame.
+hold on to it. Only shown lines are searched, again with any change to
+the model (its version): through every switch child, an assembly's
+hidden display modes and Origins gave seven times the paths. A display
+mode change alone is not seen until the next change to the model: a
+Gui observer's slotChangedObject would see it, but breaks Python view
+providers (docs/agents/pitfalls.md).
 """
 
 from __future__ import annotations
