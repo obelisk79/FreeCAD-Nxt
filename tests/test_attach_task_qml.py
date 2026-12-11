@@ -55,6 +55,8 @@ ATTACHED: dict[str, Any] = {
     "pathText": "0.35",
     "offset": ["12 mm", "0 mm", "15 mm", "0 °", "0 °", "30 °"],
     "offsetUsed": True, "turns": True,
+    "owner": "Doc#Sketch", "pathExpression": "",
+    "offsetExpressions": ["VarSet.off", "", "", "", "", ""],
 }
 EMPTY = dict(ATTACHED, attached=False, picking=True, references=[],
              wayLabel="", variants=[], alongPath=False, offsetUsed=False)

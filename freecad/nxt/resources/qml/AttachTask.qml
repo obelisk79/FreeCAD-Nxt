@@ -222,6 +222,7 @@ Item {
                     //: A fraction of the path: steps of a twentieth.
                     stepFor: function (_modifiers) { return root.pathStep; }
                     shown: attach.pathText
+                    expression: attach.pathExpression
                     send: function (text) { return attach.setPath(text); }
                 }
                 Text {
@@ -449,6 +450,8 @@ Item {
                     width: axisCell.width - axisName.width - 4
                     stepFor: stepsIn(offsetRow.unit)
                     shown: attach.offset[offsetRow.first + axisCell.index] || ""
+                    expression: attach.offsetExpressions[
+                        offsetRow.first + axisCell.index] || ""
                     send: function (text) {
                         return attach.setOffset(offsetRow.first + axisCell.index,
                                                 text);
@@ -459,24 +462,35 @@ Item {
     }
 
     // A field that shows the stored value until typed in, then applies
-    // on Return or on leaving it; Escape puts the value back.
+    // on Return or on leaving it; Escape puts the value back. It takes
+    // "=" expressions as the other value fields do: one bound shows its
+    // value in the accent, and its expression to edit once focused.
     component NumberField: TextField {
         id: field
         property string shown: ""
+        //: The expression bound to the value, or "".
+        property string expression: ""
         property var send: null
         property bool typed: false
 
         height: theme.fieldHeight
+        owner: attach.owner
+        bound: field.expression.length > 0
         Component.onCompleted: text = shown
-        onShownChanged: if (!typed) text = shown
+        onShownChanged: if (!typed && !input.activeFocus) text = shown
 
         function apply() {
-            if (typed && !(send && send(text)))
+            if (typed && (field.assistFragment || !(send && send(text))))
                 text = shown;
             typed = false;
         }
 
-        onEdited: if (input.activeFocus) typed = text !== shown
+        function leave() {
+            field.apply();
+            field.text = field.shown;
+        }
+
+        onEdited: if (input.activeFocus) typed = text !== field.editing()
         onAccepted: apply()
         onStepped: {
             typed = true;
@@ -486,12 +500,32 @@ Item {
             text = shown;
             typed = false;
         }
+        onAssistAbandoned: field.leave()
+
+        //: What the field holds while focused.
+        function editing() {
+            return field.bound ? "= " + field.expression : field.shown;
+        }
+
         Connections {
             target: field.input
             function onActiveFocusChanged() {
-                if (!field.input.activeFocus)
-                    field.apply();
+                if (field.assistReturning)
+                    return;
+                if (field.input.activeFocus) {
+                    if (!field.typed)
+                        field.text = field.editing();
+                } else if (!field.assistHolding) {
+                    field.leave();
+                }
             }
+        }
+
+        HoverHandler { id: fieldHover }
+        NxtToolTip {
+            shown: fieldHover.hovered && field.bound
+                   && !field.input.activeFocus
+            text: "= " + field.expression
         }
     }
 }

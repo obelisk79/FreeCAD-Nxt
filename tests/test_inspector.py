@@ -227,5 +227,31 @@ class ApplyTests(unittest.TestCase):
         self.assertEqual(thing.Document.log[-1], "abort")
 
 
+class PartPathTests(unittest.TestCase):
+    """Where an expression on one part of a property is bound (#294)."""
+
+    def test_paths(self) -> None:
+        from freecad.nxt.inspector import layout
+        self.assertEqual(layout.part_path("Placement", "Angle"),
+                         "Placement.Rotation.Angle")
+        self.assertEqual(layout.part_path("Placement", "Axis.z"),
+                         "Placement.Rotation.Axis.z")
+        self.assertEqual(layout.part_path("AttachmentOffset",
+                                          "Rotation.Yaw"),
+                         "AttachmentOffset.Rotation.Yaw")
+        self.assertEqual(layout.part_path("MapPathParameter", ""),
+                         "MapPathParameter")
+
+    def test_a_value_takes_the_expression_off(self) -> None:
+        from freecad.nxt.inspector import layout
+        cleared: list[tuple[str, Any]] = []
+        obj = types.SimpleNamespace(
+            ExpressionEngine=[(".AttachmentOffset.Base.x", "VarSet.off")],
+            setExpression=lambda path, e: cleared.append((path, e)))
+        self.assertFalse(layout.bind_part(obj, "AttachmentOffset",
+                                          "Base.x", "2 mm"))
+        self.assertEqual(cleared, [("AttachmentOffset.Base.x", None)])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -418,7 +418,12 @@ def _part_expressions(parts: list[dict[str, Any]], container: Any,
 
 
 def part_path(prop: str, path: str) -> str:
-    """The expression path of a component: "Placement.Rotation.Angle"."""
+    """The expression path of a component: "Placement.Rotation.Angle".
+
+    "" is the whole property; a FreeCAD path ("Rotation.Yaw") is kept.
+    """
+    if not path:
+        return prop
     if path.startswith("Axis."):
         return "%s.Rotation.%s" % (prop, path)
     if path == "Angle":
@@ -433,19 +438,27 @@ def part_expression(container: Any, prop: str, path: str) -> str:
     return str(bound.get(part_path(prop, path), ""))
 
 
-def _assign_part(container: Any, prop: str, path: str, text: str) -> None:
-    """Set one component of a vector or placement.
+def bind_part(container: Any, prop: str, path: str, text: str) -> bool:
+    """Bind "=..." to one component, as FreeCAD's own panels do.
 
-    "=..." binds an expression to it, as FreeCAD's own panels do; a
-    number replaces one.
+    True if it did. A value instead takes off any expression the
+    component had, for the caller to set. Raises when FreeCAD cannot work
+    the expression out: it binds a name it cannot find, and fails later.
     """
     if text.strip().startswith("="):
         expression = expressions.prepared(container, text)
         container.evalExpression(expression)
         container.setExpression(part_path(prop, path), expression)
-        return
+        return True
     if part_expression(container, prop, path):
         container.setExpression(part_path(prop, path), None)
+    return False
+
+
+def _assign_part(container: Any, prop: str, path: str, text: str) -> None:
+    """Set one component of a vector or placement; "=..." binds one."""
+    if bind_part(container, prop, path, text):
+        return
     value = getattr(container, prop)
     number = units.number_value(text)
     if path in AXES:

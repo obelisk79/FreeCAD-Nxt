@@ -25,7 +25,7 @@ import FreeCADGui as Gui
 from ..app.i18n import translate
 from ..core import log, units, widgets
 from ..core.qt import QtCore, QtWidgets
-from . import attach_ways
+from . import attach_ways, expressions
 from .attach_ways import DETACHED, MOST_REFERENCES
 from .editing import DATUMS
 from .task_layout import RENEW_MS, TaskLayout, fitted_view, tab_in_order
@@ -33,6 +33,12 @@ from .task_sync import SWAPPED
 
 #: Offset fields in panel order: move X Y Z, then turn about X Y Z.
 MOVES = 3
+OFFSET = "AttachmentOffset"
+#: Each offset field's part of the offset, as an expression names it:
+#: turns about X, Y and Z are roll, pitch and yaw.
+OFFSET_PARTS = ("Base.x", "Base.y", "Base.z",
+                "Rotation.Roll", "Rotation.Pitch", "Rotation.Yaw")
+PATH = "MapPathParameter"
 ANGLE = "°"
 LENGTH = "mm"
 #: FreeCAD's attachment box, in its dialog for a datum or a new sketch.
@@ -237,6 +243,8 @@ class Attachment:
         self._apply()
 
     def set_path(self, text: str) -> bool:
+        if self._bound(PATH, "", text):
+            return True
         value = units.internal_value(text)
         if value is None:
             return False
@@ -251,6 +259,8 @@ class Attachment:
         return [base.x, base.y, base.z, roll, pitch, yaw]
 
     def set_offset(self, index: int, text: str) -> bool:
+        if self._bound(OFFSET, OFFSET_PARTS[index], text):
+            return True
         value = units.internal_value(
             text, LENGTH if index < MOVES else ANGLE)
         if value is None:
@@ -259,6 +269,24 @@ class Attachment:
         values[index] = value
         self._write_offset(values)
         return True
+
+    def _bound(self, prop: str, path: str, text: str) -> bool:
+        """Bind "=..." to a part of the attachment; a value unbinds it.
+
+        The expression is the object's: worked out, it is read back into
+        the engine, whose next write would otherwise undo it.
+        """
+        from ..inspector import layout
+        if not layout.bind_part(self.obj, prop, path, text):
+            return False
+        self.obj.recompute()
+        self.engine.readParametersFromFeature(self.obj)
+        self._apply()
+        return True
+
+    def expression_of(self, prop: str, path: str) -> str:
+        from ..inspector import layout
+        return layout.part_expression(self.obj, prop, path)
 
     def reset_offset(self) -> None:
         self._write_offset([0.0] * (2 * MOVES))
@@ -685,6 +713,21 @@ class AttachBridge(QtCore.QObject):
     def pathText(self) -> str:  # noqa: N802 - QML API
         return "%g" % float(self._task.engine.Parameter)
 
+    @QtCore.Property(str, constant=True)
+    def owner(self) -> str:
+        """The object, for its fields' expressions: "Document#Name"."""
+        obj = self._task.obj
+        return "%s#%s" % (obj.Document.Name, obj.Name)
+
+    @QtCore.Property(str, notify=changed)
+    def pathExpression(self) -> str:  # noqa: N802 - QML API
+        return self._task.expression_of(PATH, "")
+
+    @QtCore.Property(list, notify=changed)
+    def offsetExpressions(self) -> list[str]:  # noqa: N802 - QML API
+        return [self._task.expression_of(OFFSET, part)
+                for part in OFFSET_PARTS]
+
     @QtCore.Property(list, notify=changed)
     def offset(self) -> list[str]:
         return [_quantity(value, LENGTH if index < MOVES else ANGLE)
@@ -726,18 +769,30 @@ class AttachBridge(QtCore.QObject):
 
     @QtCore.Slot(str, result=bool)
     def setPath(self, text: str) -> bool:  # noqa: N802 - QML API
-        if units.internal_value(text) is None:
+        if not self._readable(text, None):
             return False
         self.later(lambda: self._task.set_path(text))
         return True
 
     @QtCore.Slot(int, str, result=bool)
     def setOffset(self, index: int, text: str) -> bool:  # noqa: N802
-        unit = LENGTH if index < MOVES else ANGLE
-        if units.internal_value(text, unit) is None:
+        if not self._readable(text, LENGTH if index < MOVES else ANGLE):
             return False
         self.later(lambda: self._task.set_offset(index, text))
         return True
+
+    def _readable(self, text: str, unit: str | None) -> bool:
+        """A value in `unit`, or "=..." that works out on the object."""
+        if text.strip().startswith("="):
+            obj = self._task.obj
+            try:
+                obj.evalExpression(expressions.prepared(obj, text))
+            except Exception:  # noqa: BLE001 - the field reverts
+                return False
+            return True
+        if unit is None:
+            return units.internal_value(text) is not None
+        return units.internal_value(text, unit) is not None
 
     @QtCore.Slot()
     def resetOffset(self) -> None:  # noqa: N802 - QML API
