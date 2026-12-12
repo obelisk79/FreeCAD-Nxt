@@ -850,6 +850,14 @@ Mantenga Mayús para ver igualmente el diálogo de anclaje.</translation>
         <translation>Detalles al hacer clic</translation>
     </message>
     <message>
+        <source>Show properties in the Tasks panel (experimental)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The selection&apos;s properties sit under the workbench&apos;s boxes in the Tasks panel, in place of the floating inspector and the row details shown on a click.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Panel</source>
         <translation>Panel</translation>
     </message>

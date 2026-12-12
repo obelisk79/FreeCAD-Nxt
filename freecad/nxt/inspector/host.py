@@ -227,6 +227,7 @@ class PropertyInspector(QtWidgets.QFrame):
             translate("Nxt", "Dock on the right"), "⇥", checkable=True)
         self._docking.setChecked(settings.get("InspectorDocked"))
         self._docking.toggled.connect(self.set_docked)
+        self._docking.setHidden(bool(settings.get("InspectorInTasks")))
         self._draw_pin()
         self._dock: QtWidgets.QDockWidget | None = None
         #: Open in the dock, but stood aside for a task panel.
@@ -360,6 +361,8 @@ class PropertyInspector(QtWidgets.QFrame):
             self.open_at()
 
     def _enter_dock(self) -> None:
+        if settings.get("InspectorInTasks"):
+            return
         mw = cast(QtWidgets.QMainWindow, self.parentWidget()
                   if self._dock is None else self._dock.parentWidget())
         if self._dock is None:
@@ -411,6 +414,14 @@ class PropertyInspector(QtWidgets.QFrame):
             mw.removeDockWidget(dock)
         dock.deleteLater()
 
+    def follow_tasks_setting(self) -> None:
+        """Give way to the inspector in the Tasks panel, dock and all."""
+        in_tasks = bool(settings.get("InspectorInTasks"))
+        self._docking.setHidden(in_tasks)
+        if in_tasks:
+            self.close_inspector()
+            self.remove_dock()
+
     def _follow_task(self) -> None:
         """A docked inspector steps aside while a task panel is open."""
         if not self.docked or self._dock is None:
@@ -435,7 +446,10 @@ class PropertyInspector(QtWidgets.QFrame):
         """Open with its top-left at global (`left`, `top`).
 
         Docked, it opens in its dock, or once the task panel closes.
+        Never with `InspectorInTasks`: the Tasks panel holds it then.
         """
+        if settings.get("InspectorInTasks"):
+            return
         if self.docked and self._dock is None:
             self._enter_dock()
         self._follow_theme()
@@ -485,7 +499,7 @@ class PropertyInspector(QtWidgets.QFrame):
         if self._inspector_failed:
             return False
         try:
-            self._inspector = _make_inspector(self._pages)
+            self._inspector = make_inspector(self._pages)
         except Exception:
             self._inspector_failed = True
             App.Console.PrintError("Nxt: the Property Inspector fell back to "
@@ -761,7 +775,7 @@ def _panel_takes(event: QtGui.QMouseEvent) -> bool:
     return overlay is not None and bool(overlay.take(event))
 
 
-def _make_inspector(parent: QtWidgets.QWidget) -> QtWidgets.QWidget:
+def make_inspector(parent: QtWidgets.QWidget) -> QtWidgets.QWidget:
     """The QML page: Inspector.qml on its own QQuickWidget."""
     from ..app import services
     from ..ui import quick_host
@@ -795,10 +809,22 @@ def _instance() -> PropertyInspector | None:
 
 
 def open_inspector(left: int | None = None, top: int | None = None) -> None:
-    """Open the inspector with its top-left at global (`left`, `top`)."""
+    """Open the inspector with its top-left at global (`left`, `top`).
+
+    With `InspectorInTasks` the Tasks panel is shown instead: it holds it.
+    """
+    if settings.get("InspectorInTasks"):
+        show_tasks()
+        return
     inspector = _instance()
     if inspector is not None:
         inspector.open_at(left, top)
+
+
+def show_tasks() -> None:
+    """Reveal FreeCAD's Tasks panel, where the inspector lives."""
+    with contextlib.suppress(Exception):
+        Gui.Control.showTaskView()
 
 
 def close() -> None:
@@ -833,8 +859,18 @@ def follow_dock_setting() -> None:
                 _inspector.set_docked(on)
 
 
+def follow_tasks_setting() -> None:
+    """Close and undock an existing inspector while `InspectorInTasks`."""
+    if _inspector is not None:
+        with contextlib.suppress(RuntimeError):
+            _inspector.follow_tasks_setting()
+
+
 def toggle() -> None:
     """Close the inspector, or open it beside the selected row."""
+    if settings.get("InspectorInTasks"):
+        show_tasks()
+        return
     if is_open():
         close()
         return
