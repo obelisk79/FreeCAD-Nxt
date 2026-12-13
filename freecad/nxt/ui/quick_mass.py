@@ -92,6 +92,29 @@ def _owner(obj: Any) -> Any:
     return obj
 
 
+#: (document, object) -> (shape's hashCode, volume, solids). A volume
+#: integrates every face; selection and recompute ask again unchanged.
+_measured: dict[tuple[str, str], tuple[int, float, int]] = {}
+
+
+def forget(doc_name: str, name: str) -> None:
+    _measured.pop((doc_name, name), None)
+
+
+def _volume_of(key: tuple[str, str], owner: Any) -> tuple[float, int]:
+    shape = getattr(owner, "Shape", None)
+    if shape is None or shape.isNull():
+        return 0.0, 0
+    stamp = shape.hashCode()
+    known = _measured.get(key)
+    if known is not None and known[0] == stamp:
+        return known[1], known[2]
+    solids = shape.Solids
+    volume = sum(abs(solid.Volume) for solid in solids)
+    _measured[key] = (stamp, volume, len(solids))
+    return volume, len(solids)
+
+
 def selected_volume() -> tuple[float, int]:
     """Total volume in mm³ of the selection's solids, and their count."""
     owners: dict[tuple[str, str], Any] = {}
@@ -99,13 +122,10 @@ def selected_volume() -> tuple[float, int]:
         owner = _owner(obj)
         owners[(owner.Document.Name, owner.Name)] = owner
     volume, count = 0.0, 0
-    for owner in owners.values():
-        shape = getattr(owner, "Shape", None)
-        if shape is None or shape.isNull():
-            continue
-        for solid in shape.Solids:
-            volume += abs(solid.Volume)
-            count += 1
+    for key, owner in owners.items():
+        part, solids = _volume_of(key, owner)
+        volume += part
+        count += solids
     return volume, count
 
 
@@ -341,3 +361,10 @@ class MassBar(TopNotice):
 
     def slotRecomputedDocument(self, *_args: Any) -> None:  # noqa: N802
         self._timer.start()
+
+    def slotChangedObject(self, obj: Any, prop: str) -> None:  # noqa: N802
+        if prop == "Shape":
+            forget(obj.Document.Name, obj.Name)
+
+    def slotDeletedObject(self, obj: Any) -> None:  # noqa: N802
+        forget(obj.Document.Name, obj.Name)
