@@ -22,7 +22,7 @@ from typing import Any
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from ..core import log, settings
+from ..core import fc, log, settings
 from ..core.qt import QtCore
 from . import ao_lines, ao_pipeline, ao_scene, ao_temporal
 
@@ -456,6 +456,9 @@ class _Observer:
                 getattr(obj, VISIBILITY, False))
             self.owner.moved(obj.Document.Name, recheck=shown)
 
+    def slotRecomputedDocument(self, doc: Any) -> None:  # noqa: N802
+        self.owner.recomputed()
+
     def slotUndoDocument(self, doc: Any) -> None:  # noqa: N802
         self.owner.stale(doc.Name)
 
@@ -498,6 +501,13 @@ class AmbientOcclusion(QtCore.QObject):
         self.poll = QtCore.QTimer(self)
         self.poll.setInterval(POLL_MS)
         self.poll.timeout.connect(self.sync)
+        #: Documents changed since the last redraw: a recompute changes
+        #: dozens of objects, and each redraw restarts the shading.
+        self.unshaded: set[str] = set()
+        self.redraw_timer = QtCore.QTimer(self)
+        self.redraw_timer.setSingleShot(True)
+        self.redraw_timer.setInterval(0)
+        self.redraw_timer.timeout.connect(self._redraw_unshaded)
 
     def install(self) -> None:
         self.observer = _Observer(self)
@@ -508,6 +518,8 @@ class AmbientOcclusion(QtCore.QObject):
 
     def remove(self) -> None:
         self.poll.stop()
+        self.redraw_timer.stop()
+        self.unshaded.clear()
         if self.observer is not None:
             with contextlib.suppress(Exception):
                 App.removeDocumentObserver(self.observer)
@@ -534,7 +546,7 @@ class AmbientOcclusion(QtCore.QObject):
             mirror.version += 1
             if recheck:
                 mirror.recheck_due = RECHECK_POLLS
-        self.redraw(doc_name)
+        self.redraw_soon(doc_name)
 
     def moved(self, doc_name: str, recheck: bool = False) -> None:
         """The model changed in place; `recheck`: something was shown."""
@@ -544,7 +556,7 @@ class AmbientOcclusion(QtCore.QObject):
             mirror.version += 1
             if recheck:
                 mirror.recheck_due = RECHECK_POLLS
-        self.redraw(doc_name)
+        self.redraw_soon(doc_name)
 
     def redraw(self, doc_name: str | None = None) -> None:
         """Shade the model afresh: every pass, and no history.
@@ -560,6 +572,23 @@ class AmbientOcclusion(QtCore.QObject):
             state.resources.reset()
             if state.frame is not None:
                 state.frame.node.touch()        # a frame, to settle in
+
+    def redraw_soon(self, doc_name: str) -> None:
+        """Redraw `doc_name` once, after this burst of changes."""
+        self.unshaded.add(doc_name)
+        self.redraw_timer.start()
+
+    def recomputed(self) -> None:
+        if self.unshaded:
+            self.redraw_timer.start()
+
+    def _redraw_unshaded(self) -> None:
+        # The end of the recompute starts the timer again.
+        if fc.recomputing():
+            return
+        unshaded, self.unshaded = self.unshaded, set()
+        for doc_name in unshaded:
+            self.redraw(doc_name)
 
     def forget(self, doc_name: str) -> None:
         mirror = self.mirrors.pop(doc_name, None)

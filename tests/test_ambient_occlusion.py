@@ -175,6 +175,36 @@ class LookTests(unittest.TestCase):
         self.assertEqual(mirror.recheck_due, 0)
         self.assertTrue(mirror.stale)
 
+    def test_a_burst_of_changes_redraws_once(self) -> None:
+        effect = ao.AmbientOcclusion()
+        drawn: list[str | None] = []
+        effect.redraw = drawn.append  # type: ignore[method-assign]
+        doc = types.SimpleNamespace(Name="Doc", Recomputing=False)
+        with mock.patch.object(App, "listDocuments", create=True,
+                               return_value={"Doc": doc}):
+            for _ in range(40):
+                effect.moved("Doc")
+            effect.stale("Doc")
+            self.assertEqual(drawn, [])
+            effect._redraw_unshaded()
+        self.assertEqual(drawn, ["Doc"])
+
+    def test_a_recompute_is_redrawn_when_it_ends(self) -> None:
+        effect = ao.AmbientOcclusion()
+        drawn: list[str | None] = []
+        effect.redraw = drawn.append  # type: ignore[method-assign]
+        doc = types.SimpleNamespace(Name="Doc", Recomputing=True)
+        with mock.patch.object(App, "listDocuments", create=True,
+                               return_value={"Doc": doc}):
+            effect.moved("Doc")
+            effect._redraw_unshaded()   # the progress bar's event loop
+            self.assertEqual(drawn, [])
+            doc.Recomputing = False
+            ao._Observer(effect).slotRecomputedDocument(doc)
+            self.assertTrue(effect.redraw_timer.isActive())
+            effect._redraw_unshaded()
+        self.assertEqual(drawn, ["Doc"])
+
     def test_a_new_radius_restarts_the_histories(self) -> None:
         resources = ao.ViewResources()
         calls = []
