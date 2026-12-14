@@ -889,7 +889,7 @@ class TreeBridge(QtCore.QObject):
                 "context": " \u203a ".join(path),
                 "isProfile": node.is_profile,
                 "iconUrl": icons.url_for(self._snapshot.doc_name, node.name,
-                                         self._tree.icon_revision()),
+                                         self._tree.icon_revision(node.name)),
             })
         if results != self._search:
             self._search = results

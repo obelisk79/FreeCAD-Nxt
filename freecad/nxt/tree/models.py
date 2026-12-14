@@ -163,7 +163,11 @@ class TreeRowModel(QtCore.QAbstractListModel):
         self._active = ""
         self._active_part = ""
         self._lines: dict[str, tuple[tuple[int, ...], int]] = {}
+        #: Icon URL revisions only grow, so no URL is ever reused.
         self._icon_rev = 0
+        #: The revision of every row not drawn again since.
+        self._all_icons_rev = 0
+        self._row_icon_revs: dict[str, int] = {}
         self._known: set[str] = set()
         #: CAM Jobs' Operations groups with operations in them.
         self._cycle_groups: set[str] = set()
@@ -194,12 +198,10 @@ class TreeRowModel(QtCore.QAbstractListModel):
     def set_snapshot(self, snapshot: Any, bump_icons: bool = False) -> None:
         previous = self._snapshot
         first = (previous is None or previous.doc_name != snapshot.doc_name)
-        # A new icon revision changes every row's icon URL.
-        changed = None if bump_icons else self._changed_since(previous,
-                                                              snapshot)
+        changed = self._changed_since(previous, snapshot)
         self._snapshot = snapshot
         if bump_icons:
-            self._icon_rev += 1
+            changed = self._bump_icons(snapshot, changed)
 
         if first:
             if previous is not None and previous.doc_name:
@@ -231,8 +233,28 @@ class TreeRowModel(QtCore.QAbstractListModel):
                                           self._expanded)
         self._apply_rows(rows, changed)
 
-    def icon_revision(self) -> int:
-        return self._icon_rev
+    def _bump_icons(self, snapshot: Any,
+                    changed: list[str] | None) -> list[str] | None:
+        """Give new icon URLs to `changed` rows, or all when None.
+
+        As FreeCAD's own tree, a row's icon is drawn again only when its
+        state changed: rendering one runs the view provider's getIcon.
+        Returns the rows to announce: those and the rows whose reference
+        chips show one of their icons.
+        """
+        self._icon_rev += 1
+        if changed is None:
+            self._all_icons_rev = self._icon_rev
+            self._row_icon_revs.clear()
+            return None
+        self._row_icon_revs.update(dict.fromkeys(changed, self._icon_rev))
+        bumped = set(changed)
+        return changed + [name for name, node in snapshot.nodes.items()
+                          if name not in bumped
+                          and any(ref[0] in bumped for ref in node.refs)]
+
+    def icon_revision(self, name: str) -> int:
+        return self._row_icon_revs.get(name, self._all_icons_rev)
 
     def _apply_rows(self, new_rows: list[tuple[str, int]],
                     changed: Iterable[str] | None = None) -> None:
@@ -529,8 +551,9 @@ class TreeRowModel(QtCore.QAbstractListModel):
         if role == self.IconRole:
             if node.source_doc:
                 return icons.url_for(node.source_doc, node.source_name,
-                                     self._icon_rev)
-            return icons.url_for(self._snapshot.doc_name, name, self._icon_rev)
+                                     self.icon_revision(name))
+            return icons.url_for(self._snapshot.doc_name, name,
+                                 self.icon_revision(name))
         if role == self.LinkedRole:
             return bool(node.via)
         if role == self.TypeRole:
@@ -539,7 +562,8 @@ class TreeRowModel(QtCore.QAbstractListModel):
             return [{"name": n, "label": lbl, "severity": sev,
                      "sub": part, "pinned": n in node.pinned,
                      "iconUrl": icons.url_for(self._snapshot.doc_name, n,
-                                              self._icon_rev, gray=True)}
+                                              self.icon_revision(n),
+                                              gray=True)}
                     for n, lbl, sev, part in node.refs]
         if role == self.IsContainerRole:
             return node.is_container
