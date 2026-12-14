@@ -933,6 +933,8 @@ class PickTests(unittest.TestCase):
         rows.reveal = rows.revealed.append
         self.bridge._snapshot.nodes = dict.fromkeys("ABCDE")
         self.bridge._picked = []
+        self.bridge._added = []
+        self.bridge._added_timer = types.SimpleNamespace(start=lambda: None)
         self.bridge._origins = []
         self.bridge._reveal_timer = types.SimpleNamespace(start=lambda: None)
         self.bridge._arrows_timer = types.SimpleNamespace(start=lambda: None)
@@ -997,8 +999,8 @@ class PickTests(unittest.TestCase):
         bridge_mod.picking.target = lambda _doc, _top, _sub: "B"
         try:
             SELECTION.addSelection("Doc", "E")
-            self.bridge.sync_selection()
-            self.bridge.picked("Doc", "E", "Face1")
+            self.bridge.added("Doc", "E", "Face1")
+            self.bridge._trace_added()
             self.bridge._reveal_picked()
         finally:
             bridge_mod.picking.target = original

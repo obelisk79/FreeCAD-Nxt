@@ -1,7 +1,8 @@
 """Document and selection observers.
 
-All call `bridge.invalidate()`, which coalesces bursts into one rebuild;
-selection syncs synchronously.
+All call `bridge.invalidate()`, which coalesces bursts into one rebuild.
+A burst of added picks syncs the selection once; other selection
+changes sync at once.
 """
 
 from __future__ import annotations
@@ -107,8 +108,7 @@ class _SelectionObserver(object):
 
     # Only adding reveals rows; removing and clearing just update them.
     def addSelection(self, doc: Any, obj: Any, sub: Any, pnt: Any) -> None:
-        self._bridge.sync_selection()
-        self._bridge.picked(str(doc), str(obj), str(sub or ""))
+        self._bridge.added(str(doc), str(obj), str(sub or ""))
 
     def removeSelection(self, doc: Any, obj: Any, sub: Any) -> None:
         self._bridge.sync_selection()

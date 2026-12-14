@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from functools import partial
 from typing import Any
 
@@ -102,6 +102,10 @@ class TreeBridge(QtCore.QObject):
         self._recompute_timer = self._deferral(self._recompute_document)
         # Outside picks batched so a box selection reveals once.
         self._picked: list[str] = []
+        # Picks FreeCAD announced, traced once per burst: each trace reads
+        # the whole selection, so tracing them one by one is quadratic.
+        self._added: list[tuple[str, str, str]] = []
+        self._added_timer = self._deferral(self._trace_added)
         # Features that made the last 3D pick, when not themselves selected.
         self._origins: list[str] = []
         # Dependency arrows now drawn (links.py).
@@ -388,14 +392,36 @@ class TreeBridge(QtCore.QObject):
             return str(top.Name)
         return str(obj.Name)
 
-    def picked(self, doc_name: str, top: str, subname: str) -> None:
-        """Reveal the feature that made a pick outside the panel."""
+    def added(self, doc_name: str, top: str, subname: str) -> None:
+        """Note a pick outside the panel; a burst is traced once."""
         if self._pushing_selection:
             return
+        self._added.append((doc_name, top, subname))
+        self._added_timer.start()
+
+    def _trace_added(self) -> None:
+        added, self._added = self._added, []
+        self.sync_selection()
+        selections: dict[str, list[picking.SelectionEntry]] = {}
+        for doc_name, top, subname in added:
+            if doc_name not in selections:
+                selections[doc_name] = self._selection_ex(doc_name)
+            self.picked(doc_name, top, subname, selections[doc_name])
+
+    @staticmethod
+    def _selection_ex(doc_name: str) -> list[picking.SelectionEntry]:
+        try:
+            return Gui.Selection.getSelectionEx(doc_name, 0)
+        except Exception:
+            log.error("could not read the selection of %s" % doc_name)
+            return []
+
+    def picked(self, doc_name: str, top: str, subname: str,
+               selection: Sequence[picking.SelectionEntry]) -> None:
+        """Reveal the feature that made a pick outside the panel."""
         full = subname
         try:
-            top, full = picking.full_pick(
-                top, subname, Gui.Selection.getSelectionEx(doc_name, 0))
+            top, full = picking.full_pick(top, subname, selection)
             name = picking.target(App.getDocument(doc_name), top, full)
         except Exception:
             log.error("could not trace the pick %s.%s" % (top, subname))

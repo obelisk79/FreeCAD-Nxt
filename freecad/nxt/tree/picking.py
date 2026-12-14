@@ -8,7 +8,19 @@ changes, not FreeCAD's selection.
 from __future__ import annotations
 
 import re
-from typing import Any
+from collections.abc import Sequence
+from typing import Any, Protocol
+
+
+class SelectionEntry(Protocol):
+    """What `full_pick` reads of a Gui.Selection.getSelectionEx entry."""
+
+    @property
+    def Object(self) -> Any: ...  # noqa: N802
+
+    @property
+    def SubElementNames(self) -> Sequence[str]: ...  # noqa: N802
+
 
 #: Object tag in a mapped name; the last one is the generating object.
 _TAG = re.compile(r";:H(-?[0-9a-fA-F]+)")
@@ -108,7 +120,7 @@ def origin(obj: Any, subname: str) -> Any:
 
 
 def full_pick(top_name: str, subname: str,
-              selection: Any) -> tuple[str, str]:
+              selection: Sequence[SelectionEntry]) -> tuple[str, str]:
     """The pick as the selection holds it: (top object, full subname).
 
     Only the selection's subname carries the mapped name; the observer's
