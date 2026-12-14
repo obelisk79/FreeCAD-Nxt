@@ -125,6 +125,8 @@ def _picked() -> list[tuple[Any, str]]:
 class OutsideBinder(ApplicationEventFilter):
     """Binds outside geometry as a profile feature is started."""
 
+    EVENTS = (_Event.MouseButtonRelease, _Event.KeyPress, _Event.Shortcut)
+
     def __init__(self, parent: QtCore.QObject | None = None) -> None:
         super().__init__(parent)
         self._watched: list[tuple[str, list[str], str, int]] = []

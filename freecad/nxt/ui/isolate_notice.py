@@ -50,6 +50,8 @@ class EscapeToExit(ApplicationEventFilter):
     the model panel, which handle Escape themselves.
     """
 
+    EVENTS = (QtCore.QEvent.Type.KeyPress,)
+
     def __init__(self, isolation: Any,
                  parent: QtCore.QObject | None = None) -> None:
         super().__init__(parent)

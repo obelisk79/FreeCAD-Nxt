@@ -176,6 +176,9 @@ def _stock_actions() -> list[Any]:
 class SpaceInView(ApplicationEventFilter):
     """Space in a 3D view, ahead of FreeCAD's shortcut; not during edits."""
 
+    EVENTS = (QtCore.QEvent.Type.Shortcut, QtCore.QEvent.Type.ShortcutOverride,
+              QtCore.QEvent.Type.KeyPress)
+
     def __init__(self, parent: QtCore.QObject | None = None,
                  action: Callable[[], None] = toggle_selected,
                  native_menu_bar: bool = NATIVE_MENU_BAR) -> None:
