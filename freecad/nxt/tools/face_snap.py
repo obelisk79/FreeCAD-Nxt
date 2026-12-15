@@ -32,6 +32,9 @@ PARALLEL = 1.0 - 1e-6
 #: Distances closer than this are one face.
 SAME = 1e-6
 TICK_MS = 33
+#: How often to look for a Pad or Pocket edit while there is none: the
+#: faces are gathered when one opens, so a slower look costs only that.
+IDLE_TICK_MS = 250
 
 
 @dataclass(frozen=True)
@@ -230,6 +233,9 @@ class FaceSnap(QtCore.QObject):
             App.Console.PrintLog("Nxt face snap: %s\n"
                                  % traceback.format_exc())
             self._release()
+        interval = TICK_MS if self._session is not None else IDLE_TICK_MS
+        if self._timer.interval() != interval:
+            self._timer.setInterval(interval)
 
     def _update(self) -> None:
         feature = self._editing()

@@ -120,7 +120,10 @@ def set_drawn(root: Any, drawn: Any) -> bool:
         return False
     wanted = [bool(drawn(i)) for i in range(group.getNumChildren())]
     field = group.enable
-    if [bool(field[i]) for i in range(field.getNum())] != wanted:
+    # One read of the whole field: item by item costs a call into Coin
+    # for each constraint, and this runs on every frame drawn.
+    now = [bool(v) for v in field.getValues(0)] if field.getNum() else []
+    if now != wanted:
         field.setValues(wanted)
     return True
 
