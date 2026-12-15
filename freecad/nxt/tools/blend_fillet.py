@@ -2285,7 +2285,7 @@ TOLERANCES = (1e-5, 1e-4, 1e-3, 1e-2)
 
 #: Speed switches on, by name. occt_first: OCCT's fillet and chamfer
 #: where they come out sound, Nxt's own for what they fail or lack.
-SPEED: set[str] = set()
+SPEED: set[str] = {"occt_first"}
 
 #: Faces already checked, by hash: the same face is not checked twice.
 _faulty_seen: dict[tuple[int, float], list[tuple[Any, bool]]] = {}
