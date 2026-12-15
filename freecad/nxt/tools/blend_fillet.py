@@ -1953,6 +1953,11 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
     if flat and not (_point_corners and _point_corners[-1]):
         with timed("corners"):
             result = _corner_facets(shape, edges, sizes, result)
+    return _finished(shape, result, refine, mended), problems
+
+
+def _finished(shape: Any, result: Any, refine: bool, mended: bool) -> Any:
+    """The rounded `shape`, refined and its faces' tolerances mended."""
     # Only the faces this feature made or changed: the rest of the part
     # was checked by the features that made it, so a long tree is not
     # checked over again at every fillet in it.
@@ -1965,13 +1970,13 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
             refined, refined_sound = _tolerant_sound(
                 _edges_joined(refined), kept=shape)
         if refined_sound and refined.isValid():
-            return refined, problems
+            return refined
         with timed("checked"):
             result, sound = _tolerant_sound(result, kept=shape)
         if (refined.isValid() or not result.isValid()) and (
                 refined_sound or not sound):
             result = refined
-        return result, problems
+        return result
     sound = True
     if mended:
         with timed("checked"):
@@ -1986,7 +1991,7 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
         if (refined.isValid() or not result.isValid()) and (
                 refined_sound or not sound):
             result = refined
-    return result, problems
+    return result
 
 
 def _occt_made(shape: Any, edges: list[Any], sizes: list[float],
