@@ -171,10 +171,12 @@ def _direction(suffix: str = "", nth: str = "",
     """PatternParametersWidget.ui: one direction of a pattern.
 
     OK writes its direction, mode and sizes back; Reversed it reads from
-    the feature.
+    the feature. Its mode changes the feature only once chosen (#297):
+    set by index alone, the feature kept its old mode, and the card,
+    reading it back, switched to that again.
     """
     return {axis + suffix: ("comboDirection" + nth, COMBO),
-            "Mode" + suffix: ("comboMode" + nth, INDEX),
+            "Mode" + suffix: ("comboMode" + nth, CHOICE),
             size + suffix: ("spinExtent" + nth, QUANTITY),
             "Offset" + suffix: ("spinSpacing" + nth, QUANTITY),
             "Occurrences" + suffix: ("spinOccurrences" + nth, SPIN)}
