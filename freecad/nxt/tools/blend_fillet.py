@@ -3262,8 +3262,9 @@ class BlendFillet:
             # Features apply in order, each on the one before, as in other
             # CAD systems: an earlier one is worked out again only where
             # this one meets it at a corner (_with_earlier).
-            shape = _usable(obj.BaseFeature.Shape)
-            if not shape.isValid():
+            base_shape = base.Shape
+            shape = _usable(base_shape)
+            if not (_valid(base_shape) or shape.isValid()):
                 raise ValueError(_invalid_from(base))
             names = self.names(obj, shape)
             edges = [shape.getElement(n) for n in names]
@@ -3505,6 +3506,22 @@ def _attach_view_provider(obj: Any, flat: bool) -> None:
     (ViewProviderBlendChamfer if flat else ViewProviderBlendFillet)(vobj)
 
 
+#: Whether each base is valid, by its hash, with the base kept: a freed
+#: shape's hash can come back for a new one. Asked at every recompute,
+#: and a base stays the same while its fillet is edited.
+_valid_seen: dict[int, tuple[Any, bool]] = {}
+
+
+def _valid(shape: Any) -> bool:
+    key = shape.hashCode()
+    seen = _valid_seen.get(key)
+    if seen is None or not seen[0].isEqual(shape):
+        if len(_valid_seen) > 8:
+            _valid_seen.clear()
+        seen = _valid_seen[key] = shape, shape.isValid()
+    return seen[1]
+
+
 def _usable(shape: Any) -> Any:
     """A copy of `shape` to round, repaired if it is not valid.
 
@@ -3512,7 +3529,7 @@ def _usable(shape: Any) -> Any:
     yet still be rounded by FreeCAD's own fillet; booleans refuse it.
     """
     copy = shape.copy()
-    if not copy.isValid():
+    if not _valid(shape):
         fixed = copy.copy()
         fixed.fix(1e-7, 1e-7, 1e-7)
         if fixed.isValid():
