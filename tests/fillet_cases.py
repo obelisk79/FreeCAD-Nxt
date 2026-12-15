@@ -418,6 +418,19 @@ def build(doc):
              "Radius larger than the side face: the round runs off it "
              "into the bottom face.")
     c.add([V(15, 0, 6)], 9.0)
+
+    fin = plate(40, 30, 20).fuse(plate(30, 1, 5, V(5, 14.5, 20)))
+    c = case("Fin_and_feet", fin.removeSplitter(),
+             "The bottom edges and a 1 mm fin's long top edges, r 2: "
+             "OCCT's fillet rounds the bottom, Nxt's the fin.")
+    c.add([V(20, 0, 0), V(20, 30, 0), V(0, 15, 0), V(40, 15, 0),
+           V(20, 14.5, 25), V(20, 15.5, 25)], 2.0)
+
+    c = case("Lever_untangled", lev,
+             "The lever's plate bottom edge alone, without the edges "
+             "running on from it, with the boss's foot and rim, r 3.")
+    c.add([V(30, -15.5, 0), V(55, 0, 10), V(70, 20, 20)], 3.0,
+          tangent=False)
     return cases
 
 

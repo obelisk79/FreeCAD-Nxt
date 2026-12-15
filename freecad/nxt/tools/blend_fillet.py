@@ -1819,23 +1819,29 @@ def fillet(shape: Any, edges: list[Any], radius: float | list[float],
     """
     _rows.append(None if flat else rows)
     _kept_tangent.append(set())
+    occt = None
     try:
-        result, problems = _ours(shape, edges, radius, flat, refine,
-                                 limits, mended)
+        if "occt_first" in SPEED and not curving():
+            with timed("OCCT first"):
+                occt = _occt_first(shape, edges, radius, flat, refine,
+                                   limits, mended)
+        result, problems = occt or _ours(shape, edges, radius, flat,
+                                         refine, limits, mended)
     finally:
         _rows.pop()
         kept = _kept_tangent.pop()
     if rows is not None and not flat:
         return _tangent_if_better(shape, edges, radius, refine, limits,
                                   mended, result, problems, kept)
-    if not problems or flat:
+    # Where OCCT went first, it has already failed what is left.
+    if not problems or flat or occt:
         return result, problems
     # Ours left a round short (it would not run out over curved faces,
     # say): OCCT's own fillet may go all the way round.
     sizes = (list(radius) if isinstance(radius, (list, tuple))
              else [radius] * len(edges))
     with timed("OCCT fillet tried"):
-        rescued = _occt_made(shape, edges, sizes, flat, refine, mixed=True)
+        rescued = _occt_made(shape, edges, sizes, flat, refine)
     if rescued is None:
         return result, problems
     if limits is not None:
@@ -1900,10 +1906,6 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
     fading = [i for i, e in enumerate(edges)
               if not flat and fade.fades(shape, e)]
     kept = [i for i in range(len(edges)) if i not in fading]
-    if "occt_first" in SPEED and not fading and not curving():
-        quick = _occt_made(shape, edges, sizes, flat, refine)
-        if quick is not None:
-            return quick, []
     _flat.append(flat)
     _held.append(not mended)
     _joints.append(_chain_joints(shape, edges))
@@ -1995,17 +1997,9 @@ def _finished(shape: Any, result: Any, refine: bool, mended: bool) -> Any:
 
 
 def _occt_made(shape: Any, edges: list[Any], sizes: list[float],
-               flat: bool, refine: bool, mixed: bool = False) -> Any:
-    """OCCT's own fillet or chamfer where likely to match ours; else None.
-
-    Used only when it comes out sound. Likely: one size, no fades, and
-    every edge of one kind (all outer or all inner), so no corner mixes
-    the two; with `mixed`, tried whatever the kinds.
-    """
+               flat: bool, refine: bool) -> Any:
+    """OCCT's own fillet or chamfer of every edge, if sound; else None."""
     if len(set(sizes)) != 1 or not edges:
-        return None
-    kinds = {_convex_edge(shape, e) for e in edges}
-    if not mixed and (len(kinds) != 1 or None in kinds):
         return None
     try:
         made = (shape.makeChamfer(sizes[0], edges) if flat
@@ -2022,6 +2016,196 @@ def _occt_made(shape: Any, edges: list[Any], sizes: list[float],
     return made
 
 
+#: The most material a round can take away or add, per unit of edge
+#: length and per size squared: a ball in a 30 degree wedge (cot 15°).
+MOST_CHANGE = 4.0
+
+
+@dataclass
+class _Made:
+    """OCCT's rounds, and the copy of the shape they were made on."""
+
+    shape: Any
+    on: Any
+
+
+def _occt_first(shape: Any, edges: list[Any], radius: float | list[float],
+                flat: bool, refine: bool, limits: dict[int, float] | None,
+                mended: bool) -> tuple[Any, list[str]] | None:
+    """OCCT's rounds where it makes them soundly, Nxt's for the rest.
+
+    Edges go to OCCT in groups joined at their vertices, so no corner
+    mixes the two. A group stays Nxt's where OCCT has nothing like what
+    Nxt makes there (a round fading out, a chamfered corner), or where
+    OCCT fails it; Nxt rounds those on OCCT's result, or all of them on
+    the part as it was where that leaves fewer edges short. None where
+    OCCT rounds nothing: Nxt then rounds them all.
+    """
+    sizes = (list(radius) if isinstance(radius, (list, tuple))
+             else [radius] * len(edges))
+    numbers = _numbers(shape, edges)
+    if not edges or len(set(sizes)) != 1 or None in numbers:
+        return None
+    theirs = [g for g in _linked(edges)
+              if _occt_can(shape, [edges[i] for i in g], flat)]
+    made, failed = _occt_split(shape, numbers, theirs, sizes[0], flat)
+    if made is None:
+        return None
+    done = {i for g in theirs if g not in failed for i in g}
+    rest = [i for i in range(len(edges)) if i not in done]
+    _untooled()
+    if not rest:
+        return _finished(made.on, made.shape, refine, mended), []
+    moved = [_found_in(made.shape, made.on.Edges[numbers[i]])
+             for i in rest]
+    if any(e is None for e in moved):
+        return None
+    found: dict[int, float] = {}
+    alone: dict[int, float] = {}
+    wanted = limits is not None
+    result, problems = _ours(made.shape, moved, [sizes[i] for i in rest],
+                             flat, refine, found if wanted else None, mended)
+    _untooled()
+    problems = [_renumbered(p, rest) for p in problems]
+    found = {rest[i]: v for i, v in found.items()}
+    if problems:
+        # Nxt's rounds may not go in on OCCT's where they would on the
+        # part as it was: whichever leaves fewer edges short.
+        before = _ours(shape, edges, sizes, flat, refine,
+                       alone if wanted else None, mended)
+        if len(before[1]) <= len(problems):
+            (result, problems), found = before, alone
+    if limits is not None:
+        limits.update(found)
+    return result, problems
+
+
+def _numbers(shape: Any, edges: list[Any]) -> list[int | None]:
+    """Each edge's place in `shape.Edges`; None for one not there."""
+    places: dict[int, list[int]] = {}
+    every = shape.Edges
+    for i, e in enumerate(every):
+        places.setdefault(e.hashCode(), []).append(i)
+    return [next((i for i in places.get(e.hashCode(), ())
+                  if every[i].isSame(e)), None) for e in edges]
+
+
+def _linked(edges: list[Any]) -> list[list[int]]:
+    """The edges' indices, grouped where they share a vertex."""
+    groups: list[tuple[set[int], list[int]]] = []
+    for index, edge in enumerate(edges):
+        ends = {v.hashCode() for v in edge.Vertexes}
+        joined = [g for g in groups if g[0] & ends]
+        groups = [g for g in groups if not any(g is j for j in joined)]
+        groups.append((ends.union(*(g[0] for g in joined)),
+                       [i for g in joined for i in g[1]] + [index]))
+    return [sorted(g[1]) for g in groups]
+
+
+def _occt_can(shape: Any, edges: list[Any], flat: bool) -> bool:
+    """Whether OCCT makes these joined edges' rounds as Nxt would."""
+    if flat:
+        # Where three meet, Nxt's own corner (CORNERS), not OCCT's.
+        ends = [v.hashCode() for e in edges for v in e.Vertexes]
+        return all(ends.count(v) < CORNER_EDGES for v in ends)
+    from . import fillet_fade as fade
+    return not any(fade.fades(shape, e) for e in edges)
+
+
+def _occt_split(shape: Any, numbers: list[int | None],
+                groups: list[list[int]], size: float, flat: bool
+                ) -> tuple[_Made | None, list[list[int]]]:
+    """OCCT's rounds of as many groups as it makes, and those it fails.
+
+    All at once first, then each half on its own, down to the groups
+    that fail alone: OCCT tells only that the whole set failed, not
+    which edges did.
+    """
+    if not groups:
+        return None, []
+    made = _occt_tried(shape, [numbers[i] for g in groups for i in g],
+                       size, flat)
+    if made is not None:
+        return made, []
+    if len(groups) == 1:
+        return None, groups
+    half = len(groups) // 2
+    first, failed = _occt_split(shape, numbers, groups[:half], size, flat)
+    second, failed_too = _occt_split(shape, numbers, groups[half:], size,
+                                     flat)
+    failed += failed_too
+    if first is None or second is None:
+        return (second if first is None else first), failed
+    good = [g for g in groups if g not in failed]
+    made = _occt_tried(shape, [numbers[i] for g in good for i in g], size,
+                       flat)
+    if made is not None:
+        return made, failed
+    # Each half on its own, not both: the second, no smaller, goes on.
+    return second, failed + [g for g in groups[:half] if g not in failed]
+
+
+def _occt_tried(shape: Any, numbers: list[Any], size: float,
+                flat: bool) -> _Made | None:
+    """OCCT's fillet or chamfer of the edges, if it is sound; else None.
+
+    The edges by their place in `shape.Edges`.
+    """
+    # OCCT may widen tolerances on the shape it rounds, failing or not;
+    # a copy keeps `shape` as it was for Nxt.
+    on = shape.copy()
+    edges = [on.Edges[n] for n in numbers]
+    try:
+        made = (on.makeChamfer(size, edges) if flat
+                else on.makeFillet(size, edges))
+    except Exception:  # noqa: BLE001 - not OCCT's to round then
+        return None
+    if not made.isValid() or len(made.Solids) != len(on.Solids) \
+            or not _rounded_alone(on, made, edges):
+        return None
+    most = sum(e.Length for e in edges) * size * size * MOST_CHANGE
+    if abs(made.Volume - on.Volume) > most:
+        return None
+    made, sound = _tolerant_sound(made, kept=on)
+    return _Made(made, on) if sound else None
+
+
+#: Edges this near to running on tangentially from a rounded one, as one
+#: minus the cosine of the kink, OCCT may round along with it: it rounds
+#: whole tangent chains, picked or not.
+CHAIN_REACH = 1e-2
+
+
+def _rounded_alone(shape: Any, made: Any, edges: list[Any]) -> bool:
+    """Whether OCCT left sharp every edge running on from `edges` unpicked."""
+    tolerance = max(shape.BoundBox.DiagonalLength * 1e-7, 1e-7)
+    at: dict[int, list[Any]] = {}
+    for e in shape.Edges:
+        for v in e.Vertexes:
+            at.setdefault(v.hashCode(), []).append(e)
+    for edge in edges:
+        for vertex in edge.Vertexes:
+            for other in at.get(vertex.hashCode(), ()):
+                if any(other.isSame(e) for e in edges) or _runs_on(
+                        edge, other, tolerance, CHAIN_REACH) is None:
+                    continue
+                if _on_earlier(other, made) is None:
+                    return False
+    return True
+
+
+def _found_in(shape: Any, edge: Any) -> Any:
+    """`edge` as it is in `shape`, made from the one it was on, or None."""
+    same = next((e for e in shape.Edges if e.isSame(edge)), None)
+    if same is not None:
+        return same
+    found = _on_earlier(edge, shape)
+    tolerance = max(shape.BoundBox.DiagonalLength * 1e-6, 1e-6)
+    if found is None or abs(found.Length - edge.Length) > tolerance:
+        return None
+    return found
+
+
 def _renumbered(problem: str, kept: list[int]) -> str:
     """A problem about the n-th of `kept` edges, about its own number."""
     head, sep, rest = problem.partition(":")
@@ -2035,6 +2219,8 @@ def _renumbered(problem: str, kept: list[int]) -> str:
 #: A chamfer's corner styles: a triangular facet where three chamfered
 #: outer edges meet, or the chamfers running to a point.
 CORNERS = ("Triangle", "Point")
+#: Chamfered edges meeting at a corner that the corner style shapes.
+CORNER_EDGES = 3
 #: Whether the chamfer being solved runs its corners to a point.
 _point_corners: list[bool] = []
 
@@ -2097,7 +2283,8 @@ def _tetrahedron(apex: App.Vector, base: list[App.Vector]) -> Any:
 TOLERANCES = (1e-5, 1e-4, 1e-3, 1e-2)
 
 
-#: Speed experiments switched on, by name: occt_first. Off by default.
+#: Speed switches on, by name. occt_first: OCCT's fillet and chamfer
+#: where they come out sound, Nxt's own for what they fail or lack.
 SPEED: set[str] = set()
 
 #: Faces already checked, by hash: the same face is not checked twice.
