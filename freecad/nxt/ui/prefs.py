@@ -712,3 +712,143 @@ class NxtVisualizationPage:
     def _reset(self) -> None:
         """Put the fields back to Nxt's defaults; Apply or OK saves."""
         self._show(settings.DEFAULTS.__getitem__)
+
+
+#: The sketch page's switches, in order.
+SKETCH_SWITCHES = ("SketchRelationOverlay", "SketchNxtStyle",
+                   "SketchCapShown", "SketchCapHatched", "SketchCapOpaque",
+                   "SketchModelMuted")
+#: The sketch page's other fields.
+SKETCH_RELATIONS = ("always", "contextual", "off")
+PILL_SCALE_RANGE = (0.5, 3.0)
+PILL_SCALE_STEP = 0.1
+POINT_SIZE_RANGE = (1, 20)
+#: The lightness field, in percent; its lowest value follows the theme.
+BY_THEME = -1
+PERCENT = 100
+
+
+def _sketch_labels() -> dict[str, tuple[str, str]]:
+    """(label, tooltip) of each sketch switch, translated now."""
+    return {
+        "SketchRelationOverlay": (
+            translate("Nxt", "Nxt's constraint overlay in sketch edit"),
+            translate("Nxt", "Dimensions and relations drawn by Nxt, over "
+                             "the 3D view. Off: Sketcher's own drawing.")),
+        "SketchNxtStyle": (
+            translate("Nxt", "Nxt style for constraints"),
+            translate("Nxt", "Dimension pills and relation glyphs; off, "
+                             "the overlay shows Sketcher's style.")),
+        "SketchCapShown": (
+            translate("Nxt", "Cap the section cut"),
+            translate("Nxt", "Fill where the sketch's plane cuts the "
+                             "model.")),
+        "SketchCapHatched": (
+            translate("Nxt", "Hatch the cap"), ""),
+        "SketchCapOpaque": (
+            translate("Nxt", "Opaque cap"),
+            translate("Nxt", "Hide the model behind the cap.")),
+        "SketchModelMuted": (
+            translate("Nxt", "Mute the other shapes"),
+            translate("Nxt", "Draw the rest of the model in one grey, so "
+                             "the sketch stands out.")),
+    }
+
+
+class NxtSketchPage:
+    """Edit > Preferences > FreeCAD-Nxt > Sketch edit.
+
+    What the sketch pill offers while a sketch is edited, kept here too.
+    An open edit follows the display settings on its next redraw; the
+    overlay and style switches, from the next edit.
+    """
+
+    def __init__(self) -> None:
+        self.form = QtWidgets.QWidget()
+        self.form.setWindowTitle(translate("Nxt", "Sketch edit"))
+        self.form.setWindowIcon(QtGui.QIcon(str(resources.LOGO)))
+        follow(self.form)
+        outer = QtWidgets.QVBoxLayout(self.form)
+        box = QtWidgets.QGroupBox(translate("Nxt", "Sketch edit"),
+                                  self.form)
+        layout = QtWidgets.QFormLayout(box)
+        self._switches: dict[str, QtWidgets.QCheckBox] = {}
+        for key, (text, tip) in _sketch_labels().items():
+            switch = QtWidgets.QCheckBox(text, box)
+            switch.setToolTip(tip)
+            layout.addRow(switch)
+            self._switches[key] = switch
+        self._relations = QtWidgets.QComboBox(box)
+        for value, text in zip(SKETCH_RELATIONS, (
+                translate("Nxt", "Always"),
+                translate("Nxt", "For the selection"),
+                translate("Nxt", "Off"))):
+            self._relations.addItem(text, value)
+        layout.addRow(translate("Nxt", "Relation glyphs"), self._relations)
+        self._scale = QtWidgets.QDoubleSpinBox(box)
+        self._scale.setRange(*PILL_SCALE_RANGE)
+        self._scale.setSingleStep(PILL_SCALE_STEP)
+        self._scale.setDecimals(1)
+        self._scale.setSuffix(" \u00d7")
+        layout.addRow(translate("Nxt", "Pill size"), self._scale)
+        self._points = QtWidgets.QSpinBox(box)
+        self._points.setRange(*POINT_SIZE_RANGE)
+        self._points.setSuffix(" px")
+        layout.addRow(translate("Nxt", "Point size"), self._points)
+        self._lightness = QtWidgets.QSpinBox(box)
+        self._lightness.setRange(BY_THEME, PERCENT)
+        self._lightness.setSuffix(" %")
+        self._lightness.setSpecialValueText(translate("Nxt", "By theme"))
+        self._lightness.setToolTip(translate(
+            "Nxt", "The muted shapes' grey. By theme: light on a light "
+                   "theme, dark on a dark one."))
+        layout.addRow(translate("Nxt", "Muted shapes' lightness"),
+                      self._lightness)
+        self._switches["SketchCapShown"].toggled.connect(self._follow_cap)
+        self._switches["SketchModelMuted"].toggled.connect(
+            self._lightness.setEnabled)
+        outer.addWidget(box)
+        reset = QtWidgets.QPushButton(
+            translate("Nxt", "Reset to defaults"), self.form)
+        reset.clicked.connect(self._reset)
+        row = QtWidgets.QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(reset)
+        outer.addLayout(row)
+        outer.addStretch(1)
+
+    def _reset(self) -> None:
+        self._show(settings.DEFAULTS.__getitem__)
+
+    def _follow_cap(self, shown: bool) -> None:
+        for key in ("SketchCapHatched", "SketchCapOpaque"):
+            self._switches[key].setEnabled(shown)
+
+    def _show(self, value: Any) -> None:
+        """Fill the fields from `value(key)`: the store or the defaults."""
+        for key, switch in self._switches.items():
+            switch.setChecked(bool(value(key)))
+        self._relations.setCurrentIndex(
+            max(0, self._relations.findData(str(value("SketchRelations")))))
+        self._scale.setValue(float(value("SketchPillScale")))
+        self._points.setValue(int(value("SketchPointSize")))
+        grey = float(value("SketchModelLightness"))
+        self._lightness.setValue(BY_THEME if grey < 0
+                                 else round(grey * PERCENT))
+        self._follow_cap(self._switches["SketchCapShown"].isChecked())
+        self._lightness.setEnabled(
+            self._switches["SketchModelMuted"].isChecked())
+
+    # FreeCAD calls these two by name.
+    def loadSettings(self) -> None:  # noqa: N802
+        self._show(settings.get)
+
+    def saveSettings(self) -> None:  # noqa: N802
+        for key, switch in self._switches.items():
+            settings.put(key, switch.isChecked())
+        settings.put("SketchRelations", str(self._relations.currentData()))
+        settings.put("SketchPillScale", self._scale.value())
+        settings.put("SketchPointSize", self._points.value())
+        percent = self._lightness.value()
+        settings.put("SketchModelLightness",
+                     -1.0 if percent == BY_THEME else percent / PERCENT)

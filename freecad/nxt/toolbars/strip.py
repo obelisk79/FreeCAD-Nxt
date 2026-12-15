@@ -16,6 +16,7 @@ from typing import Any
 import FreeCADGui as Gui
 
 from ..app.i18n import translate
+from ..core import fc
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..ui import quick_host
 from . import layouts, state
@@ -390,8 +391,7 @@ def _layout_name() -> str:
     edited = getattr(in_edit, "Object", None)
     if getattr(edited, "TypeId", "") == SKETCH:
         return layouts.SKETCH_EDIT
-    workbench = Gui.activeWorkbench()
-    return workbench.name() if workbench is not None else ""
+    return fc.active_workbench_name()
 
 
 def _remove_left_over(main: QtWidgets.QMainWindow) -> None:

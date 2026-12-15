@@ -21,6 +21,8 @@ NAME = settings.GROUP.rsplit("/", 1)[1]
 def remove_all() -> None:
     """Put back FreeCAD's values and delete Nxt's own settings."""
     gizmos.restore_freecads()
+    from ..tools import sketch_display
+    sketch_display.restore_marker_size()
     with contextlib.suppress(Exception):  # no Qt here: nothing was hushed
         from . import update_check
         update_check.unhush()   # the Report view's settings, if a check

@@ -112,6 +112,27 @@ DEFAULTS: dict[str, bool | int | float | str] = {
     "AOWhileNavigating": "keep",
     # Milliseconds the camera stays still before a paused effect returns.
     "AOResumeDelay": 250,
+    # Sketcher's constraint drawings replaced by Nxt's in sketch edit;
+    # which relation pills show: "always", "contextual" or "off".
+    "SketchRelationOverlay": True,
+    "SketchRelations": "always",
+    # The constraint overlay's pills, as a multiple of the chip size.
+    "SketchPillScale": 1.3,
+    # Nxt draws a sketch's constraints in edit; off, Sketcher does.
+    "SketchNxtStyle": True,
+    # Sketch edit display, tried from the sketch pill: the section's cap
+    # hatched or plain, and shown at all; the other shapes muted to one
+    # grey of this lightness 0-1; Nxt style's point size, in pixels.
+    "SketchCapHatched": True,
+    "SketchCapShown": True,
+    # The cap solid, not showing the model behind it through.
+    "SketchCapOpaque": True,
+    "SketchModelMuted": True,
+    # Below 0: by the theme (sketch_display.model_lightness).
+    "SketchModelLightness": -1.0,
+    "SketchPointSize": 5,
+    # FreeCAD's View/MarkerSize while Nxt's point size is in use; -1 none.
+    "SketchSavedMarkerSize": -1,
     # Inspector geometry; a size of 0 means never placed.
     "InspectorPinned": False,
     # Docked on the main window's right instead of floating.

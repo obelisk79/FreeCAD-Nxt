@@ -30,6 +30,8 @@ MESH_REUSE = 1.25
 EDGES = ((0, 1), (1, 2), (2, 0))
 #: The hatch tile's texture, square, in texels.
 TILE = 32
+#: A plain cap: a white tile, which leaves the solid's colour as it is.
+PLAIN_TILE = b"\xff" * (TILE * TILE * 4)
 #: The cap is drawn a touch behind its plane (polygon offset units), as
 #: FreeCAD draws a part's faces behind its edges: lines lying on the cut,
 #: a sketch drawn on it or the cut's own outline, show over the hatch.
@@ -426,6 +428,9 @@ class Cap:
         self.trims = coin.SoGroup()
         self.root.addChild(self.trims)
         self.faces = coin.SoSeparator()
+        #: Off (INVISIBLE) when the cut is left open, uncapped.
+        self.shown = coin.SoDrawStyle()
+        self.faces.addChild(self.shown)
         hints = coin.SoShapeHints()
         # Lit from either side: the cap is seen from both.
         hints.vertexOrdering = coin.SoShapeHints.COUNTERCLOCKWISE
@@ -466,6 +471,17 @@ class Cap:
         self.preselected = ""
         #: How much of what lies behind the cap shows through, 0-1.
         self.transparency = 0.0
+        #: Hatched, or plain in the solid's colour.
+        self.hatched = True
+        #: One colour for every cap (a muted model's grey), or None for
+        #: each solid's own.
+        self.tint: tuple[float, float, float] | None = None
+
+    def show(self, on: bool) -> None:
+        """Cap the cut, or leave it open."""
+        from pivy import coin
+        self.shown.style = (coin.SoDrawStyle.FILLED if on
+                            else coin.SoDrawStyle.INVISIBLE)
 
     def trim_by(self, clips: list[Any]) -> None:
         self.trims.removeAllChildren()
@@ -501,7 +517,8 @@ class Cap:
             if not cut:
                 continue
             try:
-                piece = _piece(solid, cut, image_of(solid), look_for(solid),
+                image = image_of(solid) if self.hatched else PLAIN_TILE
+                piece = _piece(solid, cut, image, look_for(solid),
                                normal, meshes[k] if meshes else None)
                 for clip in (trims_of(solid) if trims_of else ()):
                     piece.node.insertChild(clip, 0)
@@ -531,7 +548,7 @@ class Cap:
         for piece in self.pieces:
             colour = (hovered if piece.name == self.preselected
                       else chosen if piece.name in self.selected
-                      else piece.diffuse)
+                      else self.tint or piece.diffuse)
             piece.material.diffuseColor = colour
             piece.material.transparency = self.transparency
 

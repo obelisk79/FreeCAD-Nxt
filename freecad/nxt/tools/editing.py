@@ -8,6 +8,8 @@ from typing import Any
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from ..core import fc
+
 ORIGIN = "App::Origin"
 ORIGIN_FEATURE = "App::OriginFeature"
 #: Datum types; origin features are DatumElements too, so are excluded.
@@ -118,11 +120,11 @@ def enter_edit(doc_name: str, name: str, handles: bool = True) -> None:
             gui_doc.resetEdit()
         opened = open_edit_transaction(obj)
         if handles:
-            gui_doc.setEdit(obj)
+            fc.set_edit(gui_doc, obj)
         else:
             from . import gizmos
             with gizmos.hidden():
-                gui_doc.setEdit(obj)
+                fc.set_edit(gui_doc, obj)
         if gui_doc.getInEdit() is None and opened:
             App.closeActiveTransaction(True)    # nothing was edited
     except Exception:

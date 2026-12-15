@@ -266,6 +266,9 @@ class QuickFill:
         self.root.addChild(self.solids)
         self.switch.addChild(self.root)
         self.switch.whichChild = -1
+        #: Whether the fill is asked for, and allowed (show, enable).
+        self.wanted = False
+        self.enabled = True
         #: The plane's quad, trimmed by the view's other sections.
         self.corners: list[Vec3] = []
         #: Per solid, by name: its quad, less the sections that cut it.
@@ -350,4 +353,10 @@ class QuickFill:
         self._crossing = [bool(c) for c in crossing]
 
     def show(self, on: bool) -> None:
-        self.switch.whichChild = -3 if on else -1
+        self.wanted = on
+        self.switch.whichChild = -3 if on and self.enabled else -1
+
+    def enable(self, on: bool) -> None:
+        """Allow the fill at all: off while the cut is left open."""
+        self.enabled = on
+        self.show(self.wanted)

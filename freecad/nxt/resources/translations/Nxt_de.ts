@@ -1094,6 +1094,91 @@ Wird beim Ändern sofort angewendet.</translation>
         <translation>Aus: Die Durchgänge der Schattierung nutzen einen eigenen Cache. Langsamer, und die Schattierung erscheint eventuell nicht.</translation>
     </message>
     <message>
+        <source>Nxt&apos;s constraint overlay in sketch edit</source>
+        <extracomment>The sketch page&apos;s switches, in order. The sketch page&apos;s other fields. The lightness field, in percent; its lowest value follows the theme.</extracomment>
+        <translation>Nxts Bedingungs-Overlay im Skizzen-Bearbeitungsmodus</translation>
+    </message>
+    <message>
+        <source>Dimensions and relations drawn by Nxt, over the 3D view. Off: Sketcher&apos;s own drawing.</source>
+        <translation>Maße und Beziehungen von Nxt über der 3D-Ansicht gezeichnet. Aus: Sketchers eigene Darstellung.</translation>
+    </message>
+    <message>
+        <source>Nxt style for constraints</source>
+        <translation>Nxt-Stil für Bedingungen</translation>
+    </message>
+    <message>
+        <source>Dimension pills and relation glyphs; off, the overlay shows Sketcher&apos;s style.</source>
+        <translation>Maß-Pillen und Beziehungssymbole; aus: das Overlay zeigt Sketchers Stil.</translation>
+    </message>
+    <message>
+        <source>Cap the section cut</source>
+        <translation>Schnitt abdecken</translation>
+    </message>
+    <message>
+        <source>Fill where the sketch&apos;s plane cuts the model.</source>
+        <translation>Füllt, wo die Skizzenebene das Modell schneidet.</translation>
+    </message>
+    <message>
+        <source>Hatch the cap</source>
+        <translation>Abdeckung schraffieren</translation>
+    </message>
+    <message>
+        <source>Opaque cap</source>
+        <translation>Undurchsichtige Abdeckung</translation>
+    </message>
+    <message>
+        <source>Hide the model behind the cap.</source>
+        <translation>Verdeckt das Modell hinter der Abdeckung.</translation>
+    </message>
+    <message>
+        <source>Mute the other shapes</source>
+        <translation>Andere Formen dämpfen</translation>
+    </message>
+    <message>
+        <source>Draw the rest of the model in one grey, so the sketch stands out.</source>
+        <translation>Zeichnet den Rest des Modells in einem Grau, damit die Skizze hervortritt.</translation>
+    </message>
+    <message>
+        <source>Sketch edit</source>
+        <translation>Skizzenbearbeitung</translation>
+    </message>
+    <message>
+        <source>Always</source>
+        <translation>Immer</translation>
+    </message>
+    <message>
+        <source>For the selection</source>
+        <translation>Für die Auswahl</translation>
+    </message>
+    <message>
+        <source>Off</source>
+        <translation>Aus</translation>
+    </message>
+    <message>
+        <source>Relation glyphs</source>
+        <translation>Beziehungssymbole</translation>
+    </message>
+    <message>
+        <source>Pill size</source>
+        <translation>Pillengröße</translation>
+    </message>
+    <message>
+        <source>Point size</source>
+        <translation>Punktgröße</translation>
+    </message>
+    <message>
+        <source>By theme</source>
+        <translation>Nach Design</translation>
+    </message>
+    <message>
+        <source>The muted shapes&apos; grey. By theme: light on a light theme, dark on a dark one.</source>
+        <translation>Das Grau der gedämpften Formen. Nach Design: hell bei hellem, dunkel bei dunklem Design.</translation>
+    </message>
+    <message>
+        <source>Muted shapes&apos; lightness</source>
+        <translation>Helligkeit gedämpfter Formen</translation>
+    </message>
+    <message>
         <source>Smoother shading, which keeps improving while the view is still.</source>
         <translation>Weichere Schattierung, die sich verbessert, solange die Ansicht stillsteht.</translation>
     </message>
@@ -1259,6 +1344,7 @@ Wird beim Ändern sofort angewendet.</translation>
     </message>
     <message>
         <source>No object or property named &apos;%1&apos;</source>
+        <extracomment>The &quot;&lt;&lt;&quot; that opens a label in an expression. FreeCAD&apos;s Property::PropDynamic: a property added to the object. Names, &lt;&lt;labels&gt;&gt;, dots and &quot;#&quot;; anything else ends a reference. The head of a dotted reference: a name, or a &lt;&lt;label&gt;&gt;, before a &quot;.&quot;.</extracomment>
         <translation>Kein Objekt und keine Eigenschaft namens „%1“</translation>
     </message>
     <message>
@@ -1298,7 +1384,7 @@ Wird beim Ändern sofort angewendet.</translation>
     </message>
     <message>
         <source>Attachment</source>
-        <extracomment>Offset fields in panel order: move X Y Z, then turn about X Y Z. FreeCAD&apos;s attachment box, in its dialog for a datum or a new sketch. How long after an object is made its dialog may still be opening, s. Binders take an attachment only when asked: FreeCAD&apos;s editor adds it. View provider switches turned on while the attachment is edited: the object itself, as Part&apos;s editor shows it (the plane and axes are drawn only while it is), a sketch&apos;s plane, and the placement&apos;s axes. What a Body&apos;s history is made of, and its tip may be set to. The engine for an object whose Python side has no Attacher (a Part Design primitive&apos;s), when it names none. A way chosen before the picks it needs: its mode.</extracomment>
+        <extracomment>Offset fields in panel order: move X Y Z, then turn about X Y Z. Each offset field&apos;s part of the offset, as an expression names it: turns about X, Y and Z are roll, pitch and yaw. FreeCAD&apos;s attachment box, in its dialog for a datum or a new sketch. How long after an object is made its dialog may still be opening, s. Binders take an attachment only when asked: FreeCAD&apos;s editor adds it. View provider switches turned on while the attachment is edited: the object itself, as Part&apos;s editor shows it (the plane and axes are drawn only while it is), a sketch&apos;s plane, and the placement&apos;s axes. What a Body&apos;s history is made of, and its tip may be set to. The engine for an object whose Python side has no Attacher (a Part Design primitive&apos;s), when it names none. A way chosen before the picks it needs: its mode.</extracomment>
         <translation>Befestigung</translation>
     </message>
     <message>
@@ -1461,7 +1547,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>Removed the expression on %s</source>
-        <extracomment>Set on a box of FreeCAD&apos;s that the panel hid, and so may show again. FreeCAD&apos;s boxes in the sketch dialog -&gt; the list each one is, if the panel offers to show it; the solver message is never shown. The box the panel&apos;s cards take the place of. Sketcher&apos;s own &quot;Auto-update&quot; switch: recompute after every edit. Switches FreeCAD keeps in parameters: key -&gt; (group, name, default). Switches that are properties of the sketch&apos;s view provider. Which geometry is drawn, and picked, on top: parameters, top first. Each holds 1 (normal), 2 (construction) or 3 (external). FreeCAD&apos;s command that selects what a status link is about. A stock list was asked for, or sent away.</extracomment>
+        <extracomment>Set on a box of FreeCAD&apos;s that the panel hid, and so may show again. FreeCAD&apos;s boxes in the sketch dialog -&gt; the list each one is, if the panel offers to show it; the solver message is never shown. The box the panel&apos;s cards take the place of. Sketcher&apos;s own &quot;Auto-update&quot; switch: recompute after every edit. Switches FreeCAD keeps in parameters: key -&gt; (group, name, default). Switches that are properties of the sketch&apos;s view provider. Which geometry is drawn, and picked, on top: parameters, top first. Each holds 1 (normal), 2 (construction) or 3 (external). FreeCAD&apos;s command that selects what a status link is about. The sketch pill&apos;s display settings, by the name QML uses for each. A stock list was asked for, or sent away.</extracomment>
         <translation>Ausdruck an %s entfernt</translation>
     </message>
     <message>
@@ -1516,6 +1602,11 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Search commands</source>
         <extracomment>The most results listed.</extracomment>
         <translation>Befehle suchen</translation>
+    </message>
+    <message>
+        <source>Move dimension</source>
+        <extracomment>Sketcher&apos;s name for the switchboard holding one child per constraint. What the chip cycles through: relation pills for every element, for the selected ones, or none. A saved value not here reads as the first. Saved modes since renamed. In contextual mode, how long an element&apos;s relation glyphs stay after the pointer leaves it, then how long they take to fade: time to reach one and click it. How often a fading glyph is redrawn, in ms. The sketch properties whose change moves or changes the drawing. Sketcher&apos;s command that opens a dimension&apos;s value for editing. How far out from its element a relation mark&apos;s centre sits, in mark heights. A relation mark&apos;s height, in font sizes (it draws no pill around it). Extension lines stop this short of the geometry and run this far past the dimension line, in pixels. A glyph&apos;s or a digit&apos;s width in a pill, as a share of the font size: enough to size pills for placement before QML lays them out. The least span, in pixels, a direction is measured across on screen, and how many times the span is widened to reach it. How often Sketcher&apos;s constraint drawings are switched off again, in ms. The undo step a dragged dimension label makes.</extracomment>
+        <translation>Maß verschieben</translation>
     </message>
 </context>
 <context>
@@ -3887,6 +3978,29 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
 </context>
 <context>
+    <name>RelationOverlay</name>
+    <message>
+        <source>Relations: contextual</source>
+        <translation>Beziehungen: kontextbezogen</translation>
+    </message>
+    <message>
+        <source>Relations: off</source>
+        <translation>Beziehungen: aus</translation>
+    </message>
+    <message>
+        <source>Relations: always</source>
+        <translation>Beziehungen: immer</translation>
+    </message>
+    <message>
+        <source>Style: Nxt</source>
+        <translation>Stil: Nxt</translation>
+    </message>
+    <message>
+        <source>Style: FreeCAD</source>
+        <translation>Stil: FreeCAD</translation>
+    </message>
+</context>
+<context>
     <name>RootDropArea</name>
     <message>
         <source>To the top of the document</source>
@@ -4133,6 +4247,34 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     <message>
         <source>Auto-update</source>
         <translation>Automatisch aktualisieren</translation>
+    </message>
+    <message>
+        <source>Display, experimental</source>
+        <translation>Anzeige, experimentell</translation>
+    </message>
+    <message>
+        <source>Cap the section cut</source>
+        <translation>Schnitt abdecken</translation>
+    </message>
+    <message>
+        <source>Hatched cap</source>
+        <translation>Schraffierte Abdeckung</translation>
+    </message>
+    <message>
+        <source>Opaque cap</source>
+        <translation>Undurchsichtige Abdeckung</translation>
+    </message>
+    <message>
+        <source>Mute other shapes</source>
+        <translation>Andere Formen dämpfen</translation>
+    </message>
+    <message>
+        <source>Shape lightness</source>
+        <translation>Formhelligkeit</translation>
+    </message>
+    <message>
+        <source>Point size</source>
+        <translation>Punktgröße</translation>
     </message>
     <message>
         <source>Render order, top first</source>

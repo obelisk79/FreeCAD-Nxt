@@ -9,6 +9,7 @@ from typing import Any
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from ..core import fc
 from .definitions import EDIT_MODES
 from .present import CommandInfo
 
@@ -127,7 +128,7 @@ def run_edit(obj: Any, command: str) -> bool:
     if gui_doc is None:
         return False
     try:
-        gui_doc.setEdit(obj, mode)
+        fc.set_edit(gui_doc, obj, mode)
         return True
     except Exception as exc:
         App.Console.PrintError("Nxt menu: could not edit %s: %s\n"

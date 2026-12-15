@@ -133,6 +133,26 @@ class ConstraintTests(unittest.TestCase):
         self.assertEqual([c["name"] for c in strip["chips"]],
                          ["Edge1", "H_Axis"])
 
+    def test_selected_geometry_lists_only_its_constraints(self) -> None:
+        rows = laid_out(Sketch(), tab=contents.CONSTRAINTS,
+                        selected=("Edge3",))
+        self.assertEqual([r["key"] for r in rows if r["kind"] ==
+                          "constraint"], ["c3"])
+
+    def test_a_selected_constraint_keeps_the_whole_list(self) -> None:
+        rows = laid_out(Sketch(), tab=contents.CONSTRAINTS,
+                        selected=("Constraint1",))
+        listed = [r for r in rows if r["kind"] == "constraint"]
+        self.assertEqual(len(listed), 4)
+        self.assertEqual([r["key"] for r in listed if r["selected"]],
+                         ["c0"])
+
+    def test_geometry_and_a_constraint_keep_both(self) -> None:
+        rows = laid_out(Sketch(), tab=contents.CONSTRAINTS,
+                        selected=("Edge4", "Constraint2"))
+        self.assertEqual(sorted(r["key"] for r in rows if r["kind"] ==
+                                "constraint"), ["c1", "c3"])
+
     def test_values_are_searched_when_given(self) -> None:
         snap = contents.read(Sketch())
         rows = contents.rows(snap, contents.View(

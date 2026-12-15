@@ -54,6 +54,95 @@ Item {
         onChangedTo: function (on) { sketch.turn(key, on); }
     }
 
+    // A switch for one sketch edit display setting (Nxt's own).
+    component DisplayToggle: NxtSwitch {
+        required property string key
+        width: parent.width
+        stored: sketch.display[key] === true
+        onChangedTo: function (on) { sketch.setDisplay(key, on); }
+    }
+
+    // A labelled slider for one display setting, dragged or clicked.
+    component DisplaySlider: Item {
+        id: slider
+
+        required property string key
+        property alias label: sliderCaption.text
+        property real from: 0
+        property real to: 1
+        property real step: 0
+        //: How the value reads beside the track.
+        property var format: function (v) { return Math.round(v * 100) + "%"; }
+        readonly property real value: sketch.display[key] === undefined
+                                      ? from : sketch.display[key]
+        readonly property real share: (value - from) / (to - from)
+
+        function valueAt(x) {
+            var v = from + Math.max(0, Math.min(1, x / track.width)) * (to - from);
+            return step > 0 ? Math.round(v / step) * step : v;
+        }
+
+        width: parent.width
+        height: theme.fieldHeight
+
+        Text {
+            id: sliderCaption
+            anchors.verticalCenter: parent.verticalCenter
+            font.pixelSize: theme.fontSmall
+            color: theme.text
+        }
+        Text {
+            id: reading
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: theme.fontSmall * 3
+            horizontalAlignment: Text.AlignRight
+            text: slider.format(slider.value)
+            font.pixelSize: theme.fontSmall
+            color: theme.textDim
+        }
+        Item {
+            id: track
+            anchors.right: reading.left
+            anchors.rightMargin: root.gap
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.round(parent.width * 0.42)
+            height: theme.fieldHeight
+
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                height: 2
+                radius: 1
+                color: theme.border
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width * slider.share
+                height: 2
+                radius: 1
+                color: theme.accent
+            }
+            Rectangle {
+                x: parent.width * slider.share - width / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: theme.fontSmall
+                height: width
+                radius: width / 2
+                color: drag.pressed ? theme.accent : theme.text
+            }
+            MouseArea {
+                id: drag
+                anchors.fill: parent
+                onPressed: function (mouse) { sketch.setDisplay(slider.key, slider.valueAt(mouse.x)); }
+                onPositionChanged: function (mouse) {
+                    if (pressed)
+                        sketch.setDisplay(slider.key, slider.valueAt(mouse.x));
+                }
+            }
+        }
+    }
+
     // A labelled value: kept on Return or on leaving, dropped on Escape.
     component Value: Item {
         id: value
@@ -156,6 +245,30 @@ Item {
             Rectangle { width: parent.width; height: 1; color: theme.border }
             Toggle { key: "autoConstraints"; text: qsTr("Auto constraints") }
             Toggle { key: "autoRecompute"; text: qsTr("Auto-update") }
+            Rectangle { width: parent.width; height: 1; color: theme.border }
+            Text {
+                text: qsTr("Display, experimental")
+                font.pixelSize: theme.fontAside
+                font.capitalization: Font.AllUppercase
+                color: theme.textDim
+            }
+            DisplayToggle { key: "capShown"; text: qsTr("Cap the section cut") }
+            DisplayToggle { key: "capHatched"; text: qsTr("Hatched cap") }
+            DisplayToggle { key: "capOpaque"; text: qsTr("Opaque cap") }
+            DisplayToggle { key: "modelMuted"; text: qsTr("Mute other shapes") }
+            DisplaySlider {
+                key: "modelLightness"
+                label: qsTr("Shape lightness")
+                visible: sketch.display.modelMuted === true
+            }
+            DisplaySlider {
+                key: "pointSize"
+                label: qsTr("Point size")
+                from: 3
+                to: 15
+                step: 1
+                format: function (v) { return Math.round(v) + " px"; }
+            }
             Rectangle { width: parent.width; height: 1; color: theme.border }
             Text {
                 text: qsTr("Render order, top first")

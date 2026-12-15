@@ -98,6 +98,7 @@ try:
     from .ui import prefs as _prefs
     Gui.addPreferencePage(_prefs.NxtPreferencesPage, _prefs.GROUP)
     Gui.addPreferencePage(_prefs.NxtVisualizationPage, _prefs.GROUP)
+    Gui.addPreferencePage(_prefs.NxtSketchPage, _prefs.GROUP)
 except Exception:
     App.Console.PrintError("Nxt: could not add the Preferences page\n")
     App.Console.PrintError(traceback.format_exc())

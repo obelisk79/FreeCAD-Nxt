@@ -35,7 +35,10 @@ def active_viewport() -> Any:
     3D view may belong to the other one.
     """
     area = mdi_area()
-    sub = area.activeSubWindow() if area is not None else None
+    # activeSubWindow is None while FreeCAD's window isn't focused;
+    # currentSubWindow is the same window, kept through that.
+    sub = (area.activeSubWindow() or area.currentSubWindow()
+           if area is not None else None)
     holder = sub.widget() if sub is not None else None
     if holder is None or holder.metaObject().className() != VIEW3D_CLASS:
         return None

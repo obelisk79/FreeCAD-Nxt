@@ -21,8 +21,9 @@ from typing import Any
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from ..core import log
+from ..core import log, settings
 from ..core.qt import QtCore
+from . import sketch_display
 
 SKETCH_TYPE = "Sketcher::SketchObject"
 COMMAND = "Sketcher_SectionView"
@@ -99,6 +100,8 @@ class SketchSection(QtCore.QObject):
                  make_section: Any = _new_section) -> None:
         super().__init__(parent)
         self._make_section = make_section
+        #: The caps' see-through as last set (_new_section sets it first).
+        self._see_through = SEE_THROUGH
         self.section: Any = None
         self.view: Any = None
         self.observer: _EditObserver | None = None
@@ -157,9 +160,25 @@ class SketchSection(QtCore.QObject):
             self.section = self._make_section(view, gui_doc.Document,
                                               gui_doc)
             self.view = view
+        if hasattr(self.section, "set_cap_look"):
+            self._follow_display(self.section)
+
+    def _follow_display(self, section: Any) -> None:
+        """The sketch pill's display settings, on the section's caps."""
+        section.set_cap_look(bool(settings.get("SketchCapHatched")),
+                             bool(settings.get("SketchCapShown")))
+        grey = sketch_display.model_lightness()
+        section.tint_caps((grey,) * 3 if settings.get("SketchModelMuted")
+                          else None)
+        see_through = (0.0 if settings.get("SketchCapOpaque")
+                       else SEE_THROUGH)
+        if see_through != self._see_through:
+            self._see_through = see_through
+            section.see_through(see_through)
 
     def _end(self) -> None:
         section, self.section = self.section, None
+        self._see_through = SEE_THROUGH
         self.view = None
         if section is not None:
             section.remove()

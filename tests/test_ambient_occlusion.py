@@ -281,6 +281,40 @@ class PreferencesTests(unittest.TestCase):
         self.assertEqual(page._temporal.isEnabled(), not missing)
 
 
+class SketchPageTests(unittest.TestCase):
+    """Edit > Preferences > FreeCAD-Nxt > Sketch edit."""
+
+    def setUp(self) -> None:
+        STORE.clear()
+
+    def test_round_trip(self) -> None:
+        STORE.update(SketchCapOpaque=False, SketchRelations="off",
+                     SketchPillScale=2.0, SketchPointSize=7,
+                     SketchModelLightness=0.5)
+        page = prefs.NxtSketchPage()
+        page.loadSettings()
+        STORE.clear()
+        page.saveSettings()
+        self.assertFalse(STORE["SketchCapOpaque"])
+        self.assertEqual(STORE["SketchRelations"], "off")
+        self.assertAlmostEqual(STORE["SketchPillScale"], 2.0)
+        self.assertEqual(STORE["SketchPointSize"], 7)
+        self.assertAlmostEqual(STORE["SketchModelLightness"], 0.5)
+
+    def test_lightness_by_theme_by_default(self) -> None:
+        page = prefs.NxtSketchPage()
+        page.loadSettings()
+        self.assertEqual(page._lightness.text(), "By theme")
+        page.saveSettings()
+        self.assertEqual(STORE["SketchModelLightness"], -1.0)
+
+    def test_no_cap_greys_its_look(self) -> None:
+        page = prefs.NxtSketchPage()
+        page.loadSettings()
+        page._switches["SketchCapShown"].setChecked(False)
+        self.assertFalse(page._switches["SketchCapHatched"].isEnabled())
+
+
 class Node:
     """A Coin node whose group must not be touched once freed."""
 
