@@ -19,7 +19,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..app.i18n import translate
-from ..core import log, settings
+from ..core import fc, log, settings
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..core.widgets import alive
 from ..tools import outside_binder
@@ -286,11 +286,7 @@ class ToolStripBridge(QtCore.QObject):
 
     def _see_workbench(self) -> bool:
         """Note the active workbench as loaded; whether it is new."""
-        try:
-            active = Gui.activeWorkbench()
-            name = active.name() if active is not None else ""
-        except Exception:  # noqa: BLE001 - FreeCAD's state
-            return False
+        name = fc.active_workbench_name()
         if not name or name in self._seen:
             return False
         self._seen.add(name)
@@ -804,11 +800,7 @@ class ToolStripBridge(QtCore.QObject):
         """
         if self._index_queue or not self._unindexed:
             return
-        try:
-            active = Gui.activeWorkbench()
-            self._index_back = active.name() if active is not None else ""
-        except Exception:  # noqa: BLE001 - FreeCAD's state
-            self._index_back = ""
+        self._index_back = fc.active_workbench_name()
         self._index_queue = sorted(self._unindexed)
         self._index_total = len(self._index_queue)
         self.drawerChanged.emit()

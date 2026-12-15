@@ -19,6 +19,7 @@ from typing import Any
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from ..core import fc
 from ..core.qt import QtCore
 from ..core.transaction import transaction
 from ..inspector import templates
@@ -87,7 +88,7 @@ def _switch_in_edit(gui_doc: Any, obj: Any, wanted: str,
     # Closes the panel without OK's commit or Cancel's abort.
     gui_doc.resetEdit()
     new = replace(obj, wanted, operation)
-    gui_doc.setEdit(new, 0)
+    fc.set_edit(gui_doc, new, 0)
 
 
 def _set_operation(obj: Any, operation: str) -> None:

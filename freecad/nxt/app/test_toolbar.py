@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import FreeCADGui as Gui
 
+from ..core import fc
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..resources import ICONS
 from . import toolbar_lock
@@ -34,9 +35,7 @@ def _toolbar() -> QtWidgets.QToolBar:
 
 
 def update(*_args: object) -> None:
-    workbench = Gui.activeWorkbench()
-    active = workbench is not None and workbench.name() == WORKBENCH
-    _toolbar().setVisible(active)
+    _toolbar().setVisible(fc.active_workbench_name() == WORKBENCH)
 
 
 def _later(*_args: object) -> None:

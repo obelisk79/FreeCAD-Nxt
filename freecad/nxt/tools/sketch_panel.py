@@ -20,12 +20,12 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..app.i18n import translate
-from ..core import log, widgets
+from ..core import log, settings, widgets
 from ..core.qt import QtCore, QtWidgets
 from ..core.transaction import transaction
 from ..core.view3d import active_viewport
 from ..ui.view_notice import TopNotice
-from . import expressions, sketch_contents, sketch_state
+from . import expressions, sketch_contents, sketch_display, sketch_state
 from .sketch_contents_model import ContentsModel
 from .task_layout import RENEW_MS, TaskLayout, fitted_view, tab_in_order
 
@@ -167,6 +167,17 @@ def _switches(view: Any) -> dict[str, Any]:
     return values
 
 
+#: The sketch pill's display settings, by the name QML uses for each.
+DISPLAY = {
+    "capHatched": "SketchCapHatched",
+    "capShown": "SketchCapShown",
+    "capOpaque": "SketchCapOpaque",
+    "modelMuted": "SketchModelMuted",
+    "modelLightness": "SketchModelLightness",
+    "pointSize": "SketchPointSize",
+}
+
+
 class SketchBridge(QtCore.QObject):
     """What SketchPanel.qml and SketchPill.qml show and do."""
 
@@ -253,6 +264,20 @@ class SketchBridge(QtCore.QObject):
     @QtCore.Property("QVariantMap", notify=changed)  # type: ignore[arg-type]
     def switches(self) -> dict[str, Any]:
         return dict(self._state[4])
+
+    @QtCore.Property("QVariantMap", notify=changed)  # type: ignore[arg-type]
+    def display(self) -> dict[str, Any]:
+        """The sketch edit display settings, by the pill's names."""
+        values = {key: settings.get(name) for key, name in DISPLAY.items()}
+        values["modelLightness"] = sketch_display.model_lightness()
+        return values
+
+    @QtCore.Slot(str, "QVariant")
+    def setDisplay(self, key: str, value: Any) -> None:  # noqa: N802
+        """Change one display setting; the views follow on their poll."""
+        if key in DISPLAY:
+            settings.put(DISPLAY[key], value)
+            self.changed.emit()
 
     @QtCore.Property(QtCore.QObject, constant=True)
     def contents(self) -> ContentsModel:

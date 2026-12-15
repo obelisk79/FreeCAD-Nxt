@@ -12,3 +12,6 @@ tests/results/
 
 # graphify knowledge graph
 graphify-out/
+
+# Local experiments, screenshots and helper scripts; never committed.
+.scratch/

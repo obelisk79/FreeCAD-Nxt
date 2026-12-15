@@ -16,7 +16,7 @@ from typing import Any
 import FreeCADGui as Gui
 
 from ..app.i18n import translate
-from ..core import log
+from ..core import fc, log
 from ..core.qt import QtCore, QtGui, QtWidgets
 from . import catalog, icons, search
 
@@ -98,12 +98,10 @@ class CommandSearch(QtCore.QObject):
             self._popup = None
 
     def _workbench_loaded(self, *_args: Any) -> None:
-        with contextlib.suppress(Exception):
-            active = Gui.activeWorkbench()
-            name = active.name() if active is not None else ""
-            if name and name not in self._seen:
-                self._seen.add(name)
-                self.invalidate()
+        name = fc.active_workbench_name()
+        if name and name not in self._seen:
+            self._seen.add(name)
+            self.invalidate()
 
     # -- the list -- #
 

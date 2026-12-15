@@ -77,7 +77,8 @@ _PICKS = (("Constraint", "constraint"), ("Edge", "element"),
           ("Vertex", "vertex"))
 
 
-def _value(sketch: Any, constraint: Any, index: int) -> str:
+def datum_text(sketch: Any, constraint: Any, index: int) -> str:
+    """A dimension's value as FreeCAD shows it, with its unit."""
     with contextlib.suppress(Exception):  # no datum, or a build without it
         return str(sketch.getDatum(index).UserString)
     return "%g" % constraint.Value
@@ -93,7 +94,7 @@ def constraint_row(sketch: Any, constraints: Any, index: int
         "index": index,
         "number": index + 1,
         "label": translate("Nxt", CONSTRAINT_LABELS.get(kind, kind)),
-        "value": _value(sketch, constraint, index) if dimensional else "",
+        "value": datum_text(sketch, constraint, index) if dimensional else "",
         "name": str(constraint.Name or ""),
         "dimensional": dimensional,
         "driving": bool(constraint.Driving),

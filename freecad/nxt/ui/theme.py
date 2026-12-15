@@ -30,6 +30,11 @@ DANGER_HUE = QtGui.QColor(214, 74, 68)
 PARENT_HUE = QtGui.QColor(66, 139, 230)
 CHILD_HUE = QtGui.QColor(168, 92, 214)
 ARROW_MIX = 0.85
+#: A sketch's dimensions (lines, arrows, values): amber, apart from
+#: Sketcher's white, green, blue and red geometry and the blue selection;
+#: light over a dark 3D view, dark over a light one.
+DIMENSION_ON_DARK = QtGui.QColor(240, 178, 110)
+DIMENSION_ON_LIGHT = QtGui.QColor(166, 88, 18)
 
 #: Severity mark glyph ink, chosen against the fills' mean lightness.
 MARK_INK_PIVOT = 165
@@ -366,6 +371,11 @@ class Theme(QtCore.QObject):
         self._danger = _mix(base, DANGER_HUE, SEVERITY_MIX)
         self._arrowIn = _mix(base, PARENT_HUE, ARROW_MIX)
         self._arrowOut = _mix(base, CHILD_HUE, ARROW_MIX)
+        # Drawn over the 3D view, so against its background, not the panel.
+        view = self._view_background or base
+        self._dimension = (DIMENSION_ON_DARK
+                           if view.lightness() < DARK_LIGHTNESS
+                           else DIMENSION_ON_LIGHT)
         # Contrast with the severity fills, not the panel: in overlay mode
         # the panel has no colour.
         severity_lightness = (self._warning.lightness() +
@@ -512,6 +522,10 @@ class Theme(QtCore.QObject):
     @QtCore.Property(QtGui.QColor, notify=changed)
     def danger(self) -> QtGui.QColor:
         return self._danger
+
+    @QtCore.Property(QtGui.QColor, notify=changed)
+    def dimension(self) -> QtGui.QColor:
+        return self._dimension
 
     @QtCore.Property(QtGui.QColor, notify=changed)
     def canvas(self) -> QtGui.QColor:

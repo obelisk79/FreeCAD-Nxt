@@ -137,6 +137,13 @@ class Services(QtCore.QObject):
             log.error("could not install the sketch section view")
             self._sketch_section = None
         try:
+            from ..tools.sketch_overlay import SketchOverlay
+            self._sketch_overlay: Any = SketchOverlay(self.theme(), self)
+            self._sketch_overlay.install()
+        except Exception:
+            log.error("could not install the sketch relation overlay")
+            self._sketch_overlay = None
+        try:
             from ..tools.drag_guard import StaleDragGuard
             self._drag_guard: Any = StaleDragGuard(self)
             self._drag_guard.install()
@@ -189,7 +196,8 @@ class Services(QtCore.QObject):
                      getattr(self, "_task_layout", None),
                      getattr(self, "_attach_panels", None),
                      getattr(self, "_drag_guard", None),
-                     getattr(self, "_sketch_section", None)):
+                     getattr(self, "_sketch_section", None),
+                     getattr(self, "_sketch_overlay", None)):
             if part is not None:
                 try:
                     part.remove()
@@ -200,7 +208,7 @@ class Services(QtCore.QObject):
         self._outside_binder = None
         self._face_snap = self._space = None
         self._task_layout = self._drag_guard = None
-        self._sketch_section = None
+        self._sketch_section = self._sketch_overlay = None
         self._attach_panels = None
         with contextlib.suppress(RuntimeError):
             self._main_window.removeEventFilter(self)

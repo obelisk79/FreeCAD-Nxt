@@ -611,6 +611,8 @@ class Section:
         self._wedge.addChild(wedge_parts)
         #: World length of one hatch tile at the current zoom.
         self.hatch_tile = 1.0
+        #: (hatched, shown): how the cap is drawn (set_cap_look).
+        self._cap_look = (True, True)
         # Slicing takes time: while the plane moves only the outline is
         # drawn; the cap's faces follow once it rests.
         self._cap_timer = QtCore.QTimer()
@@ -714,6 +716,29 @@ class Section:
         fill.addChild(_callback(_fill_end))
         frame.addChild(fill)
         return frame
+
+    def set_cap_look(self, hatched: bool, shown: bool) -> None:
+        """Cap the cut hatched or plain, or leave it open."""
+        if (hatched, shown) == self._cap_look:
+            return
+        rehatch = hatched != self._cap_look[0]
+        self._cap_look = (hatched, shown)
+        for capper in (self._capper, self._capper_b):
+            capper.hatched = hatched
+            capper.show(shown)
+        for fill in (self._fill, self._fill_b):
+            fill.hatched = hatched
+            fill.enable(shown)
+        if rehatch:
+            self.refresh()
+            self._cap_timer.start()
+
+    def tint_caps(self, colour: tuple[float, float, float] | None) -> None:
+        """Draw every cap in one colour, or each in its solid's (None)."""
+        for capper in (self._capper, self._capper_b):
+            if capper.tint != colour:
+                capper.tint = colour
+                capper.paint()
 
     def see_through(self, transparency: float) -> None:
         """Let what lies behind the caps show through them, 0-1."""

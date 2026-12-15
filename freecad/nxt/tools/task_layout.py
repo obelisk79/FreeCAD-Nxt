@@ -136,6 +136,11 @@ class _Repaint(QtCore.QObject):
     In FreeCAD's overlay mode the task panel is drawn by its overlay,
     which does not notice the view's own frames: the cards changed, but
     showed their old picture until the window was redrawn.
+
+    Only frames drawn for a change are passed on. The window redrawing
+    makes the view draw a frame too, unchanged; passing that on asked for
+    the next redraw, and the panel and the 3D view under it redrew
+    without end, with nothing moving.
     """
 
     def __init__(self, view: Any) -> None:
@@ -145,9 +150,39 @@ class _Repaint(QtCore.QObject):
         self._timer.setSingleShot(True)
         self._timer.setInterval(0)
         self._timer.timeout.connect(self._repaint)
+        #: The window watched for its redraws, and whether one is on.
+        self._window: Any = None
+        self._redrawing = False
         # A QQuickWidget's scene draws offscreen: its window says when.
+        # Direct: whether the window is redrawing is known only now.
         view.quickWindow().afterRendering.connect(
-            self._timer.start, QtCore.Qt.ConnectionType.QueuedConnection)
+            self._rendered, QtCore.Qt.ConnectionType.DirectConnection)
+
+    def _rendered(self) -> None:
+        try:
+            self._watch(self._view.window())
+            if not self._redrawing:
+                self._timer.start()
+        except RuntimeError:    # the view is going
+            pass
+
+    def _watch(self, window: Any) -> None:
+        if window is self._window:
+            return
+        if widgets.alive(self._window):
+            self._window.removeEventFilter(self)
+        self._window = window
+        if window is not None:
+            window.installEventFilter(self)
+
+    def eventFilter(self, _obj: Any, event: Any) -> bool:  # noqa: N802
+        if event.type() == QtCore.QEvent.Type.UpdateRequest:
+            self._redrawing = True
+            QtCore.QTimer.singleShot(0, self, self._redrawn)
+        return False
+
+    def _redrawn(self) -> None:
+        self._redrawing = False
 
     def _repaint(self) -> None:
         widget = self._view

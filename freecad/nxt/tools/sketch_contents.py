@@ -354,8 +354,14 @@ def _constraint_rows(snap: Snapshot, view: View, query: str,
                      texts: dict[int, str]) -> list[Any]:
     elements, externals, chosen = _keys(view)
     lone = len(chosen) == 1 and not elements and not externals
+    # Selected geometry narrows the list to what is on it; a selected
+    # constraint is only marked, the list stays whole.
+    focus = elements | {FIRST_EXTERNAL - n for n in externals}
     groups: dict[str, list[Constraint]] = {}
     for c in snap.constraints:
+        if focus and c.index not in chosen \
+                and not focus.intersection(c.geometry):
+            continue
         if not _wanted(c, view.filters) or not _matches(
                 query, c.name, c.label, "#%d" % (c.index + 1),
                 texts.get(c.index, "")):
@@ -373,8 +379,8 @@ def _constraint_rows(snap: Snapshot, view: View, query: str,
         folded = view.folds.get(group, group != DIMENSIONS_GROUP
                                 and len(members) > FOLD_ABOVE)
         # A search, a selection or a problem inside opens the group.
-        folded = folded and not query and not flagged and not any(
-            c.index in chosen for c in members)
+        folded = folded and not (query or focus or flagged or any(
+            c.index in chosen for c in members))
         title = translate("Nxt", DIMENSIONS_LABEL) \
             if group == DIMENSIONS_GROUP else members[0].label
         out.append(_row("g:" + group, "group", title=title,
