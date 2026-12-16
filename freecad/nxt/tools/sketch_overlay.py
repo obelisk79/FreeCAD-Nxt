@@ -4,7 +4,15 @@ While a sketch is edited, every constraint drawing of Sketcher's is
 switched off in its scene: the constraint group's per-child `enable`,
 the switchboard Sketcher's own visibility filter drives, so nothing is
 written to the sketch (Sketcher's filter would store `isVisible` in the
-file). A see-through QQuickWidget over the 3D view draws instead:
+file). Nxt draws instead, as Coin nodes on the sketch's plane: the
+lines (dimension and extension lines, arrows, the geometry a relation
+ties; sketch_lines) and the labels and glyphs, painted once into images
+(sketch_labels). The camera moves them with the sketch in the same
+frame, with no Python or Qt work; the full layout (pill placement, pixel
+sizes) is worked out again once the camera rests. A see-through
+QQuickWidget over the 3D view keeps the corner chips, and the labels as
+invisible items placed at each layout, so its QML still answers which
+label the pointer is on. Together they show:
 
 - every dimension Sketcher would show (sketch_dimensions), its label a
   pill; those of the element under the pointer or selected stand out
@@ -36,6 +44,8 @@ from . import (
     pill_placement,
     sketch_dimensions,
     sketch_display,
+    sketch_labels,
+    sketch_lines,
     sketch_relations,
 )
 from .sketch_section import edited_sketch_view
@@ -77,6 +87,18 @@ WAY_SPAN_PX = 100.0
 WAY_ATTEMPTS = 4
 #: How often Sketcher's constraint drawings are switched off again, in ms.
 KEEP_HIDDEN_MS = 50
+#: How long the camera must rest before the drawing is laid out again
+#: (pills placed clear of geometry, arrows and gaps sized in pixels), in
+#: ms. While it moves, the last layout rides along on the sketch plane.
+SETTLE_MS = 120
+#: Arrow heads, as the QML overlay drew them: length in pill heights,
+#: half width in lengths.
+ARROW_LENGTH = 0.45
+ARROW_WIDTH = 0.35
+#: How much of a faded dimension's lines show.
+FADED_OPACITY = 0.35
+#: The width of the geometry a hovered or selected relation ties, in px.
+TIE_WIDTH = 3.0
 #: The undo step a dragged dimension label makes.
 MOVE_LABEL = QT_TRANSLATE_NOOP("Nxt", "Move dimension")
 #: A dimension's look: plain, of the focused element, faded, selected.
@@ -142,10 +164,11 @@ def sketcher_shows(sketch: Any, index: int) -> bool:
         return True
 
 
-#: The parts of a pill or dimension entry that follow the camera (and a
-#: pill's fade). They go to QML on their own, so moving the view only
-#: moves what is drawn and never rebuilds it.
-PLACE_KEYS = ("x", "y", "lines", "arrows", "paths", "opacity")
+#: The parts of a pill or dimension entry that say where it is drawn
+#: (and a pill's fade). They go to QML on their own, so a new layout only
+#: moves what is drawn and never rebuilds it. They are in sketch (x, y):
+#: a camera move changes none of them, only the bridge's `view`.
+PLACE_KEYS = ("sx", "sy", "opacity")
 
 
 def _split(entries: list[dict[str, Any]]
@@ -163,6 +186,8 @@ class RelationBridge(QtCore.QObject):
     changed = QtCore.Signal()
     #: Only the places changed: the view moved, or a pill faded.
     moved = QtCore.Signal()
+    #: A new layout: the plane-to-screen map changed.
+    viewChanged = QtCore.Signal()  # noqa: N815 - QML API
 
     def __init__(self, owner: SketchOverlay) -> None:
         super().__init__(owner)
@@ -171,6 +196,7 @@ class RelationBridge(QtCore.QObject):
         self._dims: list[dict[str, Any]] = []
         self._pill_places: list[dict[str, Any]] = []
         self._dim_places: list[dict[str, Any]] = []
+        self._view_rows: list[float] = []
         self._mode = str(settings.get("SketchRelations"))
         self._mode = RENAMED_MODES.get(self._mode, self._mode)
         if self._mode not in MODES:
@@ -187,12 +213,12 @@ class RelationBridge(QtCore.QObject):
 
     @QtCore.Property(list, notify=moved)
     def pillPlaces(self) -> list[dict[str, Any]]:  # noqa: N802 - QML API
-        """Each pill's x, y, opacity and tied geometry, in pixels."""
+        """Each pill's centre in sketch (x, y), and its opacity."""
         return self._pill_places
 
     @QtCore.Property(list, notify=moved)
     def dimPlaces(self) -> list[dict[str, Any]]:  # noqa: N802 - QML API
-        """Each dimension's label x, y, lines and arrows, in pixels."""
+        """Each dimension's label centre, in sketch (x, y)."""
         return self._dim_places
 
     @QtCore.Property(str, notify=changed)
@@ -214,6 +240,16 @@ class RelationBridge(QtCore.QObject):
     @QtCore.Property(float, notify=changed)
     def scale(self) -> float:
         return pill_scale()
+
+    @QtCore.Property(list, notify=viewChanged)
+    def view(self) -> list[float]:
+        """Sketch (x, y) to overlay pixels: SketchOverlay._view_rows."""
+        return self._view_rows
+
+    def set_view(self, rows: list[float]) -> None:
+        if rows != self._view_rows:
+            self._view_rows = rows
+            self.viewChanged.emit()
 
     def drawn_pills(self) -> list[dict[str, Any]]:
         """The relation pills on screen, for Python to read."""
@@ -312,6 +348,99 @@ class _SelectionObserver:
         self.owner.reread_selection()
 
 
+class _PixelSizes:
+    """Pill, mark and arrow sizes in pixels, as the QML draws them.
+
+    Read once per layout: the setting is a parameter read each time.
+    """
+
+    def __init__(self, theme: Any) -> None:
+        scale = pill_scale()
+        self.pill_height = float(theme.chipHeight) * scale
+        self.font = float(theme.fontRow) * scale
+        self.arrow_length = self.pill_height * ARROW_LENGTH
+        self.arrow_width = self.arrow_length * ARROW_WIDTH
+
+    def pill(self, text: str) -> tuple[float, float]:
+        """A pill's (width, height): its text and round ends."""
+        return (len(text) * self.font * CHAR_WIDTH + self.pill_height,
+                self.pill_height)
+
+    def mark(self, text: str) -> tuple[float, float]:
+        """A relation mark's (width, height): its glyphs only."""
+        return len(text) * self.font * CHAR_WIDTH, self.font * MARK_HEIGHT
+
+
+def _rgb(value: Any) -> sketch_lines.Colour:
+    colour = QtGui.QColor(value)
+    return colour.redF(), colour.greenF(), colour.blueF()
+
+
+def _inverse(rows: tuple[tuple[float, float, float], ...]
+             ) -> tuple[tuple[float, float, float], ...]:
+    """A 3 x 3 matrix's inverse (by its adjugate), up to scale.
+
+    Up to scale is all a homography needs: points are divided by w.
+    """
+    (a, b, c), (d, e, f), (g, h, i) = rows
+    return ((e * i - f * h, c * h - b * i, b * f - c * e),
+            (f * g - d * i, a * i - c * g, c * d - a * f),
+            (d * h - e * g, b * g - a * h, a * e - b * d))
+
+
+def _outside(start: tuple[float, float], end: tuple[float, float],
+             box: tuple[float, float, float, float]
+             ) -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """The parts of a segment outside `box` (left, top, right, bottom).
+
+    Liang-Barsky: the span of the segment inside the box, cut out.
+    """
+    (x1, y1), (x2, y2) = start, end
+    dx, dy = x2 - x1, y2 - y1
+    low, high = 0.0, 1.0
+    for p, q in ((-dx, x1 - box[0]), (dx, box[2] - x1),
+                 (-dy, y1 - box[1]), (dy, box[3] - y1)):
+        if p == 0:
+            if q < 0:
+                return [(start, end)]
+            continue
+        t = q / p
+        if p < 0:
+            low = max(low, t)
+        else:
+            high = min(high, t)
+        if low > high:
+            return [(start, end)]
+
+    def at(t: float) -> tuple[float, float]:
+        return x1 + dx * t, y1 + dy * t
+
+    parts = []
+    if low > 0:
+        parts.append((start, at(low)))
+    if high < 1:
+        parts.append((at(high), end))
+    return parts
+
+
+#: A dimension's lines lifted onto the sketch plane: (segment ends,
+#: triangle corners), as SketchOverlay._dim_geometry makes them.
+_Geometry = tuple[list[tuple[float, float]], list[tuple[float, float]]]
+
+
+class _Layout:
+    """One layout of the drawing: drawn again as the pointer moves."""
+
+    def __init__(self, project: Any, unproject: Any, sizes: _PixelSizes,
+                 picked: tuple[set[int], set[int], set[int]]) -> None:
+        self.project, self.unproject = project, unproject
+        self.sizes, self.picked = sizes, picked
+        #: Each shown dimension: (what QML reads, its lines).
+        self.dims: list[tuple[dict[str, Any], _Geometry]] = []
+        self.pills: list[sketch_relations.Pill] = []
+        self.placed: list[dict[str, Any]] = []
+
+
 class SketchOverlay(QtCore.QObject):
     """Nxt's constraint drawing over the 3D view while a sketch is edited."""
 
@@ -327,6 +456,19 @@ class SketchOverlay(QtCore.QObject):
         self._edit_view: Any = None
         self._muted = sketch_display.MutedModel()
         self._camera_sensor: Any = None
+        #: The lines, drawn by Coin in the sketch's plane.
+        self._lines = sketch_lines.SketchLines()
+        #: The labels, drawn by Coin as images on the same plane.
+        self._labels = sketch_labels.LabelLayer()
+        #: The dimension label under the pointer when last drawn.
+        self._drawn_dim = -1
+        #: The last layout, drawn again as the pointer changes its looks.
+        self._layout: _Layout | None = None
+        #: The last pill placement, and what it was worked out from.
+        self._placement: tuple[Any, list[dict[str, Any]]] = (None, [])
+        #: The relation mark under the pointer when the lines were drawn:
+        #: its ties are drawn while it is hovered.
+        self._drawn_mark = -1
         self._relations: list[sketch_relations.Relation] = []
         self._dimensions: list[sketch_dimensions.Dimension] = []
         self._outline: dict[int, list[sketch_relations.Point]] = {}
@@ -363,6 +505,10 @@ class SketchOverlay(QtCore.QObject):
         self._reread_timer = self._timer(self._reread)
         self._labels_timer = self._timer(self._reread_labels)
         self._draw_timer = self._timer(self._draw)
+        self._settle_timer = self._timer(self._settled)
+        self._compose_timer = self._timer(self._compose)
+        self._drag_timer = self._timer(self._dragged)
+        self._settle_timer.setInterval(SETTLE_MS)
         self._edit_timer = self._timer(self._open_value)
 
     def _timer(self, slot: Any) -> QtCore.QTimer:
@@ -386,7 +532,8 @@ class SketchOverlay(QtCore.QObject):
                       self._labels_timer,
                       self._draw_timer, self._edit_timer,
                       self._hover_timer, self._keep_timer,
-                      self._fade_timer):
+                      self._fade_timer, self._settle_timer,
+                      self._compose_timer, self._drag_timer):
             timer.stop()
         if self._observers is not None:
             edits, sketch, picks = self._observers
@@ -412,6 +559,8 @@ class SketchOverlay(QtCore.QObject):
         self._edit_view = None
         self._keep_timer.stop()
         self._detach_camera()
+        self._labels.detach()
+        self._lines.detach()
         self._sync_timer.start()
 
     def sketch_changed(self) -> None:
@@ -421,7 +570,10 @@ class SketchOverlay(QtCore.QObject):
         if sub != self._hovered:
             self._let_go(self._hovered_element())
             self._hovered = sub
-            self._draw_timer.start()
+            # Only contextual pills follow the pointer's element; the
+            # dimensions' looks don't (only the selection highlights).
+            (self._draw_timer if self.bridge.mode == "contextual"
+             else self._compose_timer).start()
 
     def _hovered_element(self) -> int | None:
         if not self._hovered or self.sketch is None:
@@ -533,12 +685,15 @@ class SketchOverlay(QtCore.QObject):
         self._view.show()
         self._view.lower()
         viewport.installEventFilter(self)
+        self._lines.attach(_scene())
+        self._labels.attach(self._lines.labels)
         self._camera_sensor = coin.SoNodeSensor(
-            lambda *_args: self._draw_timer.start(), None)
+            lambda *_args: self._camera_moved(), None)
         self._camera_sensor.attach(view.getCameraNode())
         self._draw()
 
     def _detach_camera(self) -> None:
+        self._settle_timer.stop()
         if self._camera_sensor is not None:
             with contextlib.suppress(Exception):
                 self._camera_sensor.detach()
@@ -611,6 +766,11 @@ class SketchOverlay(QtCore.QObject):
         self._linger, self._held = {}, None
         self._selected = set()
         self._grab = self._moving = None
+        self._labels.detach()
+        self._lines.detach()
+        self._drawn_mark = self._drawn_dim = -1
+        self._layout = None
+        self._placement = (None, [])
         self.bridge.show([], [])
 
     def _read_sketch(self) -> None:
@@ -672,13 +832,34 @@ class SketchOverlay(QtCore.QObject):
         hovered = self._elements([self._hovered] if self._hovered else [])
         return self._elements(self._selected), hovered, constraints
 
+    def _camera_moved(self) -> None:
+        """The camera moved: lay out again once it rests.
+
+        Runs for every camera change, so it does nothing else: lines and
+        labels are in the scene and move with the sketch on their own.
+        """
+        self._settle_timer.start()
+
+    def _settled(self) -> None:
+        self._draw()
+
+    def _hide_drawing(self) -> None:
+        self._lines.show([], 1.0)
+        self._labels.show([])
+        self.bridge.show([], [])
+
     def _draw(self) -> None:
+        """Lay the whole drawing out for the camera as it is now."""
         if self._gone() or not widgets.alive(self._view):
             return
         try:
             if self._dragging or not self.bridge.nxtStyle:
-                self.bridge.show([], [])
+                self._layout = None
+                self._hide_drawing()
                 return
+            view = fc.active_view()
+            rows = self._view_rows(view)
+            project, unproject = self._projector(view)
             selected, _hovered, chosen = self._picked()
             # Trial: only the selection highlights, the pointer doesn't.
             hovered: set[int] = set()
@@ -690,24 +871,104 @@ class SketchOverlay(QtCore.QObject):
                       for geo, end in self._linger.items()
                       if end > now and geo not in live}
             sketch = self.sketch
-
-            def shown(index: int) -> bool:
-                return sketcher_shows(sketch, index)
-
-            relations = [r for r in self._relations if shown(r.index)]
+            # Sketcher's filter, read once per constraint per layout.
+            shown = {index for index in range(len(sketch.Constraints))
+                     if sketcher_shows(sketch, index)}
+            relations = [r for r in self._relations if r.index in shown]
             pills = self._pills(relations, live | set(fading), chosen)
-            project = self._projector()
-            dims = [self._placed_dim(self._laid(dim), project,
-                                     (selected, hovered, chosen))
-                    for dim in self._dimensions if shown(dim.index)]
-            placed = self._placed_pills(pills, dims, project, selected,
-                                        chosen)
-            for pill, mark in zip(pills, placed):
-                mark["opacity"] = (1.0 if mark["chosen"]
-                                   else fading.get(pill.element, 1.0))
-            self.bridge.show(placed, dims)
+            sizes = _PixelSizes(self._theme)
+            layout = _Layout(project, unproject, sizes,
+                             (selected, hovered, chosen))
+            for dim in self._dimensions:
+                if dim.index in shown:
+                    layout.dims.append(self._laid_out(self._laid(dim),
+                                                      layout))
+            entries = [entry for entry, _geometry in layout.dims]
+            key = (id(pills), tuple(rows),
+                   tuple((d["sx"], d["sy"], d["text"]) for d in entries),
+                   frozenset(selected), frozenset(chosen))
+            if self._placement[0] != key:
+                self._placement = (key, self._placed_pills(
+                    pills, entries, project, unproject, sizes, selected,
+                    chosen))
+            # Copies: the opacities below are this draw's alone.
+            placed = [dict(entry) for entry in self._placement[1]]
+            for pill, entry in zip(pills, placed):
+                entry["opacity"] = (1.0 if entry["chosen"]
+                                    else fading.get(pill.element, 1.0))
+            layout.pills, layout.placed = pills, placed
+            self._layout = layout
+            self._compose()
+            self.bridge.set_view(rows)
+            self.bridge.show(placed, entries)
         except Exception:  # noqa: BLE001 - called from timers and Coin
             log.error("could not draw the sketch's constraints")
+
+    def _laid_out(self, dim: sketch_dimensions.Dimension, layout: _Layout
+                  ) -> tuple[dict[str, Any], _Geometry]:
+        return (self._dim_entry(dim, layout.picked),
+                self._dim_geometry(dim, layout.project, layout.unproject,
+                                   layout.sizes))
+
+    def _compose(self) -> None:
+        """Draw the last layout with the pointer as it is now.
+
+        What the pointer changes (a label's pill, a relation's ties) and
+        a dragged label need only this: no placement, no projection.
+        """
+        layout = self._layout
+        if layout is None or self._gone() or not widgets.alive(self._view):
+            return
+        try:
+            strokes = sketch_lines.Strokes()
+            for entry, (segments, triangles) in layout.dims:
+                look = entry["look"]
+                stroke = strokes.stroke(
+                    self._ink(look),
+                    FADED_OPACITY if look == FADED else 1.0,
+                    2.0 if look in (SELECTED, FOCUSED) else 1.0,
+                    not entry["driving"])
+                stroke.segments += segments
+                stroke.triangles += triangles
+            mark = self._hovered_mark()
+            for at, (pill, entry) in enumerate(zip(layout.pills,
+                                                   layout.placed)):
+                if entry["chosen"] or at == mark:
+                    self._stroke_ties(pill.ties, strokes)
+            self._drawn_mark = mark
+            ratio = self._viewport.devicePixelRatioF()
+            self._lines.place(fc.editing_transform())
+            self._lines.show(strokes.all(), ratio)
+            self._labels.set_viewport(*self._view_size(fc.active_view()))
+            self._labels.show(self._label_looks(
+                [entry for entry, _geometry in layout.dims], layout.placed,
+                mark, ratio))
+        except Exception:  # noqa: BLE001 - called from timers and Coin
+            log.error("could not draw the sketch's constraints")
+
+    def _dragged(self) -> None:
+        """The dragged label moved: lay out that dimension alone.
+
+        Pills stay where they are until the drop lays everything out.
+        """
+        layout = self._layout
+        if layout is None or self._moving is None or self._gone():
+            self._draw()
+            return
+        index = self._moving[0]
+        for at, (entry, _geometry) in enumerate(layout.dims):
+            if entry["index"] == index:
+                try:
+                    dim = next(d for d in self._dimensions
+                               if d.index == index)
+                    layout.dims[at] = self._laid_out(self._laid(dim),
+                                                     layout)
+                except Exception:  # noqa: BLE001 - called from a timer
+                    log.error("could not move the dimension's drawing")
+                    return
+                self._compose()
+                return
+        self._draw()
 
     def _pills(self, relations: list[sketch_relations.Relation],
                focus: set[int], chosen: set[int]
@@ -772,7 +1033,7 @@ class SketchOverlay(QtCore.QObject):
             if to is not None else None)
         if dropped is not None:
             self._moving = (index, *dropped)
-            self._draw_timer.start()
+            self._drag_timer.start()
 
     def _drop_label(self) -> None:
         """Write the dragged label's place to the sketch: one undo step."""
@@ -790,35 +1051,53 @@ class SketchOverlay(QtCore.QObject):
             log.error("could not move the dimension")
         self._reread_timer.start()
 
-    def _projector(self) -> Any:
-        """Sketch (x, y) to the overlay's pixels.
+    def _view_rows(self, view: Any) -> list[float]:
+        """Sketch (x, y) to overlay pixels, as QML applies it.
 
         The sketch plane maps to the screen by one 3 x 3 homography: the
-        edit placement times the camera's view volume, worked out once
-        per draw. Each point is then a few multiplications, not a call
-        into FreeCAD, and keeps its fraction of a pixel.
+        edit placement times the camera's view volume. As twelve
+        numbers: the rows (ax, bx, cx), (ay, by, cy), (aw, bw, cw), then
+        half the overlay's width and height and its height, in overlay
+        pixels. For sketch (x, y): w = aw x + bw y + cw, and the pixel is
+        (((ax x + bx y + cx) / w + 1) * half width,
+        height - ((ay x + by y + cy) / w + 1) * half height).
         """
-        view = fc.active_view()
+        (ax, bx, cx), (ay, by, cy), (aw, bw, cw) = self._homography(view)
         scale = self._viewport.devicePixelRatioF()
-        height = self._viewport.height()
-        try:
-            rows = self._homography(view)
-        except Exception:  # noqa: BLE001 - a FreeCAD or pivy without these
-            return self._point_by_point(view, scale, height)
-        (ax, bx, cx), (ay, by, cy), (aw, bw, cw) = rows
-        width, view_height = self._view_size(view)
-        half_w, half_h = width / 2, view_height / 2
+        width, height = self._view_size(view)
+        return [ax, bx, cx, ay, by, cy, aw, bw, cw,
+                width / 2 / scale, height / 2 / scale,
+                float(self._viewport.height())]
+
+    def _projector(self, view: Any) -> tuple[Any, Any]:
+        """(sketch (x, y) to overlay pixels, and back), for this camera.
+
+        Worked out once per layout: each point is then a few
+        multiplications, not a call into FreeCAD, and keeps its fraction
+        of a pixel. Back onto the plane is exact for any point: the map
+        is a homography, so a straight line on screen is one in the
+        sketch, and an end clipped on screen lifts to the clipped end.
+        """
+        rows = self._view_rows(view)
+        ax, bx, cx, ay, by, cy, aw, bw, cw, half_w, half_h, height = rows
+        (ix, jx, kx), (iy, jy, ky), (iw, jw, kw) = _inverse(
+            ((ax, bx, cx), (ay, by, cy), (aw, bw, cw)))
 
         def on_screen(point: sketch_relations.Point
                       ) -> tuple[float, float]:
             x, y = point
             w = aw * x + bw * y + cw
-            # Normalised device coordinates, y up, to overlay pixels.
-            px = ((ax * x + bx * y + cx) / w + 1) * half_w
-            py = ((ay * x + by * y + cy) / w + 1) * half_h
-            return px / scale, height - py / scale
+            return (((ax * x + bx * y + cx) / w + 1) * half_w,
+                    height - ((ay * x + by * y + cy) / w + 1) * half_h)
 
-        return on_screen
+        def on_sketch(px: float, py: float) -> tuple[float, float]:
+            # Overlay pixels to normalised device coordinates, y up.
+            nx, ny = px / half_w - 1, (height - py) / half_h - 1
+            w = iw * nx + jw * ny + kw
+            return ((ix * nx + jx * ny + kx) / w,
+                    (iy * nx + jy * ny + ky) / w)
+
+        return on_screen, on_sketch
 
     @staticmethod
     def _view_size(view: Any) -> tuple[float, float]:
@@ -848,20 +1127,6 @@ class SketchOverlay(QtCore.QObject):
         return rows
 
     @staticmethod
-    def _point_by_point(view: Any, scale: float, height: float) -> Any:
-        """The projection asked of FreeCAD one point at a time."""
-        to_world = App.Placement(fc.editing_transform())
-
-        def on_screen(point: sketch_relations.Point
-                      ) -> tuple[float, float]:
-            # getPointOnViewport counts device pixels up from the bottom.
-            px, py = view.getPointOnViewport(
-                to_world.multVec(App.Vector(point[0], point[1], 0)))
-            return px / scale, height - py / scale
-
-        return on_screen
-
-    @staticmethod
     def _way(project: Any, at: sketch_relations.Point,
              way: sketch_relations.Point) -> tuple[float, float]:
         """A sketch direction at `at`, on screen.
@@ -880,35 +1145,28 @@ class SketchOverlay(QtCore.QObject):
             step *= WAY_SPAN_PX / max(span, 1.0) * 2
         return sketch_relations.unit(ox - x, oy - y)
 
-    def _pill_size(self, text: str) -> tuple[float, float]:
-        """A pill's (width, height) in pixels, as the QML will draw it."""
-        scale = pill_scale()
-        height = float(self._theme.chipHeight) * scale
-        font = float(self._theme.fontRow) * scale
-        return len(text) * font * CHAR_WIDTH + height, height
-
-    def _mark_size(self, text: str) -> tuple[float, float]:
-        """A relation mark's (width, height) in pixels: its glyphs only."""
-        font = float(self._theme.fontRow) * pill_scale()
-        return len(text) * font * CHAR_WIDTH, font * MARK_HEIGHT
-
     def _placed_pills(self, pills: list[sketch_relations.Pill],
                       dims: list[dict[str, Any]], project: Any,
+                      unproject: Any, sizes: _PixelSizes,
                       selected: set[int], chosen: set[int]
                       ) -> list[dict[str, Any]]:
-        """The pills at the places that cover the least geometry."""
+        """The pills at the places that cover the least geometry.
+
+        Placed on screen, kept in sketch (x, y): while the camera moves
+        they ride along until the next layout places them again.
+        """
         geometry = pill_placement.Geometry(
             (*project(a), *project(b))
             for line in self._outline.values()
             for a, b in zip(line, line[1:]))
         taken = []
         for dim in dims:
-            width, height = self._pill_size(dim["text"])
-            taken.append(pill_placement.Box(dim["x"], dim["y"],
-                                            width / 2, height / 2))
-        sizes = [self._mark_size(pill.glyphs) for pill in pills]
+            x, y = project((dim["sx"], dim["sy"]))
+            width, height = sizes.pill(dim["text"])
+            taken.append(pill_placement.Box(x, y, width / 2, height / 2))
+        marks = [sizes.mark(pill.glyphs) for pill in pills]
         spots = []
-        for pill, (_width, height) in zip(pills, sizes):
+        for pill, (_width, height) in zip(pills, marks):
             gap = height * PILL_GAP
             candidates = []
             for at, out in pill.spots:
@@ -917,22 +1175,18 @@ class SketchOverlay(QtCore.QObject):
                 candidates += [(x + dx * gap, y + dy * gap),
                                (x - dx * gap, y - dy * gap)]
             spots.append(candidates)
-        centres = pill_placement.place(spots, sizes, geometry, taken)
-        return [{"x": x, "y": y, "glyphs": pill.glyphs,
-                 "element": pill.element,
-                 "indices": list(pill.indices), "ties": list(pill.ties),
-                 "paths": self._paths(pill.ties, project),
-                 "selected": pill.element in selected
-                 or bool(chosen.intersection(pill.indices)),
-                 "chosen": bool(chosen.intersection(pill.indices))}
-                for pill, (x, y) in zip(pills, centres)]
-
-    def _paths(self, elements: Iterable[int], project: Any
-               ) -> list[list[float]]:
-        """Elements as flat x, y pixel lists, to draw one highlighted."""
-        return [[value for point in self._outline[geo]
-                 for value in project(point)]
-                for geo in elements if geo in self._outline]
+        centres = pill_placement.place(spots, marks, geometry, taken)
+        placed = []
+        for pill, (x, y) in zip(pills, centres):
+            sx, sy = unproject(x, y)
+            placed.append({
+                "sx": sx, "sy": sy, "glyphs": pill.glyphs,
+                "element": pill.element,
+                "indices": list(pill.indices), "ties": list(pill.ties),
+                "selected": pill.element in selected
+                or bool(chosen.intersection(pill.indices)),
+                "chosen": bool(chosen.intersection(pill.indices))})
+        return placed
 
     @staticmethod
     def _trimmed(start: tuple[float, float], end: tuple[float, float]
@@ -952,27 +1206,146 @@ class SketchOverlay(QtCore.QObject):
                 end[0] + ux * EXTENSION_OVERRUN_PX,
                 end[1] + uy * EXTENSION_OVERRUN_PX)
 
-    def _placed_dim(self, dim: sketch_dimensions.Dimension, project: Any,
-                    picked: tuple[set[int], set[int], set[int]]
-                    ) -> dict[str, Any]:
-        lines: list[float] = []
-        for a, b in dim.lines:
-            lines.extend((*project(a), *project(b)))
-        for a, b in dim.extensions:
-            lines.extend(self._trimmed(project(a), project(b)))
-        arrows: list[float] = []
-        for tip, way in dim.arrows:
-            arrows.extend((*project(tip), *self._way(project, tip, way)))
-        x, y = project(dim.label)
+    @staticmethod
+    def _dim_entry(dim: sketch_dimensions.Dimension,
+                   picked: tuple[set[int], set[int], set[int]]
+                   ) -> dict[str, Any]:
+        """What QML draws of a dimension: its label, at sketch (x, y)."""
         selected, hovered, chosen = picked
         on = set(dim.elements)
         look = (SELECTED if dim.index in chosen
                 else FOCUSED if selected & on
                 else HOVERED if hovered & on
                 else PLAIN)
-        return {"index": dim.index, "text": dim.text, "x": x, "y": y,
-                "lines": lines, "arrows": arrows, "look": look,
+        return {"index": dim.index, "text": dim.text,
+                "sx": dim.label[0], "sy": dim.label[1], "look": look,
                 "driving": dim.driving, "active": dim.active}
+
+    def _ink(self, look: int) -> sketch_lines.Colour:
+        """A look's line colour, as the QML labels' `ink` picks it."""
+        name = "dimension" if look in (PLAIN, FADED) else "accent"
+        return _rgb(getattr(self._theme, name))
+
+    def _dim_geometry(self, dim: sketch_dimensions.Dimension,
+                      project: Any, unproject: Any, sizes: _PixelSizes
+                      ) -> _Geometry:
+        """A dimension's lines and arrows, laid out on screen, lifted
+        onto the sketch plane: (segment ends, triangle corners).
+
+        Its lines stop at its label's pill, shown or not, so no line runs
+        under its value. Its look doesn't change them: only the stroke
+        they are drawn with.
+        """
+        segments: list[sketch_lines.Point] = []
+        triangles: list[sketch_lines.Point] = []
+        x, y = project(dim.label)
+        width, height = sizes.pill(dim.text)
+        label = (x - width / 2, y - height / 2,
+                 x + width / 2, y + height / 2)
+
+        def add(start: tuple[float, float],
+                end: tuple[float, float]) -> None:
+            for a, b in _outside(start, end, label):
+                segments.extend((unproject(*a), unproject(*b)))
+
+        for a, b in dim.lines:
+            add(project(a), project(b))
+        for a, b in dim.extensions:
+            trimmed = self._trimmed(project(a), project(b))
+            if trimmed:
+                add(trimmed[:2], trimmed[2:])
+        length, half = sizes.arrow_length, sizes.arrow_width
+        for tip, way in dim.arrows:
+            tx, ty = project(tip)
+            dx, dy = self._way(project, tip, way)
+            bx, by = tx - dx * length, ty - dy * length
+            triangles.extend((
+                unproject(tx, ty),
+                unproject(bx - dy * half, by + dx * half),
+                unproject(bx + dy * half, by - dx * half)))
+        return segments, triangles
+
+    def _stroke_ties(self, elements: Iterable[int],
+                     strokes: sketch_lines.Strokes) -> None:
+        """The geometry a relation ties, drawn over the sketch: already in
+        sketch space, so nothing to project."""
+        stroke = strokes.stroke(_rgb(self._theme.accent), 1.0, TIE_WIDTH,
+                                False)
+        for geo in elements:
+            line = self._outline.get(geo, [])
+            for a, b in zip(line, line[1:]):
+                stroke.segments += [a, b]
+
+    def _label_looks(self, dims: list[dict[str, Any]],
+                     pills: list[dict[str, Any]], mark: int,
+                     ratio: float) -> list[sketch_labels.Label]:
+        """Each label's place and looks, as the QML items drew them.
+
+        Each carries its look under the pointer too, so a hover only
+        picks the other one.
+        """
+        theme, sizes = self._theme, _PixelSizes(self._theme)
+        font = float(round(sizes.font))
+        hovered_dim = self._hovered_dim()
+        self._drawn_dim = hovered_dim
+        accent = QtGui.QColor(theme.accent).rgba()
+        dimension = QtGui.QColor(theme.dimension)
+        halo = (QtGui.QColor(0, 0, 0, 230) if dimension.lightnessF() > 0.5
+                else QtGui.QColor(255, 255, 255, 230)).rgba()
+        fill = QtGui.QColor(theme.pill)
+        fill.setAlphaF(sketch_labels.PILL_FILL_ALPHA)
+        border = QtGui.QColor(theme.pillBorder).rgba()
+        dim_ink = QtGui.QColor(theme.textDim).rgba()
+
+        def value(dim: dict[str, Any], shown: bool) -> sketch_labels.Look:
+            look = dim["look"]
+            picked = look not in (PLAIN, FADED)
+            return sketch_labels.Look(
+                text=dim["text"], kind="value",
+                ink=(accent if picked else dimension.rgba()
+                     if dim["driving"] else dim_ink),
+                fill=fill.rgba() if shown else 0,
+                border=(accent if picked else border) if shown else 0,
+                border_width=(2.0 if look in (SELECTED, FOCUSED) else 1.0)
+                if shown else 0.0,
+                halo=0 if shown else halo, bold=picked,
+                strike=not dim["active"], font_px=font,
+                height_px=sizes.pill_height, pixel_ratio=ratio)
+
+        labels = []
+        for at, dim in enumerate(dims):
+            picked = dim["look"] not in (PLAIN, FADED)
+            labels.append(sketch_labels.Label(
+                dim["sx"], dim["sy"], value(dim, picked), value(dim, True),
+                hovered=at == hovered_dim,
+                opacity=FADED_OPACITY if dim["look"] == FADED else 1.0))
+        hover = QtGui.QColor(theme.hover).rgba()
+        text = QtGui.QColor(theme.text).rgba()
+
+        def glyphs(pill: dict[str, Any], on: bool) -> sketch_labels.Look:
+            return sketch_labels.Look(
+                text=pill["glyphs"], kind="glyphs",
+                ink=accent if pill["selected"] or on else text,
+                fill=hover if on else 0, border=accent if on else 0,
+                border_width=1.0 if on else 0.0, bold=True, font_px=font,
+                height_px=sizes.pill_height, pixel_ratio=ratio)
+
+        for at, pill in enumerate(pills):
+            labels.append(sketch_labels.Label(
+                pill["sx"], pill["sy"], glyphs(pill, False),
+                glyphs(pill, True), hovered=at == mark,
+                opacity=float(pill.get("opacity", 1.0))))
+        return labels
+
+    def _hovered_dim(self) -> int:
+        """The dimension label under the pointer, by its place, or -1."""
+        root = self._view.rootObject() if widgets.alive(self._view) else None
+        return int(root.property("hoveredDim")) if root is not None else -1
+
+    def _hovered_mark(self) -> int:
+        """The relation mark under the pointer, by its place, or -1."""
+        root = self._view.rootObject() if widgets.alive(self._view) else None
+        return int(root.property("hoveredMark")) if root is not None else -1
 
     # -- acting on a pill --
 
@@ -1068,6 +1441,10 @@ class SketchOverlay(QtCore.QObject):
                 self._labels_timer.start()
             else:
                 on_glyph = bool(self._ask("hoverAt", event))
+                if (self._hovered_mark(), self._hovered_dim()) != (
+                        self._drawn_mark, self._drawn_dim):
+                    # Its pill or ties show or go.
+                    self._compose_timer.start()
             self._hold(self._glyph_element() if on_glyph else None)
         if kind == types.Resize and widgets.alive(self._view):
             self._view.setGeometry(self._viewport.rect())

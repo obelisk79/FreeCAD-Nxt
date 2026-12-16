@@ -1,12 +1,14 @@
 import QtQuick
-import QtQuick.Effects
 
-// A sketch's constraints drawn over the 3D view while it is edited.
-// `relations.dims` says what each dimension is (value, look) and
-// `relations.dimPlaces` where it is drawn (label x, y; lines and arrows as
-// flat x, y lists); `relations.pills` and `relations.pillPlaces` do the
-// same for relation pills, placed by Python clear of geometry. Places
-// change on every camera move and only move items, never rebuild them.
+// A sketch's constraint labels over the 3D view while it is edited, for
+// hit tests only: Coin draws them (sketch_labels.py) with their lines
+// (sketch_lines.py) in the sketch's plane, so every label item here is
+// invisible (opacity 0) and only the corner chips show. `relations.dims` says what each dimension is (value, look) and
+// `relations.dimPlaces` where its label is, in sketch (x, y);
+// `relations.pills` and `relations.pillPlaces` do the same for relation
+// pills, placed by Python clear of geometry. Each layout sends
+// `relations.view`, the sketch-to-pixel map every item reads its place
+// through; a moving camera sends nothing.
 // The chip in the corner cycles which relation pills show. The view
 // never takes the mouse itself: Python asks `dimensionAt`, `pressAt`
 // and `doubleAt`.
@@ -30,21 +32,24 @@ Item {
     //: bridge list converts all of it, so items share these copies.
     readonly property var dimSpots: relations.dimPlaces
     readonly property var pillSpots: relations.pillPlaces
+    //: The sketch-to-pixel map, as sketch_overlay.py's _view_rows.
+    readonly property var view: relations.view
+
+    // Sketch (x, y) to overlay pixels; off-view while there is no map.
+    function at(place) {
+        var m = view
+        if (!m || m.length < 12 || place.sx === undefined)
+            return Qt.point(-1e6, -1e6)
+        var x = place.sx, y = place.sy
+        var w = m[6] * x + m[7] * y + m[8]
+        return Qt.point(((m[0] * x + m[1] * y + m[2]) / w + 1) * m[9],
+                        m[11] - ((m[3] * x + m[4] * y + m[5]) / w + 1) * m[10])
+    }
 
     //: How much of a faded dimension shows.
     readonly property real fadedOpacity: 0.35
-    //: How much of a dimension's lines show when it isn't picked: the
-    //: label carries the value, the lines only say what it measures.
-    readonly property real lineOpacity: 1
     readonly property real pillHeight: theme.chipHeight * relations.scale
     readonly property int pillFont: Math.round(theme.fontRow * relations.scale)
-    readonly property real arrowLength: pillHeight * 0.45
-    //: The halo behind a value without its pill: dark under light ink,
-    //: light under dark ink; and how soft it is.
-    readonly property color halo: theme.dimension.hslLightness > 0.5
-                                  ? Qt.rgba(0, 0, 0, 0.9) : Qt.rgba(1, 1, 1, 0.9)
-    readonly property real haloBlur: 0.25
-    readonly property real arrowWidth: arrowLength * 0.35
 
     function ink(look) {
         return look === plain || look === faded ? theme.dimension : theme.accent
@@ -130,139 +135,6 @@ Item {
         return pressAt(x, y)
     }
 
-    Canvas {
-        id: lines
-        anchors.fill: parent
-        renderStrategy: Canvas.Cooperative
-
-        // Clears every dimension label's pill area, shown or not, so no
-        // line runs under a value.
-        function knockOutLabels(g) {
-            g.globalAlpha = 1
-            g.globalCompositeOperation = "destination-out"
-            g.fillStyle = "black"
-            for (var i = 0; i < dimLabels.count; ++i) {
-                var label = dimLabels.itemAt(i)
-                if (!label)
-                    continue
-                g.beginPath()
-                g.roundedRect(label.x, label.y, label.width, label.height,
-                              label.radius, label.radius)
-                g.fill()
-            }
-            g.globalCompositeOperation = "source-over"
-        }
-
-        // The geometry a relation ties, drawn over the sketch while the
-        // relation is hovered or selected: shown, never selected itself,
-        // so Delete removes the relation and not its geometry.
-        function paintTies(g) {
-            g.globalAlpha = 1
-            g.setLineDash([])
-            g.strokeStyle = theme.accent
-            g.lineWidth = 3
-            var pills = relations.pills
-            var places = overlay.pillSpots
-            for (var m = 0; m < pills.length && m < places.length; ++m) {
-                var mark = pills[m]
-                if (!mark.chosen && m !== overlay.hoveredMark)
-                    continue
-                var paths = places[m].paths
-                for (var p = 0; p < paths.length; ++p) {
-                    var path = paths[p]
-                    g.beginPath()
-                    g.moveTo(path[0], path[1])
-                    for (var i = 2; i + 1 < path.length; i += 2)
-                        g.lineTo(path[i], path[i + 1])
-                    g.stroke()
-                }
-            }
-        }
-
-        onPaint: {
-            var g = getContext("2d")
-            g.reset()
-            paintTies(g)
-            var dims = relations.dims
-            var spots = overlay.dimSpots
-            for (var d = 0; d < dims.length && d < spots.length; ++d) {
-                var dim = dims[d]
-                var spot = spots[d]
-                g.globalAlpha = dim.look === overlay.plain ? overlay.lineOpacity
-                              : dim.look === overlay.faded
-                              ? overlay.lineOpacity * overlay.fadedOpacity : 1
-                g.strokeStyle = overlay.ink(dim.look)
-                g.fillStyle = g.strokeStyle
-                g.lineWidth = overlay.strokeWidth(dim.look)
-                g.setLineDash(dim.driving ? [] : [4, 3])
-                g.beginPath()
-                var segments = spot.lines
-                for (var i = 0; i + 3 < segments.length; i += 4) {
-                    g.moveTo(segments[i], segments[i + 1])
-                    g.lineTo(segments[i + 2], segments[i + 3])
-                }
-                g.stroke()
-                var arrows = spot.arrows
-                for (var a = 0; a + 3 < arrows.length; a += 4) {
-                    var x = arrows[a], y = arrows[a + 1]
-                    var dx = arrows[a + 2], dy = arrows[a + 3]
-                    var bx = x - dx * overlay.arrowLength, by = y - dy * overlay.arrowLength
-                    g.beginPath()
-                    g.moveTo(x, y)
-                    g.lineTo(bx - dy * overlay.arrowWidth, by + dx * overlay.arrowWidth)
-                    g.lineTo(bx + dy * overlay.arrowWidth, by - dx * overlay.arrowWidth)
-                    g.closePath()
-                    g.fill()
-                }
-            }
-            knockOutLabels(g)
-        }
-
-        Connections {
-            target: relations
-            function onMoved() { lines.requestPaint() }
-        }
-
-        Connections {
-            target: overlay
-            function onHoveredMarkChanged() { lines.requestPaint() }
-        }
-    }
-
-    // Soft halos under the values drawn without their pill, so they
-    // read over whatever the 3D view shows: each value outlined in the
-    // halo colour, then all of them blurred in one pass. One layer for
-    // every label costs a fraction of a layer per label.
-    Item {
-        id: halos
-        anchors.fill: parent
-        layer.enabled: true
-        layer.effect: MultiEffect {
-            blurEnabled: true
-            blur: overlay.haloBlur
-        }
-
-        Repeater {
-            model: relations.dims
-
-            Text {
-                readonly property var place: overlay.dimSpots[index] || ({})
-                visible: index !== overlay.hoveredDim
-                         && (modelData.look === overlay.plain
-                             || modelData.look === overlay.faded)
-                x: (place.x || 0) - width / 2
-                y: (place.y || 0) - height / 2
-                opacity: modelData.look === overlay.faded
-                         ? overlay.fadedOpacity : 1
-                text: modelData.text
-                font.pixelSize: overlay.pillFont
-                color: overlay.halo
-                style: Text.Outline
-                styleColor: overlay.halo
-            }
-        }
-    }
-
     Repeater {
         id: dimLabels
         model: relations.dims
@@ -276,13 +148,14 @@ Item {
             readonly property bool picked: modelData.look !== overlay.plain
                                            && modelData.look !== overlay.faded
 
-            readonly property var place: overlay.dimSpots[index] || ({})
-            x: (place.x || 0) - width / 2
-            y: (place.y || 0) - height / 2
+            readonly property point spot:
+                overlay.at(overlay.dimSpots[index] || ({}))
+            x: spot.x - width / 2
+            y: spot.y - height / 2
             width: dimText.implicitWidth + height
             height: overlay.pillHeight
             radius: height / 2
-            opacity: modelData.look === overlay.faded ? overlay.fadedOpacity : 1
+            opacity: 0      // drawn by Coin: sketch_labels.py
             readonly property bool shown: hovered || picked
 
             color: shown ? Qt.rgba(theme.pill.r, theme.pill.g, theme.pill.b, 0.88)
@@ -318,12 +191,13 @@ Item {
                                          ? theme.accent : theme.text
 
             readonly property var place: overlay.pillSpots[index] || ({})
-            x: (place.x || 0) - width / 2
-            y: (place.y || 0) - height / 2
+            readonly property point spot: overlay.at(place)
+            x: spot.x - width / 2
+            y: spot.y - height / 2
             width: glyphRow.implicitWidth + height * 0.6
             height: Math.max(glyphRow.implicitHeight, overlay.pillFont * 1.3)
             radius: height / 2
-            opacity: place.opacity === undefined ? 1 : place.opacity
+            opacity: 0      // drawn by Coin: sketch_labels.py
             color: hovered ? theme.hover : "transparent"
             border.width: hovered ? 1 : 0
             border.color: theme.accent
@@ -356,33 +230,6 @@ Item {
                             color: glyph.parent.parent.ink
                             font.pixelSize: overlay.pillFont
                             font.weight: Font.DemiBold
-                        }
-
-                        Canvas {
-                            visible: glyph.drawn
-                            anchors.fill: parent
-                            readonly property color ink:
-                                glyph.parent.parent.ink
-                            onInkChanged: requestPaint()
-                            onWidthChanged: requestPaint()
-                            onPaint: {
-                                const g = getContext("2d");
-                                const w = width, h = height;
-                                const stroke = Math.max(1.3, h * 0.11);
-                                const r = h * 0.3;
-                                const base = h - stroke;
-                                g.reset();
-                                g.strokeStyle = ink;
-                                g.lineWidth = stroke;
-                                g.lineCap = "round";
-                                g.beginPath();
-                                g.arc(w / 2, base - r, r, 0, 2 * Math.PI);
-                                g.stroke();
-                                g.beginPath();
-                                g.moveTo(stroke, base);
-                                g.lineTo(w - stroke, base);
-                                g.stroke();
-                            }
                         }
                     }
                 }
