@@ -184,11 +184,15 @@ class FocusClaim:
     def stop(self) -> None:
         self._until = 0.0
 
+    def hold(self) -> None:
+        """The box has the keyboard: it is not asked for again."""
+        self._held = True
+        self._until = 0.0
+
     def wanted(self, now: float, has_focus: bool) -> bool:
         """Whether to ask for the keyboard (again) now."""
         if has_focus:
-            self._held = True
-            self._until = 0.0
+            self.hold()
             return False
         return not self._held and now < self._until
 
@@ -227,9 +231,14 @@ class Field(QtCore.QObject):
     finished = QtCore.Signal()
     #: Tab was pressed: on to the next box, or (True) back to the last.
     tabbed = QtCore.Signal(bool)
+    #: A key changed the text: the box has the keyboard, whatever the
+    #: widget reports.
+    typed = QtCore.Signal()
 
-    def __init__(self, parent: QtCore.QObject | None = None) -> None:
+    def __init__(self, parent: QtCore.QObject | None = None,
+                 accent: str = "") -> None:
         super().__init__(parent)
+        self._accent = accent
         self._spin: Any = None
         self._obj: Any = None
         self._closing = False
@@ -282,6 +291,11 @@ class Field(QtCore.QObject):
     @QtCore.Property(str, notify=labelChanged)
     def label(self) -> str:
         return self._label
+
+    @QtCore.Property(str, constant=True)
+    def accent(self) -> str:
+        """The box's border colour as "#rrggbb"; empty for the default."""
+        return self._accent
 
     @QtCore.Property(str, notify=ownerChanged)
     def owner(self) -> str:
@@ -355,6 +369,7 @@ class Field(QtCore.QObject):
     @QtCore.Slot(str)
     def preview(self, text: str) -> None:
         """While typing: nothing yet - a half-typed value is not one."""
+        self.typed.emit()
 
     @QtCore.Slot(str)
     def commit(self, text: str) -> None:
@@ -524,6 +539,8 @@ class FloatingInput(QtCore.QObject):
             field.focusRequested.connect(
                 lambda _select: self._take_keyboard(name))
             field.committed.connect(self._recompute)
+            # A claim asked again would select what is being typed over.
+            field.typed.connect(self._claim.hold)
             field.tabbed.connect(
                 lambda backward: self._tab_from(name, backward))
             # Queued: OK must not close the task inside its own key event.

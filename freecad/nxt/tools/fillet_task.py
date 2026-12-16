@@ -21,7 +21,7 @@ from ..app.i18n import translate
 from ..core import units, view3d
 from ..core.qt import QtCore, QtWidgets
 from ..ui import quick_host
-from . import blend_fillet, expressions
+from . import blend_fillet, expressions, fillet_gizmo
 from . import fillet_g2 as g2
 from .float_input import Field, ShownBox
 
@@ -29,6 +29,11 @@ from .float_input import Field, ShownBox
 STEP = 0.1
 #: Longest wait from a change to its preview, in ms.
 SETTLE_MS = 200
+#: Apart, in mm, for a variable law's two ends to be told apart.
+CLOSED_GAP = 1e-6
+#: How far back from a closed law's end its end box sits, as a share of
+#: the last edge's length.
+CLOSED_BACKOFF = 0.15
 
 
 class Kind(NamedTuple):
@@ -110,6 +115,22 @@ def base_element(base: Any, picked: Any) -> str:
     return found
 
 
+def _dotted(text: str) -> str:
+    """Typed text with a comma decimal made a dot, as units reads it."""
+    return text.replace(",", ".") if "." not in text else text
+
+
+def _capped(value: float, limit: float | None) -> float:
+    """`value` within `limit`, rounded down to two places.
+
+    Just under the limit, so display rounding cannot overshoot it; a size
+    with no limit, or none that fits, stays.
+    """
+    if limit is None or limit <= 0:
+        return value
+    return min(value, int(limit * 100) / 100.0)
+
+
 def size_expression(task: FilletTask) -> str:
     """The expression bound to the size, or ""."""
     bound = {path.lstrip("."): expression for path, expression
@@ -154,13 +175,16 @@ class RadiusField(Field):
     fields of Part Design features do.
     """
 
-    def __init__(self, task: FilletTask) -> None:
-        super().__init__()
+    def __init__(self, task: FilletTask, accent: str = "") -> None:
+        super().__init__(accent=accent)
         self._task = task
         self._label = translate("Nxt", task.kind.label)
 
+    def _current(self) -> float:
+        return self._task.radius
+
     def sync(self) -> None:
-        text = length_text(self._task.radius)
+        text = length_text(self._current())
         if text != self._text:
             self._text = text
             self.textChanged.emit()
@@ -180,7 +204,7 @@ class RadiusField(Field):
 
     @QtCore.Slot(int, result=str)
     def stepped(self, steps: int) -> str:
-        return length_text(max(STEP, self._task.radius + steps * STEP))
+        return length_text(max(STEP, self._current() + steps * STEP))
 
     @QtCore.Slot()
     def release(self) -> None:
@@ -190,15 +214,56 @@ class RadiusField(Field):
             viewport.setFocus()
 
 
+class EndField(RadiusField):
+    """One end of one pick's variable size, as its floating box reads it."""
+
+    def __init__(self, task: FilletTask, index: int, start: bool,
+                 accent: str = "") -> None:
+        super().__init__(task, accent)
+        self._index = index
+        self._start = start
+        self._label = (translate("Nxt", "Start") if start
+                       else translate("Nxt", "End"))
+
+    def _current(self) -> float:
+        _picked, starts, ends = self._task._store()
+        sizes = starts if self._start else ends
+        return sizes[self._index] if self._index < len(sizes) \
+            else self._task.radius
+
+    def _type(self, text: str) -> bool:
+        value = self._task.read_size(text)
+        return value is not None and self._task.set_edge_size(
+            self._index, self._start, value)
+
+
+def law_points(obj: Any, shape: Any, name: str
+               ) -> tuple[App.Vector, App.Vector]:
+    """Where a pick's start and end boxes go.
+
+    A closed edge ends where it starts: its end box sits back along the
+    edge, clear of the start's.
+    """
+    start, end = blend_fillet.law_ends(obj, shape, name)
+    if (end - start).Length > CLOSED_GAP:
+        return start, end
+    edge = shape.getElement(blend_fillet.expanded(shape, [name])[0])
+    return start, edge.valueAt(edge.getParameterByLength(
+        edge.Length * (1 - CLOSED_BACKOFF)))
+
+
 class FilletBridge(QtCore.QObject):
     """What FilletTask.qml shows and changes."""
 
     changed = QtCore.Signal()
+    #: The picked edges, or any edge's fit, changed: the rows are rebuilt.
+    rowsChanged = QtCore.Signal()  # noqa: N815 - QML API
 
     def __init__(self, task: FilletTask) -> None:
         super().__init__()
         self._task = task
         self._radius_text = length_text(task.radius)
+        self._rows: tuple[tuple[str, float | None], ...] = ()
 
     @QtCore.Property(bool, constant=True)
     def flat(self) -> bool:
@@ -235,16 +300,72 @@ class FilletBridge(QtCore.QObject):
         return sum(self._task.limit_of(n) is not None
                    for n in self._task.edge_names())
 
-    @QtCore.Property(list, notify=changed)
+    @QtCore.Property(list, notify=rowsChanged)
     def edges(self) -> list[dict[str, Any]]:
         out = []
-        for name in self._task.edge_names():
+        for index, name in enumerate(self._task.edge_names()):
             limit = self._task.limit_of(name)
             out.append({"name": name, "short": limit is not None,
+                        "colour": FilletTask._colour_of(index),
                         "limit": ("" if limit is None else
                                   "none fits" if limit <= 0 else
                                   length_text(limit) + " max")})
         return out
+
+    @QtCore.Property(bool, constant=True)
+    def canVary(self) -> bool:  # noqa: N802 - QML API
+        obj = self._task.obj
+        return all(hasattr(obj, name) for name in
+                   ("Variable", "StartSizes", "EndSizes"))
+
+    @QtCore.Property(bool, notify=changed)
+    def variable(self) -> bool:
+        return bool(getattr(self._task.obj, "Variable", False))
+
+    @QtCore.Property(bool, notify=changed)
+    def varying(self) -> bool:
+        return self._task.varying()
+
+    @QtCore.Property(str, notify=changed)
+    def startNumber(self) -> str:  # noqa: N802 - QML API
+        return units.split_number_and_unit(
+            length_text(self._task.top_start))[0]
+
+    @QtCore.Property(str, notify=changed)
+    def endNumber(self) -> str:  # noqa: N802 - QML API
+        return units.split_number_and_unit(
+            length_text(self._task.top_end))[0]
+
+    @QtCore.Property(list, notify=changed)
+    def sizes(self) -> list[dict[str, str]]:
+        starts, ends = self._task.sizes()
+        return [{"start": length_text(s), "end": length_text(e)}
+                for s, e in zip(starts, ends)]
+
+    @QtCore.Slot(bool)
+    def setVariable(self, on: bool) -> None:  # noqa: N802 - QML API
+        self._task.set_variable(on)
+
+    @QtCore.Slot(bool, str, result=bool)
+    def setSizeText(self, start: bool, text: str) -> bool:  # noqa: N802
+        """Every edge's start (or end) size, from typed text."""
+        value = self._task.read_size(text)
+        if value is None:
+            return False
+        self._task.set_all_sizes(start, value)
+        return True
+
+    @QtCore.Slot(int, bool, str, result=bool)
+    def setEdgeSize(self, index: int, start: bool,  # noqa: N802
+                    text: str) -> bool:
+        """One edge's start (or end) size, from typed text."""
+        value = self._task.read_size(text)
+        return value is not None and self._task.set_edge_size(
+            index, start, value)
+
+    @QtCore.Slot(int)
+    def swapEdge(self, index: int) -> None:  # noqa: N802 - QML API
+        self._task.swap_edge(index)
 
     @QtCore.Property(str, notify=changed)
     def source(self) -> str:
@@ -347,14 +468,13 @@ class FilletBridge(QtCore.QObject):
 
     @QtCore.Slot()
     def useFits(self) -> None:  # noqa: N802 - QML API
-        fits = self._task.fits()
-        if fits > 0:
-            # Just under, so rounding in the display cannot overshoot.
-            self._task.set_radius(int(fits * 100) / 100.0)
+        self._task.use_fits()
 
     @QtCore.Slot(str)
     def remove(self, name: str) -> None:
         self._task.toggle([name], add=False)
+        self._task.preselect("")
+        self._task.mark_start("")
 
     @QtCore.Slot()
     def clear(self) -> None:
@@ -371,9 +491,15 @@ class FilletBridge(QtCore.QObject):
     @QtCore.Slot(str)
     def hover(self, name: str) -> None:
         self._task.preselect(name)
+        self._task.mark_start(name)
 
     def refresh(self) -> None:
         self._radius_text = length_text(self._task.radius)
+        rows = tuple((name, self._task.limit_of(name))
+                     for name in self._task.edge_names())
+        if rows != self._rows:
+            self._rows = rows
+            self.rowsChanged.emit()
         self.changed.emit()
 
 
@@ -403,6 +529,21 @@ class FilletTask:
         self.radius = float(getattr(obj, self.kind.size))
         self.limits: dict[str, float] = {}
         self.preview_on = True
+        starts = getattr(obj, "StartSizes", None)
+        ends = getattr(obj, "EndSizes", None)
+        #: The sizes the panel's start and end fields show.
+        self.top_start = float(starts[0]) if starts else self.radius
+        self.top_end = float(ends[0]) if ends else self.radius
+        self._marker: Any = None
+        self._frame = App.Placement()
+        #: The variable size's boxes: a pick's start, then its end.
+        self._end_boxes: list[ShownBox] = []
+        #: Where each of them sits, in the base's frame; None if unknown.
+        self._end_points: list[App.Vector | None] = []
+        #: The arrows at each of those ends; None where they can't be.
+        self._end_handles: list[Any] = []
+        #: What `_end_points` was worked out for.
+        self._end_key: tuple[tuple[str, ...], bool] | None = None
         if not created:
             self.doc.openTransaction("Edit " + self.kind.title)
         self._timer = QtCore.QTimer()
@@ -415,7 +556,9 @@ class FilletTask:
         from ..ui.theme import Theme
         theme = services.theme() or Theme(None)
         self.form = quick_host.make_view(
-            None, "FilletTask.qml", {"theme": theme, "task": self.bridge})
+            None, "FilletTask.qml",
+            {"theme": theme, "task": self.bridge,
+             "expressions": expressions.helper()})
         self.form.setWindowTitle(self.kind.title)
         self.bridge.setParent(self.form)
         root = self.form.rootObject()
@@ -513,12 +656,137 @@ class FilletTask:
                  if n in self.limits]
         return min(found) if found else None
 
-    def set_names(self, names: list[str]) -> None:
-        self.obj.Edges = [(self.base, names)] if names else []
+    def varying(self) -> bool:
+        """Whether each edge has its own start and end size."""
+        return bool(getattr(self.obj, "Variable", False)) \
+            and not getattr(self.obj, "UseAllEdges", False)
+
+    def _picked(self) -> list[str]:
+        return [n for _owner, names in self.obj.Edges for n in names]
+
+    def _padded(self, attr: str, count: int) -> list[float]:
+        stored = [float(v) for v in getattr(self.obj, attr, None) or ()]
+        return (stored + [self.radius] * count)[:count]
+
+    def sizes(self) -> tuple[list[float], list[float]]:
+        """Each listed edge's start and end size."""
+        count = len(self.edge_names())
+        return (self._padded("StartSizes", count),
+                self._padded("EndSizes", count))
+
+    def _store(self) -> tuple[list[str], list[float], list[float]]:
+        """The picked names, with the sizes stored for them."""
+        picked = self._picked()
+        return (picked, self._padded("StartSizes", len(picked)),
+                self._padded("EndSizes", len(picked)))
+
+    def _write(self, names: list[str], starts: list[float],
+               ends: list[float]) -> None:
+        """The one place the picked edges and their sizes are stored."""
+        # Only when they changed: relinking every drag step is wasted work.
+        if names != self._picked():
+            self.obj.Edges = [(self.base, names)] if names else []
+        if hasattr(self.obj, "StartSizes"):
+            self.obj.StartSizes = starts
+            self.obj.EndSizes = ends
         self._changed()
 
+    def set_names(self, names: list[str]) -> None:
+        picked, starts, ends = self._store()
+        kept = {n: (s, e) for n, s, e in zip(picked, starts, ends)}
+        fresh = (self.top_start, self.top_end)
+        sizes = [kept.get(n, fresh) for n in names]
+        self._write(names, [s for s, _e in sizes], [e for _s, e in sizes])
+
+    def set_variable(self, on: bool) -> None:
+        if on:
+            # Sizes set before Variable was last turned off come back.
+            picked, starts, ends = self._store()
+            self.top_start = starts[0] if starts else self.radius
+            self.top_end = ends[0] if ends else self.radius
+            self._write(picked, starts, ends)
+        self.set_property("Variable", on)
+        if self._handles is not None:
+            self._handles.show(not self.varying())
+        self.mark_start("")
+        self._refresh_view()
+
+    def set_all_sizes(self, start: bool, value: float) -> None:
+        picked, starts, ends = self._store()
+        if start:
+            self.top_start = value
+            starts = [value] * len(picked)
+        else:
+            self.top_end = value
+            ends = [value] * len(picked)
+        self._write(picked, starts, ends)
+
+    def set_edge_size(self, index: int, start: bool, value: float) -> bool:
+        picked, starts, ends = self._store()
+        if not 0 <= index < len(picked):
+            return False
+        (starts if start else ends)[index] = value
+        self._write(picked, starts, ends)
+        return True
+
+    def swap_edge(self, index: int) -> None:
+        picked, starts, ends = self._store()
+        if 0 <= index < len(picked):
+            starts[index], ends[index] = ends[index], starts[index]
+            self._write(picked, starts, ends)
+
+    def use_fits(self) -> None:
+        """Bring the sizes within what every edge takes."""
+        if not self.varying():
+            fits = self.fits()
+            if fits > 0:
+                self.set_radius(_capped(self.radius, fits))
+            return
+        picked, starts, ends = self._store()
+        limits = [self.limit_of(n) for n in picked]
+        starts = [_capped(v, limit) for v, limit in zip(starts, limits)]
+        ends = [_capped(v, limit) for v, limit in zip(ends, limits)]
+        if picked:
+            self.top_start, self.top_end = starts[0], ends[0]
+        self._write(picked, starts, ends)
+
+    def read_size(self, text: str) -> float | None:
+        """A size typed as text, in internal units; None if not a size.
+
+        "=..." is an expression, evaluated once and not bound.
+        """
+        source = text.strip()
+        if source.startswith("="):
+            try:
+                value = self.obj.evalExpression(
+                    expressions.prepared(self.obj, source))
+                size: float | None = float(getattr(value, "Value", value))
+            except Exception:  # noqa: BLE001 - any bad expression
+                return None
+        else:
+            unit = units.split_number_and_unit(length_text(self.radius))[1]
+            size = units.internal_value(_dotted(source), unit)
+        return size if size is not None and size > 0 else None
+
+    def mark_start(self, name: str) -> None:
+        """Dot the start of `name`'s size in the 3D view, if it varies."""
+        if self._marker is None:
+            return
+        law_ends = getattr(blend_fillet, "law_ends", None)
+        point = None
+        names = self.edge_names()
+        if (name.startswith("Edge") and self.varying()
+                and self.base is not None and law_ends is not None):
+            with contextlib.suppress(Exception):
+                point = law_ends(self.obj, self.base.Shape, name)[0]
+        if point is None or name not in names:
+            self._marker.hide()
+        else:
+            self._marker.show(point, fillet_gizmo.edge_colour(
+                names.index(name)))
+
     def toggle(self, names: list[str], add: bool) -> None:
-        current = [n for _owner, ns in self.obj.Edges for n in ns]
+        current = self._picked()
         if add:
             current += [n for n in names if n not in current]
         else:
@@ -529,6 +797,8 @@ class FilletTask:
         if abs(value - self.radius) <= 1e-5 * max(1.0, value):
             return
         self.radius = value
+        if not self.varying():
+            self.top_start = self.top_end = value
         if dragged:
             self._held(True)
         if self._handles is not None and not dragged:
@@ -614,7 +884,6 @@ class FilletTask:
 
     def _start_view(self) -> None:
         """Handles and the preview, where there is a 3D view to put them."""
-        from . import fillet_gizmo
         view: Any = (Gui.ActiveDocument.ActiveView
                      if Gui.ActiveDocument else None)
         if view is None or not hasattr(view, "getSceneGraph"):
@@ -623,16 +892,24 @@ class FilletTask:
         body = blend_fillet._body_of(self.obj)
         if body is not None:
             frame = body.getGlobalPlacement()
+        self._frame = frame
         self._view = view
         try:
             self._handles = fillet_gizmo.Handles(
                 view, lambda r: self.set_radius(r, dragged=True),
                 self._place_box, self.kind.flat)
             self._handles.set_frame(frame)
+            self._handles.show(not self.varying())
         except Exception as exc:  # noqa: BLE001 - the panel works without
             App.Console.PrintWarning("%s: no handles: %s\n"
                                      % (self.kind.title, exc))
             self._handles = None
+        try:
+            self._marker = fillet_gizmo.StartMarker(view, frame)
+        except Exception as exc:  # noqa: BLE001 - the panel works without
+            App.Console.PrintWarning("%s: no start marker: %s\n"
+                                     % (self.kind.title, exc))
+            self._marker = None
         self._show_preview(self.preview_on)
 
     def _refresh_view(self) -> None:
@@ -645,18 +922,122 @@ class FilletTask:
         self._place_box()
 
     def _place_box(self) -> None:
-        """The floating radius field at the first arrow's tip, if shown."""
+        """The floating size fields: at the arrow's tip, or at each end."""
+        if self.varying():
+            self._box.hide()
+            self._place_end_boxes()
+            return
+        self._clear_end_boxes()
         tip = self._handles.tip() if self._handles is not None else None
         if tip is None or self._view is None or not self.edge_names():
             self._box.hide()
             return
         self._box.place(self._view, tip)
 
+    def _place_end_boxes(self) -> None:
+        """A box, and its arrows, at the start and end of every pick."""
+        if self._view is None or self.base is None:
+            self._clear_end_boxes()
+            return
+        picked = self._picked()
+        key = (tuple(picked), bool(getattr(self.obj, "TangentEdges", False)))
+        if key != self._end_key:
+            self._end_key = key
+            self._end_points = [point for name in picked
+                                for point in self._law_points(name)]
+            self._fit_end_boxes(len(self._end_points))
+            self._fit_end_handles(picked)
+        _names, starts, ends = self._store()
+        sizes = [size for pair in zip(starts, ends) for size in pair]
+        for box, handles, point, size in zip(
+                self._end_boxes, self._end_handles, self._end_points,
+                sizes):
+            if handles is not None:
+                handles.set_radius(size)
+            tip = handles.tip() if handles is not None else None
+            if tip is None and point is not None:
+                tip = self._frame.multVec(point)
+            if tip is None:
+                box.hide()
+            else:
+                box.place(self._view, tip)
+
+    def _law_points(self, name: str) -> tuple[Any, Any]:
+        try:
+            return law_points(self.obj, self.base.Shape, name)
+        except Exception:  # noqa: BLE001 - no box for an edge it fails on
+            return None, None
+
+    def _fit_end_boxes(self, count: int) -> None:
+        for box in self._end_boxes[count:]:
+            box.remove()
+        del self._end_boxes[count:]
+        self._end_boxes += [
+            ShownBox(EndField(self, index // 2, index % 2 == 0,
+                              self._colour_of(index // 2)))
+            for index in range(len(self._end_boxes), count)]
+
+    @staticmethod
+    def _colour_of(index: int) -> str:
+        return fillet_gizmo.colour_hex(fillet_gizmo.edge_colour(index))
+
+    def _fit_end_handles(self, picked: list[str]) -> None:
+        """Arrows at each end of each pick, in the pick's colour."""
+        self._remove_end_handles()
+        for index, name in enumerate(picked):
+            start, end = self._end_points[2 * index:2 * index + 2]
+            closed = start is not None and end is not None \
+                and (end - start).Length <= CLOSED_GAP
+            for is_start, at in ((True, fillet_gizmo.START),
+                                 (False, 1 - CLOSED_BACKOFF if closed
+                                  else fillet_gizmo.END)):
+                self._end_handles.append(
+                    self._end_arrows(index, name, is_start, at))
+
+    def _end_arrows(self, index: int, name: str, start: bool, at: float
+                    ) -> Any:
+        """The pair at one end of a pick, or None if it can't have one."""
+        _names, starts, ends = self._store()
+        size = (starts if start else ends)[index]
+        try:
+            handles = fillet_gizmo.Handles(
+                self._view,
+                lambda value: self._drag_end(index, start, value),
+                None, self.kind.flat, fillet_gizmo.edge_colour(index))
+            handles.set_frame(self._frame)
+            handles.place(self.base.Shape,
+                          blend_fillet.expanded(self.base.Shape, [name])[0],
+                          size, at)
+        except Exception:  # noqa: BLE001 - the boxes work without
+            return None
+        return handles
+
+    def _drag_end(self, index: int, start: bool, value: float) -> None:
+        self._held(True)
+        self.set_edge_size(index, start, value)
+        self._place_box()
+
+    def _remove_end_handles(self) -> None:
+        for handles in self._end_handles:
+            if handles is not None:
+                handles.remove()
+        self._end_handles = []
+
+    def _clear_end_boxes(self) -> None:
+        self._fit_end_boxes(0)
+        self._remove_end_handles()
+        self._end_points = []
+        self._end_key = None
+
     def _stop_view(self) -> None:
         self._box.remove()
+        self._clear_end_boxes()
         if self._handles is not None:
             self._handles.remove()
         self._handles = None
+        if self._marker is not None:
+            self._marker.remove()
+        self._marker = None
         self._show_preview(False)
 
     def _finish(self) -> None:

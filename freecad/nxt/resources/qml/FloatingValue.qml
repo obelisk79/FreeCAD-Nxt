@@ -74,19 +74,28 @@ Rectangle {
         }
     }
 
-    implicitWidth: Math.max(96, input.contentWidth + caption.width + 22)
+    // Widens in steps: every resize of this view repaints the 3D view under
+    // it, so a width following each key would redraw the scene on each one.
+    readonly property int widthStep: 32
+    readonly property int minimumSteps: 4
+    readonly property int wanted: input.contentWidth + caption.width + 22
+    implicitWidth: widthStep * Math.max(minimumSteps, Math.ceil(wanted / widthStep))
     implicitHeight: theme.fieldHeight + 6
     radius: 4
     color: theme.background
-    border.width: input.activeFocus ? 2 : 1
-    border.color: input.activeFocus ? theme.accent : theme.border
+    // The field goes before the view when a box is dropped: bindings
+    // still read it once more, so each guards against null.
+    readonly property bool accented: !!field && field.accent !== ""
+    readonly property color rim: accented ? field.accent : theme.border
+    border.width: input.activeFocus || accented ? 2 : 1
+    border.color: input.activeFocus ? theme.accent : rim
 
     Text {
         id: caption
         anchors.left: parent.left
         anchors.leftMargin: 7
         anchors.verticalCenter: parent.verticalCenter
-        text: field.label
+        text: field ? field.label : ""
         font.pixelSize: theme.fontAside
         color: theme.textDim
     }
@@ -103,7 +112,7 @@ Rectangle {
         clip: true
         horizontalAlignment: TextInput.AlignRight
 
-        text: field.text
+        text: field ? field.text : ""
         Connections {
             target: field
             function onTextChanged() {
@@ -168,10 +177,10 @@ Rectangle {
     ExpressionAssist {
         id: assist
         input: input
-        owner: field.owner
+        owner: field ? field.owner : ""
         onAbandoned: if (input.text !== field.text) field.commit(input.text)
     }
 
     Accessible.role: Accessible.EditableText
-    Accessible.name: field.label
+    Accessible.name: field ? field.label : ""
 }

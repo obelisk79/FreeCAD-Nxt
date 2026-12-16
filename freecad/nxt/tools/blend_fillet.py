@@ -6,6 +6,10 @@ extruded along a straight edge and turned about a circular edge between
 coaxial faces (both exact), or lofted along anything else (approximate,
 and reported). A round running on along a crease that fades out to
 tangent is built into the faces instead (fillet_fade.py).
+
+A round whose size runs from a start to an end along its edge is lofted
+through sections of the size at each station: ruled between its end
+sections along a straight edge between planes, which is exact.
 """
 
 from __future__ import annotations
@@ -85,6 +89,61 @@ class Station:
     contact2: App.Vector
     profile1: Profile = field(default_factory=Profile)
     profile2: Profile = field(default_factory=Profile)
+
+
+#: An edge's size: one value, or (start, end), running linearly by length
+#: from the edge's first parameter to its last.
+Size = float | tuple[float, float]
+
+
+@dataclass
+class Law:
+    """A round's ball radius running linearly, by length, along its edge."""
+
+    edge: Any
+    start: float
+    end: float
+
+    @property
+    def most(self) -> float:
+        return max(self.start, self.end)
+
+    def at(self, u: float) -> float:
+        """The radius at the edge's parameter `u`."""
+        first = self.edge.FirstParameter
+        done = float(self.edge.Curve.length(first, u)) if u > first else 0.0
+        share = min(max(done / self.edge.Length, 0.0), 1.0)
+        return self.start + (self.end - self.start) * share
+
+
+def _most(size: Size) -> float:
+    return max(size) if isinstance(size, tuple) else size
+
+
+def _size_at(edge: Any, size: Size, point: App.Vector) -> float:
+    """The size at the edge's end nearest `point`."""
+    if not isinstance(size, tuple):
+        return size
+    first = edge.valueAt(edge.FirstParameter)
+    last = edge.valueAt(edge.LastParameter)
+    return size[0] if (first - point).Length <= (last - point).Length \
+        else size[1]
+
+
+#: Per fillet being solved, the rounds whose size varies along them.
+_laws: list[list[Law]] = []
+
+
+def law_of(edge: Any) -> Law | None:
+    """The law of the edge's round, if its size varies along it."""
+    return next((law for law in _laws[-1] if law.edge.isSame(edge)),
+                None) if _laws else None
+
+
+def ball_at(edge: Any, u: float, radius: float) -> float:
+    """The edge's ball radius at `u`: its law's, else `radius`."""
+    law = law_of(edge)
+    return radius if law is None else law.at(u)
 
 
 def _normal(face: Any, point: App.Vector) -> App.Vector:
@@ -495,6 +554,21 @@ def _parameters(edge: Any, radius: float) -> list[float]:
         return [first + i * step for i in range(count)]
     step = (last - first) / (count - 1)
     return [first + i * step for i in range(count)]
+
+
+def _law_parameters(edge: Any, law: Law) -> list[float]:
+    """Stations evenly by length, as the law runs, end to end.
+
+    Spaced by the smaller size, so a steep law gets more; a closed edge
+    gets one at each side of its seam, where the law jumps back.
+    """
+    count = round(edge.Length / min(law.start, law.end)
+                  * STATIONS_PER_RADIUS)
+    count = max(count, round(_turn(edge) / MAX_TURN_PER_STATION) + 1)
+    count = max(MIN_STATIONS, min(MAX_STATIONS, count))
+    inner = [float(edge.getParameterByLength(edge.Length * k / (count - 1)))
+             for k in range(1, count - 1)]
+    return [edge.FirstParameter, *inner, edge.LastParameter]
 
 
 def _along(profile: Profile, start: App.Vector, end: App.Vector) -> Any:
@@ -1293,63 +1367,86 @@ def _revolved(shape: Any, faces: list[Any], edge: Any,
     return face.revolve(circle.Center, circle.Axis, angle), convex
 
 
+def _runs_past(shape: Any, edge: Any, end: Station, way: int,
+               radius: float) -> float:
+    """How far an outer blend runs on past an end, `way` along the edge.
+
+    Only into empty space: past an end that meets more of the part,
+    the cut would gouge it.
+    """
+    if _joined(end.point, radius * WALK_TOLERANCE * 10):
+        return 0.0
+    ahead = end.tangent * (way * radius / 2)
+    return radius if (_open_beyond(shape, end.centre + ahead)
+                      or _mitre(shape, edge, end.point)
+                      or _slanted_end(shape, edge, end.point,
+                                      end.tangent)) else 0.0
+
+
+def _reaches(shape: Any, faces: list[Any], edge: Any, ends: list[Station],
+             convex: bool | None, radii: tuple[float, float]
+             ) -> tuple[float, float]:
+    """How far a blend runs on past its first end and its last."""
+    first, last = ends
+    if convex:
+        return (_runs_past(shape, edge, first, -1, radii[0]),
+                _runs_past(shape, edge, last, 1, radii[1]))
+    return (_end_reach(shape, faces, edge, first.point, radii[0]),
+            _end_reach(shape, faces, edge, last.point, radii[1]))
+
+
 def _lofted(shape: Any, faces: list[Any], edge: Any,
-            radius: float) -> tuple[Any, bool]:
-    """Approximate: sections lofted along any other edge."""
+            radius: float, law: Law | None = None) -> tuple[Any, bool]:
+    """Approximate: sections lofted along any other edge.
+
+    With `law`, each section is the size the law gives there.
+    """
+    parameters = _parameters(edge, radius) if law is None \
+        else _law_parameters(edge, law)
     stations: list[Station] = []
+    radii: list[float] = []
     convex = None
-    for u in _parameters(edge, radius):
-        found = _station(faces[0], faces[1], edge, u, radius, convex)
+    for u in parameters:
+        size = radius if law is None else law.at(u)
+        found = _station(faces[0], faces[1], edge, u, size, convex)
         if found is None:
             raise ValueError("the faces meet tangentially")
         station, convex = found
         stations.append(station)
-    closed = edge.isClosed()
-    if not closed:
-        first, last = stations[0], stations[-1]
-        if convex:
-            near = radius * WALK_TOLERANCE * 10
-            # Only into empty space: past an end that meets more of the
-            # part, the cut would gouge it.
-            ahead = radius / 2
-            back = radius if not _joined(first.point, near) and (
-                _open_beyond(shape, first.centre - first.tangent * ahead)
-                or _mitre(shape, edge, first.point)
-                or _slanted_end(shape, edge, first.point, first.tangent)
-            ) else 0.0
-            forth = radius if not _joined(last.point, near) and (
-                _open_beyond(shape, last.centre + last.tangent * ahead)
-                or _mitre(shape, edge, last.point)
-                or _slanted_end(shape, edge, last.point, last.tangent)
-            ) else 0.0
-        else:
-            back = _end_reach(shape, faces, edge, first.point, radius)
-            forth = _end_reach(shape, faces, edge, last.point, radius)
-    else:
-        back = forth = 0.0
+        radii.append(size)
+    # A varying round cannot close on itself: it steps at the seam.
+    seamed = edge.isClosed() and law is not None
+    closed = edge.isClosed() and not seamed
+    back = forth = 0.0
+    if not edge.isClosed():
+        back, forth = _reaches(shape, faces, edge,
+                               [stations[0], stations[-1]], convex,
+                               (radii[0], radii[-1]))
     # A short run past an end goes into the loft, its surface carried on;
     # a long one is added straight after, as a section far out would bend
     # the loft's surface wildly between it and the last real one.
-    if 0 < back <= radius:
+    if 0 < back <= radii[0]:
         stations.insert(0, _shifted(stations[0],
                                     stations[0].tangent * -back))
+        radii.insert(0, radii[0])
         back = 0.0
-    if 0 < forth <= radius:
+    if 0 < forth <= radii[-1]:
         stations.append(_shifted(stations[-1], stations[-1].tangent * forth))
+        radii.append(radii[-1])
         forth = 0.0
     App.Console.PrintWarning("Nxt fillet: a %s edge is approximated\n"
                              % type(edge.Curve).__name__)
     # The sections' corners are pushed past the edge; round a tight bend
     # they would cross, and the loft fold through itself: less, then.
     bend = _bend(edge)
-    for push in (radius, bend / 2, bend / 4, bend / 8):
-        wires = [_wide_section(s, radius, push) for s in stations]
-        if bend >= radius * 2 or not _sections_cross(stations, wires,
-                                                     radius, closed):
+    most = max(radii)
+    for push in (most, bend / 2, bend / 4, bend / 8):
+        wires = [_wide_section(s, r, push) for s, r in zip(stations, radii)]
+        if bend >= most * 2 or not _sections_cross(stations, wires,
+                                                   min(radii), closed):
             break
-    tool = Part.makeLoft(wires, True, False, closed)
-    if tool.Volume < 0:
-        tool.reverse()
+    tool = _seamed_loft(wires) if seamed else _loft(wires, closed)
+    _on_faces(tool, faces, min(radii))
     for wire, station, length in ((wires[0], stations[0], -back),
                                   (wires[-1], stations[-1], forth)):
         if not length:
@@ -1361,6 +1458,134 @@ def _lofted(shape: Any, faces: list[Any], edge: Any,
         if len(longer.Solids) == 1 and longer.isValid():
             tool = longer.Solids[0].removeSplitter()
     return tool, bool(convex)
+
+
+#: Points along a lofted tool's edge where its stray off a face is read.
+STRAY_SAMPLES = 41
+#: Within this share of the radius of a face all along, a lofted tool's
+#: edge is one of its contacts with that face.
+CONTACT_REACH = 1e-3
+
+
+def _on_faces(tool: Any, faces: list[Any], radius: float) -> None:
+    """The tool's contact edges made tolerant enough to lie on `faces`.
+
+    A loft only passes through its sections: between them, where a face
+    is curved, its contact edges stray off it. A boolean then misses the
+    contact and, unless an end of the tool crosses the faces to show it
+    the way, leaves the part as it was, or cuts it wrongly.
+    """
+    reach = radius * CONTACT_REACH
+    surfaces = [f.Surface for f in faces]
+    for edge in tool.Edges:
+        ends = [v.Point for v in edge.Vertexes]
+        # Its ends on the face first: few edges get that far.
+        surface = next((s for s in surfaces if all(
+            s.projectPoint(p, "LowerDistance") < reach for p in ends)), None)
+        if surface is None:
+            continue
+        stray = max(surface.projectPoint(p, "LowerDistance")
+                    for p in edge.discretize(STRAY_SAMPLES))
+        if reach > stray > edge.Tolerance:
+            edge.fixTolerance(stray * 2)
+
+
+def _loft(wires: list[Any], closed: bool = False,
+          ruled: bool = False) -> Any:
+    tool = Part.makeLoft(wires, True, ruled, closed)
+    if tool.Volume < 0:
+        tool.reverse()
+    return tool
+
+
+def _seamed_loft(wires: list[Any]) -> Any:
+    """A loft round a closed edge whose ends differ, stepped at the seam.
+
+    Lofted in one piece, its two end faces would lie on each other; in
+    two halves fused, the overlap goes and the step is left.
+    """
+    middle = len(wires) // 2
+    whole = _loft(wires[:middle + 1]).fuse(_loft(wires[middle:]))
+    if len(whole.Solids) != 1:
+        raise ValueError("no blend could be built along it")
+    return whole.Solids[0].removeSplitter()
+
+
+#: Where a varying round is checked to fit, as a share of its larger
+#: size in from each end: an end face may slant across its contacts.
+FIT_INSET = 1.0
+
+
+def _stays_on(shape: Any, faces: list[Any], edge: Any, law: Law) -> bool:
+    """Whether the round stays on its faces, end to end, as it grows.
+
+    Run off a face onto more of the part, such as a wall standing on
+    it, an outer round is cut back as a constant one is; only into empty
+    space past a rim does it not fit. A hollow round may run over a
+    sharp outer rim, trimmed there.
+    """
+    inset = min(0.5, law.most * FIT_INSET / edge.Length)
+    for share in (inset, 0.5, 1 - inset):
+        u = float(edge.getParameterByLength(edge.Length * share))
+        radius = law.at(u)
+        try:
+            found = _rolled(faces[0], faces[1], edge, u, radius, None)
+        except ValueError:
+            return False
+        if found is None:
+            return False
+        station, convex = found
+        tolerance = radius * FIT_TOLERANCE
+        for face, contact in zip(faces, (station.contact1,
+                                         station.contact2)):
+            if face.distToShape(Part.Vertex(contact))[0] < tolerance or (
+                    _contains(shape, contact, tolerance) if convex
+                    else _sharp_outer_rim(shape, face, edge, contact)):
+                continue
+            return False
+    return True
+
+
+def _ruled(shape: Any, faces: list[Any], edge: Any,
+           law: Law) -> tuple[Any, bool]:
+    """Exact: a straight edge's end sections ruled, between planes.
+
+    Each section is the other scaled about the edge: a cone for a round,
+    a plane for a chamfer.
+    """
+    ends: list[Station] = []
+    convex = None
+    for u in (edge.FirstParameter, edge.LastParameter):
+        found = _station(faces[0], faces[1], edge, u, law.at(u), convex)
+        if found is None:
+            raise ValueError("the faces meet tangentially")
+        station, convex = found
+        ends.append(station)
+    back, forth = _reaches(shape, faces, edge, ends, convex,
+                           (law.start, law.end))
+    first, last = ends
+    sections = [(first, law.start), (last, law.end)]
+    if back:
+        sections.insert(0, (_shifted(first, first.tangent * -back),
+                            law.start))
+    if forth:
+        sections.append((_shifted(last, last.tangent * forth), law.end))
+    return _loft([_section(s, r) for s, r in sections],
+                 ruled=True), bool(convex)
+
+
+def _varied(shape: Any, faces: list[Any], edge: Any,
+            law: Law) -> tuple[Any, bool]:
+    """The tool for a round whose size runs along the edge."""
+    if min(law.start, law.end) <= 0:
+        raise ValueError("its %s must stay above zero" % _noun())
+    if not _stays_on(shape, faces, edge, law):
+        raise ValueError("the %s runs off its faces where it is "
+                         "largest" % _noun())
+    if isinstance(edge.Curve, Part.Line) and all(
+            isinstance(f.Surface, Part.Plane) for f in faces):
+        return _ruled(shape, faces, edge, law)
+    return _lofted(shape, faces, edge, law.most, law)
 
 
 def edge_tool(shape: Any, edge: Any, radius: float) -> tuple[Any, bool]:
@@ -1376,6 +1601,9 @@ def _edge_tool(shape: Any, edge: Any, radius: float) -> tuple[Any, bool]:
     faces = _faces_of(shape, edge)
     if len(faces) != 2:
         raise ValueError("an edge needs exactly two faces")
+    law = law_of(edge)
+    if law is not None:
+        return _varied(shape, faces, edge, law)
     curve = edge.Curve
     if isinstance(curve, Part.Line) and all(
             _exact(f, edge.tangentAt(edge.FirstParameter)) for f in faces):
@@ -1802,7 +2030,7 @@ def _ball_for(shape: Any, edge: Any, distance: float) -> float:
     return distance / math.sqrt((1 - cosine) / (1 + cosine))
 
 
-def fillet(shape: Any, edges: list[Any], radius: float | list[float],
+def fillet(shape: Any, edges: list[Any], radius: float | list[Size],
            flat: bool = False, refine: bool = True,
            limits: dict[int, float] | None = None,
            mended: bool = True,
@@ -1810,30 +2038,45 @@ def fillet(shape: Any, edges: list[Any], radius: float | list[float],
     """The shape with every edge it can fillet rounded, and what failed.
 
     With `flat`, a chamfer instead, `radius` being its distance; one
-    for all edges, or one per edge. Each edge that failed for want of
-    room gets, in `limits`, the largest size that stays on its own
-    faces, 0 where none does. Without `mended`, a quick preview: the
-    finished faces' tolerances are not mended. With `rows`, rounds are
-    curvature continuous (G2), and OCCT's own fillet, only tangent, is
-    never tried in their place.
+    for all edges, or one per edge, a (start, end) pair where the size
+    runs along the edge. Each edge that failed for want of room gets, in
+    `limits`, the largest one size that stays on its own faces, 0 where
+    none does. Without `mended`, a quick preview: the finished faces'
+    tolerances are not mended. With `rows`, rounds are curvature
+    continuous (G2), and OCCT's own fillet, only tangent, is never tried
+    in their place.
     """
+    sizes = _per_edge(radius, len(edges))
+    result, problems = _fillet(shape, edges, sizes, flat, refine, limits,
+                               mended, rows)
+    return result, problems + _left_sharp(shape, result, edges, sizes,
+                                          flat, problems, limits)
+
+
+def _fillet(shape: Any, edges: list[Any], sizes: list[Size], flat: bool,
+            refine: bool, limits: dict[int, float] | None, mended: bool,
+            rows: g2.Rows | None) -> tuple[Any, list[str]]:
+    """`fillet`'s result and problems, before edges left sharp are found."""
+    sizes, notes = _even_where_fading(shape, edges, sizes, flat)
+    if notes:
+        result, problems = _fillet(shape, edges, sizes, flat, refine,
+                                   limits, mended, rows)
+        return result, notes + problems
     _rows.append(None if flat else rows)
     _kept_tangent.append(set())
     try:
-        result, problems = _ours(shape, edges, radius, flat, refine,
+        result, problems = _ours(shape, edges, sizes, flat, refine,
                                  limits, mended)
     finally:
         _rows.pop()
         kept = _kept_tangent.pop()
     if rows is not None and not flat:
-        return _tangent_if_better(shape, edges, radius, refine, limits,
+        return _tangent_if_better(shape, edges, sizes, refine, limits,
                                   mended, result, problems, kept)
     if not problems or flat:
         return result, problems
     # Ours left a round short (it would not run out over curved faces,
     # say): OCCT's own fillet may go all the way round.
-    sizes = (list(radius) if isinstance(radius, (list, tuple))
-             else [radius] * len(edges))
     with timed("OCCT fillet tried"):
         rescued = _occt_made(shape, edges, sizes, flat, refine, mixed=True)
     if rescued is None:
@@ -1844,8 +2087,57 @@ def fillet(shape: Any, edges: list[Any], radius: float | list[float],
     return rescued, []
 
 
+#: How close, as a share of the part's size, an edge's middle lies to
+#: a face of the result when the edge is still there, unrounded.
+SHARP_TOLERANCE = 1e-6
+
+
+def _still_sharp(result: Any, edges: list[Any]) -> set[int]:
+    """The indices of the edges whose middle still lies on `result`."""
+    tolerance = max(result.BoundBox.DiagonalLength * SHARP_TOLERANCE, 1e-7)
+    middles = [Part.Vertex(e.valueAt(_middle(e))) for e in edges]
+    sharp: set[int] = set()
+    for face in result.Faces:
+        box = face.BoundBox
+        box.enlarge(tolerance)
+        sharp.update(i for i, m in enumerate(middles) if i not in sharp
+                     and box.isInside(m.Point)
+                     and face.distToShape(m)[0] < tolerance)
+    return sharp
+
+
+#: Why an edge came through unrounded when nothing else said why.
+LEFT_SHARP = "its %s would not go into the part"
+
+
+def _left_sharp(shape: Any, result: Any, edges: list[Any],
+                sizes: list[Size], flat: bool, problems: list[str],
+                limits: dict[int, float] | None) -> list[str]:
+    """A problem for each edge `result` left sharp that none reports yet.
+
+    A boolean can fail without a word, keeping the part as it was there:
+    an edge whose middle still lies on the result's faces was not
+    rounded. Its limit goes in `limits` where room is what it lacks.
+    """
+    told = {p.partition(":")[0] for p in problems}
+    sharp = _still_sharp(result, edges)
+    found = []
+    for index, edge in enumerate(edges):
+        if "edge %d" % (index + 1) in told or index not in sharp:
+            continue
+        found.append("edge %d: %s" % (index + 1, LEFT_SHARP
+                                      % ("chamfer" if flat else "round")))
+        if limits is None:
+            continue
+        size = _most(sizes[index])
+        fits = largest(shape, edge, size, flat)
+        if fits is not None and fits < size * (1 - FIT_TOLERANCE):
+            limits[index] = fits
+    return found
+
+
 def _tangent_if_better(shape: Any, edges: list[Any],
-                       radius: float | list[float], refine: bool,
+                       radius: list[Size], refine: bool,
                        limits: dict[int, float] | None, mended: bool,
                        result: Any, problems: list[str], kept: set[int]
                        ) -> tuple[Any, list[str]]:
@@ -1890,12 +2182,55 @@ def _note_tangent(kept: set[int]) -> None:
         _noted_tangent[-1].update(kept)
 
 
-def _ours(shape: Any, edges: list[Any], radius: float | list[float],
+def _per_edge(radius: float | list[Size], count: int) -> list[Size]:
+    """One size per edge; a law whose ends are equal as one value."""
+    sizes = list(radius) if isinstance(radius, list) else [radius] * count
+    return [s[0] if isinstance(s, tuple) and s[0] == s[1] else s
+            for s in sizes]
+
+
+def _even_where_fading(shape: Any, edges: list[Any], sizes: list[Size],
+                       flat: bool) -> tuple[list[Size], list[str]]:
+    """The sizes, each fading round's law made one size, and why.
+
+    A fading round is built into its faces at one size (fillet_fade.py):
+    it takes the middle of its law.
+    """
+    if flat or not any(isinstance(s, tuple) for s in sizes):
+        return sizes, []
+    from . import fillet_fade as fade
+    even = list(sizes)
+    notes = []
+    for i, (edge, size) in enumerate(zip(edges, sizes)):
+        if isinstance(size, tuple) and fade.fades(shape, edge):
+            even[i] = sum(size) / 2
+            notes.append("edge %d: %s" % (i + 1, NO_VARIABLE_FADE))
+    return even, notes
+
+
+#: Why a round that fades out keeps one size.
+NO_VARIABLE_FADE = "a round that fades out keeps one size"
+
+
+def _ball_laws(shape: Any, edges: list[Any], sizes: list[Size],
+               flat: bool) -> list[Law]:
+    """The laws of the edges whose size varies, as ball radii."""
+    laws = []
+    for edge, size in zip(edges, sizes):
+        if not isinstance(size, tuple):
+            continue
+        try:
+            scale = _ball_for(shape, edge, 1.0) if flat else 1.0
+        except Exception:  # nosec B112  # reported with its round
+            continue
+        laws.append(Law(edge, size[0] * scale, size[1] * scale))
+    return laws
+
+
+def _ours(shape: Any, edges: list[Any], sizes: list[Size],
           flat: bool, refine: bool, limits: dict[int, float] | None,
           mended: bool) -> tuple[Any, list[str]]:
     """The rounds as Nxt builds them, for `fillet`."""
-    sizes = (list(radius) if isinstance(radius, (list, tuple))
-             else [radius] * len(edges))
     from . import fillet_fade as fade
     fading = [i for i, e in enumerate(edges)
               if not flat and fade.fades(shape, e)]
@@ -1907,6 +2242,7 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
     _flat.append(flat)
     _held.append(not mended)
     _joints.append(_chain_joints(shape, edges))
+    _laws.append(_ball_laws(shape, edges, sizes, flat))
     fade.begin(edges)
     _oriented_seen.clear()
     _faulty_seen.clear()
@@ -1917,7 +2253,8 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
         for i in fading:
             try:
                 with timed("fading round"):
-                    result = fade.applied(shape, result, edges[i], sizes[i])
+                    result = fade.applied(shape, result, edges[i],
+                                          _most(sizes[i]))
                 _untooled()
             except Exception as exc:  # noqa: BLE001 - without it then
                 result, reason, dropped = None, str(exc), i
@@ -1926,6 +2263,7 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
         _flat.pop()
         _held.pop()
         _joints.pop()
+        _laws.pop()
         fade.end()
     if result is None:
         # A fading crease's round would not go in: as if it had not run
@@ -1948,8 +2286,8 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
         failed = [kept[i] for i in failed]
     if limits is not None:
         for index in failed:
-            limits[index] = largest(shape, edges[index], sizes[index],
-                                    flat) or 0.0
+            limits[index] = largest(shape, edges[index],
+                                    _most(sizes[index]), flat) or 0.0
     if flat and not (_point_corners and _point_corners[-1]):
         with timed("corners"):
             result = _corner_facets(shape, edges, sizes, result)
@@ -1989,25 +2327,36 @@ def _ours(shape: Any, edges: list[Any], radius: float | list[float],
     return result, problems
 
 
-def _occt_made(shape: Any, edges: list[Any], sizes: list[float],
+def _occt_made(shape: Any, edges: list[Any], sizes: list[Size],
                flat: bool, refine: bool, mixed: bool = False) -> Any:
     """OCCT's own fillet or chamfer where likely to match ours; else None.
 
     Used only when it comes out sound. Likely: one size, no fades, and
     every edge of one kind (all outer or all inner), so no corner mixes
-    the two; with `mixed`, tried whatever the kinds.
+    the two; with `mixed`, tried whatever the kinds. A size running
+    along the edges is tried for rounds only, and kept only if OCCT ran
+    it each edge's way.
     """
     if len(set(sizes)) != 1 or not edges:
+        return None
+    size = sizes[0]
+    # OCCT's chamfer takes two distances, one per face: not a law.
+    if flat and isinstance(size, tuple):
         return None
     kinds = {_convex_edge(shape, e) for e in edges}
     if not mixed and (len(kinds) != 1 or None in kinds):
         return None
     try:
-        made = (shape.makeChamfer(sizes[0], edges) if flat
-                else shape.makeFillet(sizes[0], edges))
+        if isinstance(size, tuple):
+            made = shape.makeFillet(size[0], size[1], edges)
+        else:
+            made = (shape.makeChamfer(size, edges) if flat
+                    else shape.makeFillet(size, edges))
     except Exception:  # noqa: BLE001 - ours then
         return None
     if not made.isValid() or len(made.Solids) != len(shape.Solids):
+        return None
+    if isinstance(size, tuple) and not _runs_each_way(made, edges, size):
         return None
     if refine:
         made = _edges_joined(_cones_joined(made.removeSplitter()))
@@ -2015,6 +2364,26 @@ def _occt_made(shape: Any, edges: list[Any], sizes: list[float],
     if not sound or not made.isValid():
         return None
     return made
+
+
+#: Where along an edge OCCT's varying round is probed, from each end.
+LAW_PROBE = 0.25
+
+
+def _runs_each_way(made: Any, edges: list[Any],
+                   size: tuple[float, float]) -> bool:
+    """Whether OCCT's round grows along each edge as its law does.
+
+    A larger round lies further from the corner it replaced.
+    """
+    skin = Part.Compound(made.Faces)
+    for edge in edges:
+        gaps = [skin.distToShape(Part.Vertex(edge.valueAt(
+            edge.getParameterByLength(edge.Length * share))))[0]
+            for share in (LAW_PROBE, 1 - LAW_PROBE)]
+        if (gaps[0] < gaps[1]) != (size[0] < size[1]):
+            return False
+    return True
 
 
 def _renumbered(problem: str, kept: list[int]) -> str:
@@ -2034,7 +2403,7 @@ CORNERS = ("Triangle", "Point")
 _point_corners: list[bool] = []
 
 
-def _corner_facets(shape: Any, edges: list[Any], sizes: list[float],
+def _corner_facets(shape: Any, edges: list[Any], sizes: list[Size],
                    result: Any) -> Any:
     """Each corner of three chamfered edges closed by a triangle.
 
@@ -2057,7 +2426,9 @@ def _corner_facets(shape: Any, edges: list[Any], sizes: list[float],
         outer = bool(convex.pop())
         # Where each pair's chamfers cross on the face the pair bounds.
         away = {i: _leaving(edges[i], vertex.Point) for i in meeting}
-        points = [vertex.Point + away[j] * sizes[k] + away[k] * sizes[j]
+        local = {i: _size_at(edges[i], sizes[i], vertex.Point)
+                 for i in meeting}
+        points = [vertex.Point + away[j] * local[k] + away[k] * local[j]
                   for j, k in ((meeting[0], meeting[1]),
                                (meeting[1], meeting[2]),
                                (meeting[2], meeting[0]))]
@@ -2414,12 +2785,12 @@ def _cone_pairs(shape: Any, tried: set[tuple[int, int]]) -> Iterator[Any]:
 _stops: list[dict[int, list[tuple[Any, Any]]]] = []
 
 
-def _joined_up(shape: Any, edges: list[Any], sizes: list[float],
+def _joined_up(shape: Any, edges: list[Any], sizes: list[Size],
                flat: bool) -> tuple[Any, list[str], list[int]]:
     """The rounds, blended where they meet; plain rounds if that fails."""
     from . import fillet_junction as junction
     with timed("junctions planned"):
-        plans = junction.plan(shape, edges, sizes)
+        plans = junction.plan(shape, edges, [_most(s) for s in sizes])
         if flat:
             # Chamfers meet at corners by their own facets; only where an
             # outer one runs on into an inner one is a blend needed. A
@@ -2476,7 +2847,7 @@ def largest(shape: Any, edge: Any, size: float,
     return found if found > size * FIT_TOLERANCE else None
 
 
-def _blended(shape: Any, edges: list[Any], sizes: list[float],
+def _blended(shape: Any, edges: list[Any], sizes: list[Size],
              flat: bool) -> tuple[Any, list[str], list[int]]:
     problems: list[str] = []
     failed: list[int] = []
@@ -2485,7 +2856,8 @@ def _blended(shape: Any, edges: list[Any], sizes: list[float],
     for index, edge in enumerate(edges):
         size = sizes[index]
         try:
-            radius = _ball_for(shape, edge, size) if flat else size
+            radius = _ball_for(shape, edge, _most(size)) if flat \
+                else _most(size)
         except Exception as exc:  # noqa: BLE001 - reported per edge
             problems.append("edge %d: %s" % (index + 1, exc))
             failed.append(index)
@@ -2502,7 +2874,7 @@ def _blended(shape: Any, edges: list[Any], sizes: list[float],
         _edges.pop()
 
 
-def _rounded_all(shape: Any, edges: list[Any], sizes: list[float],
+def _rounded_all(shape: Any, edges: list[Any], sizes: list[Size],
                  order: list[tuple[int, float]], problems: list[str],
                  failed: list[int]) -> tuple[Any, list[str], list[int]]:
     """Every edge's tool applied: each chain of rounds as one tool.
@@ -2539,7 +2911,8 @@ def _rounded_all(shape: Any, edges: list[Any], sizes: list[float],
                 whole = tools[0].fuse(tools[1:])
                 if whole.isValid():
                     done = _applied(result, whole if convex
-                                    else _within(whole, shape), convex)
+                                    else _within(whole, shape), convex,
+                                    [edges[i] for i in chain])
             except Exception:  # noqa: BLE001 - edge by edge then
                 done = None
         if done is not None:
@@ -2550,7 +2923,7 @@ def _rounded_all(shape: Any, edges: list[Any], sizes: list[float],
         for i in chain:
             tool = built[i][0]
             one = _applied(result, tool if convex
-                           else _within(tool, shape), convex)
+                           else _within(tool, shape), convex, [edges[i]])
             if one is None and curving():
                 one = _tangent_applied(shape, result, edges[i], sizes[i],
                                        radii[i], convex)
@@ -2564,7 +2937,7 @@ def _rounded_all(shape: Any, edges: list[Any], sizes: list[float],
     return result, problems, failed
 
 
-def _tangent_applied(shape: Any, result: Any, edge: Any, size: float,
+def _tangent_applied(shape: Any, result: Any, edge: Any, size: Size,
                      radius: float, convex: bool) -> Any:
     """`result` with the edge's tangent (G1) round; None if not that.
 
@@ -2579,7 +2952,7 @@ def _tangent_applied(shape: Any, result: Any, edge: Any, size: float,
             return None
         tool = made[0]
         return _applied(result, tool if convex else _within(tool, shape),
-                        convex)
+                        convex, [edge])
     except Exception:  # noqa: BLE001 - skipped as before then
         return None
     finally:
@@ -2680,11 +3053,14 @@ def _index_of(edge: Any) -> int:
                 -1) if _edges else -1
 
 
-def _finished_tool(shape: Any, edge: Any, size: float,
+def _finished_tool(shape: Any, edge: Any, size: Size,
                    radius: float) -> tuple[Any, bool, list[str]] | None:
-    """The edge's tool, capped or trimmed; None when nothing is left."""
+    """The edge's tool, capped or trimmed; None when nothing is left.
+
+    Where the size runs along the edge, `radius` is its largest.
+    """
     notes: list[str] = []
-    _scale.append(size / radius)
+    _scale.append(_most(size) / radius)
     try:
         tool, convex = edge_tool(shape, edge, radius)
     finally:
@@ -3013,10 +3389,15 @@ def _untooled() -> None:
         _tools[-1].append((None, False))
 
 
-def _applied(shape: Any, tool: Any, cutting: bool) -> Any:
+def _applied(shape: Any, tool: Any, cutting: bool,
+             rounding: list[Any] | None = None) -> Any:
     """`shape` with `tool` cut away or added; None if that is unsound.
 
-    Sound: still solid and valid, and changed by no more than the tool.
+    Sound: still solid and valid, changed by no more than the tool, and
+    none of the edges it is `rounding` left sharp. A boolean can split
+    the faces the tool touches yet not tell what lies inside it, and
+    keep every piece: the part comes back as it was, or rounded only
+    where another tool fused into this one reached.
     """
     slack = tool.Volume * BOOLEAN_SLACK + 1e-9
     # Plain first; then fuzzy, for faces that lie on one another.
@@ -3033,7 +3414,8 @@ def _applied(shape: Any, tool: Any, cutting: bool) -> Any:
                       else result.Volume - shape.Volume)
             if (len(result.Solids) == len(shape.Solids)
                     and result.isValid()
-                    and -slack <= change <= tool.Volume + slack):
+                    and -slack <= change <= tool.Volume + slack
+                    and not _still_sharp(result, rounding or [])):
                 if _held and _held[-1]:
                     return _noted(result, tool, cutting)
                 # Only where the tool reached can a face have gone wrong;
@@ -3082,6 +3464,8 @@ def _same_kind(feature: Any, like: Any) -> bool:
     proxy = getattr(feature, "Proxy", None)
     mine = getattr(like, "Proxy", None)
     if mine is None or proxy is None or type(proxy) is not type(mine):
+        return False
+    if _variable(feature) or _variable(like):
         return False
     size = mine.size(like)
     if abs(proxy.size(feature) - size) > size * 1e-6:
@@ -3163,6 +3547,195 @@ def _with_earlier(obj: Any, shape: Any, edges: list[Any]
     return shape, edges
 
 
+#: The properties of a round whose size runs along each edge: name, type
+#: and tooltip.
+VARIABLE_PROPERTIES = (
+    ("Variable", "App::PropertyBool",
+     "Each edge's size runs from a start value to an end value"),
+    ("StartSizes", "App::PropertyFloatList",
+     "Variable: per picked edge or face, the size at the start of each "
+     "edge; the feature's own size where none is given"),
+    ("EndSizes", "App::PropertyFloatList",
+     "Variable: per picked edge or face, the size at the end of each "
+     "edge; the feature's own size where none is given"),
+)
+
+
+def _variable(obj: Any) -> bool:
+    """Whether the feature's sizes run along its edges."""
+    return bool(getattr(obj, "Variable", False)) \
+        and not getattr(obj, "UseAllEdges", False)
+
+
+def _picks(obj: Any) -> list[str]:
+    """The sub-elements picked for the feature, in its Edges' order."""
+    return [name for _owner, names in obj.Edges for name in names]
+
+
+def _pick_size(obj: Any, index: int) -> tuple[float, float]:
+    """The start and end size given for the `index`-th pick."""
+    own = obj.Proxy.size(obj)
+    starts, ends = list(obj.StartSizes), list(obj.EndSizes)
+    return (float(starts[index]) if index < len(starts) else own,
+            float(ends[index]) if index < len(ends) else own)
+
+
+#: An edge's name and whether the law runs its way (first to last).
+Run = tuple[str, bool]
+#: A law's sizes: at an edge's start and at its end.
+Ends = tuple[float, float]
+
+
+def _tolerance(shape: Any) -> float:
+    """How close two ends of edges of `shape` must lie to meet."""
+    return max(shape.BoundBox.DiagonalLength * 1e-7, 1e-7)
+
+
+def _run(shape: Any, name: str, chained: bool, fading: bool) -> list[Run]:
+    """The edges of edge `name`'s run, in order, with their directions.
+
+    The edge alone, or with `chained` its whole tangent chain, ordered
+    from the end behind the edge's start to the end ahead of it. Round a
+    closed chain it starts at the edge's start.
+    """
+    names = tangent_chain(shape, [name], fading) if chained else [name]
+    left = {n: shape.getElement(n) for n in names[1:]}
+    tolerance = _tolerance(shape)
+    edge = shape.getElement(name)
+    run: list[Run] = [(name, True)]
+    for way in (1, -1):
+        at = edge.valueAt(edge.LastParameter if way > 0
+                          else edge.FirstParameter)
+        while True:
+            found = _next_on(left, at, tolerance)
+            if found is None:
+                break
+            following, starts_here, far = found
+            # Walking back, an edge runs the law's way when it ends here.
+            run.insert(len(run) if way > 0 else 0,
+                       (following, starts_here == (way > 0)))
+            del left[following]
+            at = far
+    return run
+
+
+def _next_on(edges: dict[str, Any], at: App.Vector, tolerance: float
+             ) -> tuple[str, bool, App.Vector] | None:
+    """An edge with an end at `at`: name, whether it starts there, far end."""
+    for name, edge in edges.items():
+        ends = (edge.valueAt(edge.FirstParameter),
+                edge.valueAt(edge.LastParameter))
+        for k, end in enumerate(ends):
+            if (end - at).Length < tolerance:
+                return name, k == 0, ends[1 - k]
+    return None
+
+
+def _run_closed(shape: Any, run: list[Run]) -> bool:
+    """Whether the run ends where it starts: a ring of edges."""
+    def end(way: Run, first: bool) -> App.Vector:
+        edge = shape.getElement(way[0])
+        return edge.valueAt(edge.FirstParameter if way[1] == first
+                            else edge.LastParameter)
+
+    return (end(run[0], True) - end(run[-1], False)).Length \
+        < _tolerance(shape)
+
+
+def _run_laws(shape: Any, run: list[Run], given: dict[str, Ends],
+              closed: bool) -> dict[str, Ends]:
+    """Each run edge's (start, end): the given ones as set.
+
+    The rest are spread by length between them: a stretch of unpicked
+    edges between two given ones runs linearly from the earlier edge's
+    size at its end to the later one's at its start. Past the first or
+    last given edge of an open run it holds that edge's size; a closed
+    run wraps from the last to the first.
+    """
+    count = len(run)
+    lengths = [shape.getElement(name).Length for name, _way in run]
+    along: dict[int, Ends] = {
+        i: given[name] if forward else (given[name][1], given[name][0])
+        for i, (name, forward) in enumerate(run) if name in given}
+    picks = list(along)
+    stretches = list(zip(picks, picks[1:]))
+    if closed:
+        stretches.append((picks[-1], picks[0] + count))
+    else:
+        for index in range(picks[0]):
+            along[index] = (along[picks[0]][0],) * 2
+        for index in range(picks[-1] + 1, count):
+            along[index] = (along[picks[-1]][1],) * 2
+    for before, after in stretches:
+        behind, ahead = along[before % count][1], along[after % count][0]
+        total = sum(lengths[i % count] for i in range(before + 1, after))
+        done = 0.0
+        for index in range(before + 1, after):
+            length = lengths[index % count]
+            along[index % count] = (
+                behind + (ahead - behind) * done / total,
+                behind + (ahead - behind) * (done + length) / total)
+            done += length
+    return {name: along[i] if forward else (along[i][1], along[i][0])
+            for i, (name, forward) in enumerate(run)}
+
+
+def _run_fades(shape: Any, run: list[Run]) -> bool:
+    """Whether a round along the run fades out: those keep one size."""
+    from . import fillet_fade as fade
+    return any(fade.fades(shape, shape.getElement(name))
+               for name, _way in run)
+
+
+def edge_sizes(obj: Any, shape: Any, names: list[str]
+               ) -> tuple[list[Size], list[str]]:
+    """Each edge's size, with why any law was not followed.
+
+    One size for all, unless `Variable`: then each picked edge (a face's
+    edges each) has its own (start, end) over exactly that edge, the
+    first pick of an edge setting it. With tangent edges, the chain's
+    unpicked edges follow on continuously: see `_run_laws`. A chain with
+    a round that fades out keeps the start size of its first pick, as
+    fading rounds have one size.
+    """
+    own = obj.Proxy.size(obj)
+    if not _variable(obj):
+        return [own] * len(names), []
+    chained = bool(getattr(obj, "TangentEdges", False))
+    fading = not obj.Proxy.FLAT
+    picked: dict[str, Ends] = {}
+    for index, pick in enumerate(_picks(obj)):
+        for name in expanded(shape, [pick]):
+            picked.setdefault(name, _pick_size(obj, index))
+    found: dict[str, Ends] = {}
+    problems = []
+    for name, size in picked.items():
+        if name in found:
+            continue
+        run = _run(shape, name, chained, fading)
+        if fading and _run_fades(shape, run):
+            found.update({n: (size[0], size[0]) for n, _way in run})
+            problems.append("edge %d: %s" % (names.index(name) + 1,
+                                             NO_VARIABLE_FADE))
+            continue
+        given = {n: picked[n] for n, _way in run if n in picked}
+        found.update(_run_laws(shape, run, given,
+                               _run_closed(shape, run)))
+    return [found.get(n, own) for n in names], problems
+
+
+def law_ends(obj: Any, shape: Any, name: str
+             ) -> tuple[App.Vector, App.Vector]:
+    """Where the law set on pick `name` of `shape` starts and ends.
+
+    The picked edge's own first and last ends (a face's first edge's);
+    equal for a closed edge.
+    """
+    edge = shape.getElement(expanded(shape, [name])[0])
+    return edge.valueAt(edge.FirstParameter), edge.valueAt(
+        edge.LastParameter)
+
+
 #: A round's continuity with its faces: tangent (the ball's arc), or
 #: curvature continuous.
 CONTINUITY = ("G1", "G2")
@@ -3233,6 +3806,9 @@ class BlendFillet:
                             "corner; no nearer than the first")
             obj.CurvatureRatio = (g2.CURVATURE, g2.LOWEST, g2.HIGHEST,
                                   ROW_STEP)
+        for name, kind, tip in VARIABLE_PROPERTIES:
+            if not hasattr(obj, name):
+                obj.addProperty(kind, name, self.GROUP, tip)
         if hasattr(obj, "Operation"):
             # Set from the result: whether it adds or removes material.
             obj.setEditorMode("Operation", 2)
@@ -3268,8 +3844,10 @@ class BlendFillet:
             names = self.names(obj, shape)
             edges = [shape.getElement(n) for n in names]
             own = shape
-            shape, edges = _with_earlier(obj, shape, edges)
-            sizes = [self.size(obj)] * len(edges)
+            sizes, law_problems = edge_sizes(obj, shape, names)
+            if not _variable(obj):
+                shape, edges = _with_earlier(obj, shape, edges)
+                sizes = [self.size(obj)] * len(edges)
         # While its task panel is open: no refining (on OK instead), and
         # the size limits the panel shows.
         # While a handle is held: no size limits, nor mending, until it
@@ -3290,7 +3868,7 @@ class BlendFillet:
         finally:
             tools = _tools.pop()
             tangent = _noted_tangent.pop()
-        self.problems = problems
+        self.problems = law_problems + problems
         #: Rounding G2, the edges left tangent: no G2 round went in there.
         self.kept_tangent = [names[i] for i in sorted(tangent)
                              if i < len(names)]
@@ -3303,6 +3881,8 @@ class BlendFillet:
             self.limits = {names[i]: value for i, value in found.items()}
         for problem in problems:
             App.Console.PrintWarning("%s: skipped %s\n" % (obj.Label, problem))
+        for problem in law_problems:
+            App.Console.PrintWarning("%s: %s\n" % (obj.Label, problem))
         if not result.isValid():
             result.fix(1e-7, 1e-7, 1e-7)
         obj.Shape = result
