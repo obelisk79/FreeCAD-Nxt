@@ -51,6 +51,8 @@ def picked_feature() -> tuple[str, str] | None:
 class DoubleClickEditor(ApplicationEventFilter):
     """Takes double-clicks in 3D views ahead of FreeCAD."""
 
+    EVENTS = (QtCore.QEvent.Type.MouseButtonDblClick,)
+
     def __init__(self, editor: Editor) -> None:
         super().__init__(editor if isinstance(editor, QtCore.QObject)
                          else None)

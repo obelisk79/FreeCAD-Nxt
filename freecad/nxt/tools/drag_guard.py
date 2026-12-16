@@ -61,6 +61,8 @@ def release(viewport: Any, position: QtCore.QPointF,
 class StaleDragGuard(ApplicationEventFilter):
     """Keeps the 3D view's idea of the held buttons in step with Qt's."""
 
+    EVENTS = _MOUSE
+
     def __init__(self, parent: QtCore.QObject | None = None) -> None:
         super().__init__(parent)
         self._viewport: Any = None
