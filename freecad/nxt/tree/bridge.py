@@ -311,7 +311,9 @@ class TreeBridge(QtCore.QObject):
             self._rebuild_timer.start()
 
     def _rebuild_if_dirty(self) -> None:
-        if not self._dirty:
+        # A recompute's progress bar spins the event loop; rebuilding
+        # then reads half-done state. slotRecomputedDocument asks again.
+        if not self._dirty or fc.recomputing():
             return
         self.rebuild()
 

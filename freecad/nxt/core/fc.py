@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import FreeCAD as App
 import FreeCADGui as Gui
 
 
@@ -81,3 +82,13 @@ def object_of(view_provider: Any) -> Any:
 def list_commands() -> list[str]:
     """Every registered command's name (not in the stubs)."""
     return list(getattr(Gui, "listCommands")())
+
+
+def recomputing() -> bool:
+    """Whether a document is recomputing (`Recomputing` is not in the stubs).
+
+    FreeCAD's progress bar runs the event loop during a recompute, so a
+    zero timer can fire while the document is half done.
+    """
+    return any(getattr(doc, "Recomputing", False)
+               for doc in App.listDocuments().values())
