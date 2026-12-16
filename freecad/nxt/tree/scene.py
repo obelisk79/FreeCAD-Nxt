@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import re
 import traceback
+import zlib
 from collections.abc import Container, Iterable, Sequence
 from dataclasses import InitVar, dataclass, field
 from typing import Any
@@ -26,6 +27,8 @@ LinkTable = dict[str, list[tuple[str, list[str]]]]
 # -- what counts as a profile --
 
 #: Always lifted out of its consumer and placed in the timeline.
+#: The size an icon is drawn at to tell whether it changed.
+ICON_KEY_PX = 8
 PROFILE_BASES = ("Sketcher::SketchObject",)
 
 #: Lifted only when `widen` is on (Draft wires, circles, b-splines).
@@ -394,6 +397,9 @@ class Node:
     subname: str = ""
     source_doc: str = ""
     source_name: str = ""
+    #: What the icon looks like, for icons that change on their own (an
+    #: addon's getIcon, a link's target); 0 for the rest.
+    icon_key: int = 0
 
     def __post_init__(self) -> None:
         self.label = self.label or self.name
@@ -493,6 +499,7 @@ class Snapshot:
 
         if getattr(obj, "ViewObject", None) is not None:
             node.visible = is_shown(obj)
+            node.icon_key = _icon_key(obj)
 
         state = getattr(obj, "State", None) or ()   # a fresh list per read
         node.touched = "Touched" in state
@@ -1228,6 +1235,24 @@ def capture(doc: DocObject = None, widen: bool = False,
 #: What getStatusString says of a frozen object with no error; FreeCAD
 #: has no other Python access to the freeze.
 FROZEN_STATUS = "Freezed"
+
+
+def _icon_key(obj: Any) -> int:
+    """A digest of the icon, if it can change without the object's state.
+
+    A built-in view provider's icon follows only what a row already
+    shows; an addon's getIcon or a link's target can change it alone.
+    Drawn small and hashed: the icon FreeCAD hands out is new each read.
+    """
+    view = obj.ViewObject
+    proxy = getattr(view, "Proxy", None)
+    if not hasattr(proxy, "getIcon") and not hasattr(obj, "LinkedObject"):
+        return 0
+    try:
+        image = view.Icon.pixmap(ICON_KEY_PX, ICON_KEY_PX).toImage()
+        return zlib.crc32(bytes(image.constBits()))
+    except Exception:  # a view provider part built, or an icon-less one
+        return 0
 
 
 def _frozen(obj: Any) -> bool:
