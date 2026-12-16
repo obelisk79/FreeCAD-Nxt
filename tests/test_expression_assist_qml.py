@@ -1,8 +1,11 @@
 """Expression help in a field (ExpressionAssist.qml), driven for real.
 
 A TextField with an owner, and an `expressions` that knows a small fake
-document: typing "=" opens the list and the result, the arrows and Tab
-pick and put a suggestion in, and a field with no owner stays plain.
+document: typing "=" enters expression mode and opens the list and the
+result, the arrows and Tab pick and put a suggestion in, and a field with
+no owner stays plain. Expression mode: fx leaves the caret after the "=",
+Backspace at the start leaves the mode, typing over the whole expression
+replaces it, and the text reads back as it came.
 
 Run with: python3 tests/test_expression_assist_qml.py   (needs PySide6)
 """
@@ -106,7 +109,7 @@ Item {
 
     def setUp(self) -> None:
         self.view.requestActivate()
-        self.input.setProperty("text", "")
+        self.field.setProperty("text", "")
         settle()
 
     def tearDown(self) -> None:
@@ -123,6 +126,12 @@ Item {
 
     def key(self, key: Any) -> None:
         QTest.keyClick(self.view, key)
+        settle()
+
+    def keys(self, text: str) -> None:
+        """Type `text` key by key, as a user would."""
+        for char in text:
+            QTest.keyClick(self.view, char)
         settle()
 
     def type(self, text: str, into: Any = None) -> None:
@@ -153,14 +162,14 @@ Item {
     def test_tab_puts_the_pick_in(self) -> None:
         self.type("=Para")
         self.key(QtCore.Qt.Key.Key_Tab)
-        self.assertEqual(self.input.property("text"), "=<<Params>>.")
+        self.assertEqual(self.field.property("text"), "=<<Params>>.")
         self.assertEqual(self.suggestions(), ["Thickness"])
 
     def test_arrows_pick_and_return_puts_it_in(self) -> None:
         self.type("=Pad.Len")
         self.key(QtCore.Qt.Key.Key_Down)
         self.key(QtCore.Qt.Key.Key_Return)
-        self.assertEqual(self.input.property("text"), "=Pad.Length2")
+        self.assertEqual(self.field.property("text"), "=Pad.Length2")
 
     def test_return_finishes_a_name_still_being_typed(self) -> None:
         accepted: list[bool] = []
@@ -168,7 +177,7 @@ Item {
         self.type("=Pad.Len")
         self.key(QtCore.Qt.Key.Key_Return)
         self.assertEqual(accepted, [])
-        self.assertEqual(self.input.property("text"), "=Pad.Length")
+        self.assertEqual(self.field.property("text"), "=Pad.Length")
 
     def test_return_in_a_valid_expression_goes_to_the_field(self) -> None:
         accepted: list[bool] = []
@@ -176,7 +185,7 @@ Item {
         self.type("=Params.Thickness * 2")
         self.key(QtCore.Qt.Key.Key_Return)
         self.assertEqual(accepted, [True])
-        self.assertEqual(self.input.property("text"),
+        self.assertEqual(self.field.property("text"),
                          "=Params.Thickness * 2")
         self.assertTrue(self.assist.property("hushed"))
 
@@ -187,7 +196,7 @@ Item {
         self.assertIn("Pad", self.suggestions())
         self.key(QtCore.Qt.Key.Key_Return)
         self.assertEqual(accepted, [True])
-        self.assertEqual(self.input.property("text"), "=Params.Thickness * ")
+        self.assertEqual(self.field.property("text"), "=Params.Thickness * ")
 
     def test_the_result_shows(self) -> None:
         self.type("=Params.Thickness * 2")
@@ -210,6 +219,66 @@ Item {
         self.type("=Pa", into=self.part(other, "QQuickTextInput"))
         assist = self.part(other, "ExpressionAssist")
         self.assertFalse(assist.property("typing"))
+
+    def test_typing_equals_enters_expression_mode(self) -> None:
+        self.type("")
+        self.keys("=Pa")
+        self.assertTrue(self.field.property("expressing"))
+        self.assertEqual(self.input.property("text"), "Pa")
+        self.assertEqual(self.field.property("text"), "=Pa")
+        self.assertIn("Pad", self.suggestions())
+
+    def fx(self) -> Any:
+        return next(c for c in self.field.childItems()
+                    if c.property("text") == "<i>f</i>x")
+
+    def test_fx_leaves_the_caret_after_the_equals(self) -> None:
+        self.field.setProperty("text", "12")
+        self.input.forceActiveFocus()
+        settle()
+        self.input.selectAll()
+        fx = self.fx()
+        centre = fx.mapToScene(QtCore.QPointF(fx.width() / 2,
+                                              fx.height() / 2)).toPoint()
+        QTest.mouseClick(self.view, QtCore.Qt.MouseButton.LeftButton,
+                         QtCore.Qt.KeyboardModifier.NoModifier, centre)
+        settle(120)
+        self.assertTrue(self.field.property("expressing"))
+        self.assertEqual(self.input.property("selectedText"), "")
+        self.keys("Pa")
+        self.assertEqual(self.field.property("text"), "=Pa")
+        self.assertIn("Pad", self.suggestions())
+
+    def test_backspace_at_the_start_leaves_the_mode(self) -> None:
+        self.type("=12")
+        self.input.setProperty("cursorPosition", 0)
+        self.key(QtCore.Qt.Key.Key_Backspace)
+        self.assertFalse(self.field.property("expressing"))
+        self.assertEqual(self.field.property("text"), "12")
+
+    def test_typing_over_the_whole_expression_replaces_it(self) -> None:
+        self.type("=Params.Thickness * 2")
+        self.input.selectAll()
+        settle()
+        self.assertTrue(self.field.property("wholeSelected"))
+        self.keys("5")
+        self.assertFalse(self.field.property("expressing"))
+        self.assertEqual(self.field.property("text"), "5")
+
+    def test_the_text_reads_back_as_it_came(self) -> None:
+        self.field.setProperty("text", "= Pad.Length")
+        settle()
+        self.assertTrue(self.field.property("expressing"))
+        self.assertEqual(self.input.property("text"), "Pad.Length")
+        self.assertEqual(self.field.property("text"), "= Pad.Length")
+
+    def test_no_owner_keeps_the_equals_as_text(self) -> None:
+        other = self.root.findChild(QtCore.QObject, "g")
+        other.setProperty("text", "=Pa")
+        settle()
+        self.assertFalse(other.property("expressing"))
+        self.assertEqual(self.part(other, "QQuickTextInput")
+                         .property("text"), "=Pa")
 
 
 if __name__ == "__main__":

@@ -8,11 +8,13 @@ import QtQuick
 // hover or focus, and a ScrubLabel naming it scrubs it. Each change rests
 // before `stepped`: one recompute, one undo step. With an `owner` it takes
 // "=" expressions, offered by an fx glyph; `bound` marks a value that one
-// sets.
+// sets. An expression is a mode: a fixed "=" chip leads, the input holds
+// only the expression, and `text` reads "=..." as before.
 Item {
     id: field
 
-    property alias text: input.text
+    //: The field's text; "=..." while in expression mode.
+    property string text: ""
     property alias input: input
     property string placeholder: ""
     //: Enables "=" expression help.
@@ -41,10 +43,103 @@ Item {
     //: A bound value is the expression's: stepping it would replace it.
     readonly property bool stepping: field.stepFor !== null
                                      && !field.readOnly && !field.bound
+                                     && !field.expressing
     readonly property bool steppersShown: field.stepping
         && (fieldHover.hovered || input.activeFocus)
     readonly property bool fxShown: field.owner.length > 0 && !field.readOnly
         && (field.bound || fieldHover.hovered || input.activeFocus)
+
+    //: In expression mode: the input holds what follows the "=".
+    property bool expressing: false
+    //: The "=" as it was given ("= " from the inspector), kept so the
+    //: text reads back as it came.
+    property string expressionLead: "="
+    property bool syncing: false
+    readonly property var leadPattern: /^\s*=\s*/
+    readonly property bool takesExpressions: field.owner.length > 0
+                                             && !field.readOnly
+    //: The whole expression is selected: the chip with it, so typing
+    //: replaces the field, as it does a value.
+    readonly property bool wholeSelected: field.expressing
+        && input.text.length > 0 && input.selectionStart === 0
+        && input.selectionEnd === input.text.length
+
+    onTextChanged: if (!field.syncing) field.take(field.text)
+
+    //: Shows `value`: "=..." enters expression mode.
+    function take(value) {
+        var lead = field.owner.length > 0 ? field.leadPattern.exec(value)
+                                          : null;
+        field.syncing = true;
+        field.expressing = lead !== null;
+        field.expressionLead = lead ? lead[0] : "=";
+        input.text = lead ? value.slice(lead[0].length) : value;
+        field.syncing = false;
+        field.edited(field.text);
+    }
+
+    function joined() {
+        return field.expressing ? field.expressionLead + input.text
+                                : input.text;
+    }
+
+    function syncOut() {
+        field.syncing = true;
+        field.text = field.joined();
+        field.syncing = false;
+        field.edited(field.text);
+    }
+
+    //: Expression mode with `body` as the expression.
+    function enterExpression(body) {
+        field.syncing = true;
+        field.expressing = true;
+        field.expressionLead = "=";
+        input.text = body;
+        field.syncing = false;
+        field.syncOut();
+    }
+
+    //: Back to a value: what was typed stays, without the "=".
+    function leaveExpression(body) {
+        field.syncing = true;
+        field.expressing = false;
+        input.text = body;
+        field.syncing = false;
+        input.cursorPosition = 0;
+        field.syncOut();
+    }
+
+    function caretToEnd() {
+        input.deselect();
+        input.cursorPosition = input.text.length;
+    }
+
+    //: Keys the expression mode takes: Backspace at its start leaves it,
+    //: and typing over the whole expression replaces the field.
+    function expressionKey(event) {
+        if (!field.expressing || field.readOnly)
+            return false;
+        var erase = event.key === Qt.Key_Backspace
+                    || event.key === Qt.Key_Delete;
+        var plain = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier
+                                         | Qt.MetaModifier));
+        var typed = plain && event.text.length > 0
+                    && event.text.charCodeAt(0) >= field.firstPrintable;
+        if (field.wholeSelected && (erase || typed)) {
+            field.leaveExpression(erase ? "" : event.text);
+            field.caretToEnd();
+            return true;
+        }
+        if (event.key === Qt.Key_Backspace && input.selectedText.length === 0
+                && input.cursorPosition === 0) {
+            field.leaveExpression(input.text);
+            return true;
+        }
+        return false;
+    }
+
+    readonly property int firstPrintable: 32
 
     signal edited(string value)
     //: The keyboard left while expression suggestions were open: commit
@@ -188,9 +283,11 @@ Item {
         id: input
         anchors.fill: parent
         anchors.leftMargin: 6 + field.leading
+                            + (chip.visible ? chip.width + field.chipGap : 0)
         anchors.rightMargin: field.trailing
                              + (suffixLabel.visible ? suffixLabel.width + 4
                                                     : 0)
+                             + (outcome.visible ? outcome.width + 4 : 0)
         verticalAlignment: TextInput.AlignVCenter
         font.pixelSize: theme.fontSmall
         // At rest, a value an expression gives is in the accent.
@@ -204,12 +301,25 @@ Item {
         // FreeCAD's own panels.
         activeFocusOnTab: !readOnly
 
-        onTextChanged: field.edited(text)
+        // "=" typed or pasted at the start enters expression mode.
+        onTextChanged: {
+            if (field.syncing)
+                return;
+            var lead = !field.expressing && field.takesExpressions
+                       ? field.leadPattern.exec(text) : null;
+            if (lead) {
+                var cursor = Math.max(0, cursorPosition - lead[0].length);
+                field.enterExpression(text.slice(lead[0].length));
+                cursorPosition = Math.min(cursor, text.length);
+                return;
+            }
+            field.syncOut();
+        }
 
         // Assist asked in each key handler too: Qt runs those before
         // Keys.onPressed, which would never see these keys.
         Keys.onPressed: function (event) {
-            if (assist.handleKey(event))
+            if (assist.handleKey(event) || field.expressionKey(event))
                 event.accepted = true;
         }
         Keys.onReturnPressed: function (event) {
@@ -255,7 +365,62 @@ Item {
         id: assist
         input: input
         owner: field.owner
+        split: true
+        expressing: field.expressing
         onAbandoned: field.assistAbandoned()
+    }
+
+    readonly property real chipGap: 3
+    readonly property real chipPadding: 4
+
+    // The "=" of an expression: not text, so it can't be overwritten.
+    // A click selects the whole expression.
+    Rectangle {
+        id: chip
+        visible: field.expressing && !field.styledShown
+        x: 2 + field.leading
+        anchors.verticalCenter: parent.verticalCenter
+        height: parent.height - 2 * field.chipGap
+        width: chipLabel.implicitWidth + 2 * field.chipPadding
+        radius: 2
+        color: field.wholeSelected ? theme.accent : theme.hover
+        Text {
+            id: chipLabel
+            anchors.centerIn: parent
+            textFormat: Text.StyledText
+            text: "<i>f</i>x ="
+            font.pixelSize: theme.fontAside
+            color: field.wholeSelected ? theme.accentText : theme.accent
+        }
+        HoverHandler { cursorShape: Qt.ArrowCursor }
+        TapHandler {
+            onTapped: {
+                input.forceActiveFocus();
+                Qt.callLater(input.selectAll);
+            }
+        }
+    }
+
+    readonly property real outcomeShare: 0.4
+
+    // What the expression gives, or a mark that it gives nothing yet;
+    // the reason is in the suggestions.
+    Text {
+        id: outcome
+        readonly property bool failed: !assist.result.ok
+                                       && input.text.trim().length > 0
+        visible: field.expressing && input.activeFocus && !assist.quiet
+                 && assist.result.text.length > 0
+                 && (assist.result.ok || outcome.failed)
+        anchors.right: parent.right
+        anchors.rightMargin: field.trailing
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, field.width * field.outcomeShare)
+        elide: Text.ElideRight
+        text: assist.result.ok ? "→ " + assist.result.text : "!"
+        font.pixelSize: theme.fontAside
+        font.bold: !assist.result.ok
+        color: assist.result.ok ? theme.textDim : theme.danger
     }
 
     //: Room the glyphs at the end take: clear, fx, steppers.
@@ -265,9 +430,12 @@ Item {
         + (fxButton.visible ? field.glyphSize : 0)
         + (steppers.visible ? field.glyphSize : 0)
 
+    // The unit gives way to the glyphs, so a narrow field keeps room to
+    // click into.
     Text {
         id: suffixLabel
-        visible: field.suffix.length > 0
+        visible: field.suffix.length > 0 && !field.fxShown
+                 && !field.steppersShown
         anchors.right: parent.right
         anchors.rightMargin: field.trailing
         anchors.verticalCenter: parent.verticalCenter
@@ -316,7 +484,8 @@ Item {
         }
     }
 
-    // Expressions: "=" in the field, offered here; lit while one is bound.
+    // Expressions: "=" in the field, or this, enters expression mode; lit
+    // while one is bound.
     Text {
         id: fxButton
         visible: field.fxShown
@@ -333,11 +502,12 @@ Item {
              : fxHover.hovered ? theme.text : theme.textDim
         HoverHandler { id: fxHover; cursorShape: Qt.PointingHandCursor }
         TapHandler {
+            // After the focus handlers' own selection (Qt.callLater).
             onTapped: {
                 input.forceActiveFocus();
-                if (input.text.trim().charAt(0) !== "=")
-                    input.text = "=";
-                input.cursorPosition = input.text.length;
+                if (!field.expressing)
+                    field.enterExpression("");
+                Qt.callLater(field.caretToEnd);
             }
         }
     }

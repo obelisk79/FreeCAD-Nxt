@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// Expression help under a value field once its text starts with "=".
+// Expression help under a value field once its text starts with "="
+// (or, split, while the field is in expression mode).
 // The field calls handleKey() first. A ToolTip window, since a popup
 // window would grab the keyboard from the field.
 Item {
@@ -10,12 +11,25 @@ Item {
     property Item input: null
     //: "Document#Name" or "Name".
     property string owner: ""
+    //: The input holds only the expression; the field draws the "=".
+    property bool split: false
+    //: In split mode: the field is in expression mode.
+    property bool expressing: false
+
+    //: The expression with its "=", and the cursor in it.
+    function whole() {
+        return assist.split ? "=" + input.text : input.text;
+    }
+    function at() {
+        return assist.split ? input.cursorPosition + 1 : input.cursorPosition;
+    }
 
     readonly property bool available:
         typeof expressions !== "undefined" && assist.owner.length > 0
     readonly property bool typing: available && input !== null
                                    && input.activeFocus
-                                   && input.text.trim().charAt(0) === "="
+                                   && (assist.split ? assist.expressing
+                                       : input.text.trim().charAt(0) === "=")
     property var suggestions: []
     property int current: 0
     //: Set by the arrows. Return then takes it, even in a valid expression.
@@ -33,7 +47,8 @@ Item {
     //: "=..." stopping part-way ("=", "=Sheet.", "=<<lab"): the field
     //: reverts it rather than set it.
     readonly property bool fragment: available && input !== null
-                                     && expressions.incomplete(input.text)
+                                     && (!assist.split || assist.expressing)
+                                     && expressions.incomplete(assist.whole())
     //: A name half typed with suggestions for it: the result's error
     //: would only say it is half typed.
     readonly property bool quiet: assist.naming && !assist.result.ok
@@ -41,6 +56,8 @@ Item {
 
     //: The keyboard left with the list open, and did not come back.
     signal abandoned()
+
+    onExpressingChanged: assist.refresh()
 
     width: 0
     height: 0
@@ -51,11 +68,11 @@ Item {
             return;
         }
         assist.suggestions = expressions.suggest(
-            assist.owner, input.text, input.cursorPosition);
+            assist.owner, assist.whole(), assist.at());
         assist.current = 0;
         assist.picked = false;
-        assist.naming = expressions.naming(input.text, input.cursorPosition);
-        assist.result = expressions.evaluate(assist.owner, input.text);
+        assist.naming = expressions.naming(assist.whole(), assist.at());
+        assist.result = expressions.evaluate(assist.owner, assist.whole());
         if (assist.hushed) {
             popup.close();
             return;
@@ -81,10 +98,12 @@ Item {
         var chosen = assist.suggestions[index];
         if (!chosen)
             return;
-        var done = expressions.complete(input.text, input.cursorPosition,
+        var done = expressions.complete(assist.whole(), assist.at(),
                                         chosen.insert);
-        input.text = done.text;
-        input.cursorPosition = done.cursor;
+        var lead = assist.split ? /^\s*=\s*/.exec(done.text) : null;
+        var cut = lead ? lead[0].length : 0;
+        input.text = done.text.slice(cut);
+        input.cursorPosition = Math.max(0, done.cursor - cut);
         if (!input.activeFocus) {
             assist.returning = true;
             returned.restart();

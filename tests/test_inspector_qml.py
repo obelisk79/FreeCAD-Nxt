@@ -32,6 +32,8 @@ from freecad.nxt.inspector import layout as inspector  # noqa: E402
 from freecad.nxt.ui.theme import Theme  # noqa: E402
 
 QML = ROOT / "freecad" / "nxt" / "resources" / "qml"
+#: A task panel narrow enough to squeeze a row with joined buttons.
+NARROW = 230
 BAD = ("binding loop", "is not defined", "cannot read property",
        "unable to assign", "typeerror", "referenceerror", "cannot assign",
        "is not a function", "required property")
@@ -339,6 +341,29 @@ two = next(i for i in items_of(root, "QQuickText")
 click(view, two)
 check("Sides is a segmented control",
       ("value", "SideType", "One side", "") in bridge.calls)
+finish(view, bridge)
+
+# --- a narrow panel ------------------------------------------------------ #
+# The joined buttons shorten; the field keeps room to click into (Start
+# offset beside Profile / Reference).
+print("template: Start offset in a narrow panel")
+
+
+def beside(field: Any) -> list[Any]:
+    found = field.property("beside")
+    return found.toVariant() if hasattr(found, "toVariant") else found
+
+
+bridge = Bridge(inspector.describe([pads.started("Offset", "2 mm")]))
+view, root = load(bridge)
+root.setProperty("width", NARROW)
+settle()
+joined = [f for f in items_of(root, "InspectorField")
+          if any(b.get("editor") == "segmented" for b in beside(f) or [])]
+floors = [(f.property("editorRoom"), f.property("fieldFloor"))
+          for f in joined]
+check("beside joined buttons, a narrow field keeps its floor",
+      bool(floors) and all(room >= floor for room, floor in floors))
 finish(view, bridge)
 
 # --- a choice that rebuilds the form ------------------------------------- #

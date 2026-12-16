@@ -20,7 +20,13 @@ Row {
                                  + besideRow.width
                                  + (field.beside.length > 0 ? spacing : 0)
     readonly property real room: field.width - field.labelRoom - spacing
-    readonly property real besideJoined: Math.max(96, Math.min(room * 0.55, room - 78))
+    //: The least a field keeps beside joined buttons: its number, the fx
+    //: glyph and the steppers stay clickable; the buttons shorten first.
+    readonly property real fieldFloor: 72
+    readonly property real joinedShare: 0.55
+    readonly property real besideJoined: Math.max(
+        0, Math.min(room * field.joinedShare,
+                    room - field.fieldFloor - spacing))
     readonly property real editorRoom: field.width - field.labelRoom
                                        - spacing - field.tail
 

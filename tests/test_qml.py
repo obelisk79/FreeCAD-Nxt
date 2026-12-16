@@ -618,11 +618,12 @@ def run(overlay):
         problems.append("overlay=%s: no choice chip" % overlay)
 
     # Entering a quantity's field selects its number and not its unit, so
-    # typing replaces the value; an expression is selected whole.
+    # typing replaces the value; an expression is selected whole (its
+    # input holds what follows the "=" chip).
     inputs = {c.property("text"): c for c in visual_tree(root)
               if c.metaObject().className() == "QQuickTextInput"}
     for text, want in (("10 mm", "10"),
-                       ("= Sketch.Width * 2", "= Sketch.Width * 2")):
+                       ("Sketch.Width * 2", "Sketch.Width * 2")):
         field = inputs.get(text)
         if field is None:
             problems.append("overlay=%s: no field showing %r"

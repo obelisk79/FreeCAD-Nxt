@@ -48,6 +48,13 @@ Rectangle {
         stepFor: function (_modifiers) { return 1; }
         onStepped: parent.stepped += 1
     }
+    TextField {
+        objectName: "narrow"
+        x: 40; y: 80; width: 48
+        text: "12.5"
+        suffix: "mm"
+        stepFor: function (_modifiers) { return 1; }
+    }
 }
 """
 #: Longer than the field's rest before the wheel is taken.
@@ -144,6 +151,25 @@ QTest.mouseRelease(view, QtCore.Qt.MouseButton.LeftButton,
                    start + QtCore.QPoint(20, 0))
 settle()
 check("released, it rests once", root.property("stepped") == before + 1)
+
+print("TextField: narrow, with a unit")
+narrow = root.findChild(QtQuick.QQuickItem, "narrow")
+unit = next(c for c in narrow.childItems()
+            if c.property("text") == "mm")
+check("at rest it shows its unit", unit.property("visible"))
+middle = narrow.mapToScene(QtCore.QPointF(narrow.width() / 3,
+                                          narrow.height() / 2)).toPoint()
+QTest.mouseMove(view, middle)
+settle()
+check("hovered, the unit gives way to the glyphs",
+      not unit.property("visible"))
+QTest.mouseClick(view, QtCore.Qt.MouseButton.LeftButton,
+                 QtCore.Qt.KeyboardModifier.NoModifier, middle)
+settle()
+typed = next(c for c in narrow.childItems()
+             if c.inherits("QQuickTextInput"))
+check("a click there gives it the keyboard",
+      bool(typed.property("activeFocus")))
 
 print("PROBLEMS: %d" % len(problems))
 for problem in problems:
