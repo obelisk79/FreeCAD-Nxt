@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..app.i18n import translate
-from ..core.qt import QtCore
+from ..core.qt import QtCore, QtGui
 from ..ui import quick_host
 
 FUNCTIONS: tuple[str, ...] = (
@@ -37,6 +37,13 @@ _REFERENCE = re.compile(r"(?:<<[^>]*>>|<<[^>]*$|[\w#.])*$")
 _IDENTIFIER = re.compile(r"[A-Za-z_]\w*$")
 #: The head of a dotted reference: a name, or a <<label>>, before a ".".
 _HEAD = re.compile(r"(?<![\w.#>])(?:<<([^<>]*)>>|([A-Za-z_]\w*))(?=\s*\.)")
+_PART = r"(?:<<[^<>]*>>|[A-Za-z_]\w*)"
+#: A dotted reference ("Sheet.Width", "<<Params>>.Gap", "Doc#Pad.Length"):
+#: one dot at least, so functions, constants and units are left out.
+_DOTTED = re.compile(r"(?<![\w.#>])(?:\w+#)?%s(?:\.(?:%s|\[\d+\]))+"
+                     % (_PART, _PART))
+#: How strongly a reference chip is tinted with the accent.
+CHIP_ALPHA = 0.22
 
 
 @dataclass(frozen=True)
@@ -160,6 +167,12 @@ def unknown_name(expression: str, objects: Sequence[tuple[str, str]],
             "%1", head).replace("%2", ", ".join(
                 reference(*o) for o in found))
     return ""
+
+
+def references(expression: str) -> list[tuple[int, int, str]]:
+    """Each dotted reference in `expression`: (start, length, text)."""
+    return [(m.start(), m.end() - m.start(), m.group(0))
+            for m in _DOTTED.finditer(expression)]
 
 
 def unreference(text: str) -> str:
@@ -287,6 +300,34 @@ def describe_value(value: Any) -> str:
     if isinstance(value, float):
         return "%g" % value
     return str(value)
+
+
+def fitted(value: Any, current: Any, plain: Any, make: Any
+           ) -> tuple[bool, str]:
+    """`value` as a property now holding `current` would take it.
+
+    A plain-number property shows a number; one with a unit shows its
+    own unit (a bare number reads as in it). A unit it can't take is a
+    mismatch: (False, why). `plain` is the dimensionless Unit, `make`
+    builds a Quantity from a number and a Unit.
+    """
+    unit = getattr(value, "Unit", None)
+    number = getattr(value, "Value", value)
+    target = getattr(current, "Unit", None)
+    shown = describe_value(value)
+    if target is None:
+        if not isinstance(current, (int, float)) or isinstance(current, bool):
+            return True, shown
+        if unit is not None and unit != plain:
+            return False, translate("Nxt", "%1 is not a plain number"
+                                    ).replace("%1", shown)
+        return True, "%g" % number
+    if unit is None or unit == plain:
+        return True, describe_value(make(float(number), target))
+    if unit != target:
+        return False, translate("Nxt", "%1 doesn't match the field's unit"
+                                ).replace("%1", shown)
+    return True, shown
 
 
 # -- document side --
@@ -453,6 +494,74 @@ class Expressions(QtCore.QObject):
             return {"ok": False, "text": why(obj, expression)
                     or (message[0] if message else "")}
         return {"ok": True, "text": describe_value(value)}
+
+    @QtCore.Slot(str, str, str, result="QVariantMap")
+    def evaluateFor(self, owner: str, path: str,  # noqa: N802
+                    text: str) -> dict[str, Any]:
+        """As `evaluate`, the value as the property `path` takes it."""
+        obj = _owner(owner)
+        current = getattr(obj, path, None) if obj is not None and path \
+            and "." not in path else None
+        result = self.evaluate(owner, text)
+        if current is None or not result["ok"]:
+            return result
+        import FreeCAD as App
+        try:
+            value = obj.evalExpression(prepared(obj, text))
+        except Exception:
+            return result
+        ok, shown = fitted(value, current, App.Units.Unit(),
+                           App.Units.Quantity)
+        return {"ok": ok, "text": shown}
+
+    @QtCore.Slot(str, str, result="QVariantList")
+    def parts(self, owner: str, text: str) -> list[dict[str, Any]]:
+        """What `text` reads: [{text, ok, value}], each reference once."""
+        obj = _owner(owner)
+        if obj is None:
+            return []
+        seen: dict[str, dict[str, Any]] = {}
+        for _start, _length, ref in references(strip_marker(text)):
+            if ref not in seen:
+                result = self.evaluate(owner, ref)
+                seen[ref] = {"text": ref, "ok": result["ok"],
+                             "value": result["text"] if result["ok"]
+                             else ""}
+        return list(seen.values())
+
+    @QtCore.Slot(QtCore.QObject, QtGui.QColor)
+    def highlight(self, document: Any, accent: QtGui.QColor) -> None:
+        """Show references in a QML TextEdit's `textDocument` as chips."""
+        text_document = document.textDocument() if document is not None \
+            else None
+        if text_document is None or id(text_document) in _chips:
+            return
+        key = id(text_document)
+        _chips[key] = _Chips(text_document, accent)
+        text_document.destroyed.connect(lambda *_: _chips.pop(key, None))
+
+
+class _Chips(QtGui.QSyntaxHighlighter):
+    """Tints each reference in an expression editor like a chip.
+
+    Only the background: the text keeps the theme's colour, and selected
+    text its selection colours, in light and dark themes alike.
+    """
+
+    def __init__(self, document: Any, accent: QtGui.QColor) -> None:
+        super().__init__(document)
+        self._format = QtGui.QTextCharFormat()
+        tint = QtGui.QColor(accent)
+        tint.setAlphaF(CHIP_ALPHA)
+        self._format.setBackground(tint)
+
+    def highlightBlock(self, text: str) -> None:  # noqa: N802
+        for start, length, _ref in references(text):
+            self.setFormat(start, length, self._format)
+
+
+#: Highlighters by their document, kept alive while it lives.
+_chips: dict[int, _Chips] = {}
 
 
 _helper: Expressions | None = None

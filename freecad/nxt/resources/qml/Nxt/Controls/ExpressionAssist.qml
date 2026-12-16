@@ -11,10 +11,19 @@ Item {
     property Item input: null
     //: "Document#Name" or "Name".
     property string owner: ""
+    //: The property the expression sets: its result is shown as it
+    //: takes it (no unit for a plain number). "" shows it as is.
+    property string path: ""
     //: The input holds only the expression; the field draws the "=".
     property bool split: false
     //: In split mode: the field is in expression mode.
     property bool expressing: false
+    //: The host draws the list (ExpressionCard): no window of its own.
+    property bool external: false
+    //: The list is showing, in its window or in the host.
+    readonly property bool listed: assist.external
+        ? assist.typing && !assist.hushed && assist.suggestions.length > 0
+        : popup.visible
 
     //: The expression with its "=", and the cursor in it.
     function whole() {
@@ -72,8 +81,12 @@ Item {
         assist.current = 0;
         assist.picked = false;
         assist.naming = expressions.naming(assist.whole(), assist.at());
-        assist.result = expressions.evaluate(assist.owner, assist.whole());
-        if (assist.hushed) {
+        // As it will be set: a card's lines joined into one.
+        var joined = assist.whole().replace(/\s*\n\s*/g, " ");
+        assist.result = assist.path.length > 0
+            ? expressions.evaluateFor(assist.owner, assist.path, joined)
+            : expressions.evaluate(assist.owner, joined);
+        if (assist.hushed || assist.external) {
             popup.close();
             return;
         }
@@ -104,7 +117,9 @@ Item {
         var cut = lead ? lead[0].length : 0;
         input.text = done.text.slice(cut);
         input.cursorPosition = Math.max(0, done.cursor - cut);
-        if (!input.activeFocus) {
+        if (!input.activeFocus && assist.external) {
+            input.forceActiveFocus();
+        } else if (!input.activeFocus) {
             assist.returning = true;
             returned.restart();
             input.forceActiveFocus();
@@ -121,7 +136,7 @@ Item {
     // evaluate yet, like FreeCAD's completer. Otherwise, as after an
     // operator or a space, the field gets Return and the list closes.
     function handleKey(event) {
-        if (!assist.typing || !popup.visible)
+        if (!assist.typing || !assist.listed)
             return false;
         var count = assist.suggestions.length;
         var enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;

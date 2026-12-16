@@ -294,6 +294,8 @@ Item {
             TextField {
                 id: field
                 owner: editor.kind === "text" ? "" : editor.owner
+                title: editor.spec.label || ""
+                path: editor.spec.name || ""
                 bound: editor.hasExpression && !editor.spec.mixed
                 readOnly: editor.locked
                 width: parent.width
@@ -567,6 +569,8 @@ Item {
                             TextField {
                                 id: partField
                                 owner: editor.owner
+                                title: (editor.spec.label || "") + " "
+                                       + part.modelData.label
                                 bound: !!part.modelData.expression
                                 readOnly: editor.locked
                                 readonly property string path:

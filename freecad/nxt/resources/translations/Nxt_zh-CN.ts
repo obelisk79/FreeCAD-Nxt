@@ -321,6 +321,21 @@
     </message>
 </context>
 <context>
+    <name>ExpressionCard</name>
+    <message>
+        <source>Tab completes · Enter applies · Shift+Enter new line · Esc cancels</source>
+        <translation>Tab 补全 · Enter 应用 · Shift+Enter 换行 · Esc 取消</translation>
+    </message>
+    <message>
+        <source>Remove expression</source>
+        <translation>移除表达式</translation>
+    </message>
+    <message>
+        <source>Apply</source>
+        <translation>应用</translation>
+    </message>
+</context>
+<context>
     <name>FilletTask</name>
     <message>
         <source>Distance</source>
@@ -509,6 +524,14 @@
 </context>
 <context>
     <name>Nxt</name>
+    <message>
+        <source>%1 is not a plain number</source>
+        <translation>%1 不是无单位的数字</translation>
+    </message>
+    <message>
+        <source>%1 doesn&apos;t match the field&apos;s unit</source>
+        <translation>%1 与字段的单位不符</translation>
+    </message>
     <message>
         <source>Addons updated</source>
         <extracomment>The running check; held so Qt doesn&apos;t lose the workers, and so the check runs once a session. FreeCAD&apos;s settings for bringing up a hidden Report view when a message arrives. The Addon Manager&apos;s workers report fetch problems as warnings and errors; during the check they are only logged. Longest the Report view is kept down, in case a worker never finishes.</extracomment>

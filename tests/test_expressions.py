@@ -257,5 +257,65 @@ class CaseTests(unittest.TestCase):
         self.assertEqual([s.label for s in found], ["foo"])
 
 
+class Unit:
+    """A unit by name; "" is dimensionless."""
+
+    def __init__(self, name: str = "") -> None:
+        self.name = name
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Unit) and other.name == self.name
+
+    def __hash__(self) -> int:
+        return hash(self.name)
+
+
+class Quantity:
+    def __init__(self, value: float, unit: Unit) -> None:
+        self.Value, self.Unit = value, unit
+
+    @property
+    def UserString(self) -> str:  # noqa: N802
+        return ("%.2f %s" % (self.Value, self.Unit.name)).strip()
+
+
+PLAIN = Unit()
+MM, MM2 = Unit("mm"), Unit("mm^2")
+
+
+def fit(value: Any, current: Any) -> tuple[bool, str]:
+    return ex.fitted(value, current, PLAIN, Quantity)
+
+
+class FitTests(unittest.TestCase):
+    """A result as the property it sets takes it."""
+
+    def test_a_plain_number_property_shows_no_unit(self) -> None:
+        self.assertEqual(fit(Quantity(7.0, PLAIN), 4), (True, "7"))
+        self.assertEqual(fit(1.5, 2.0), (True, "1.5"))
+
+    def test_a_unit_into_a_plain_number_is_a_mismatch(self) -> None:
+        ok, why = fit(Quantity(196.0, MM2), 4)
+        self.assertFalse(ok)
+        self.assertIn("196.00 mm^2", why)
+
+    def test_a_bare_number_takes_the_property_unit(self) -> None:
+        self.assertEqual(fit(4.0, Quantity(1.0, MM)), (True, "4.00 mm"))
+        self.assertEqual(fit(Quantity(4.0, PLAIN), Quantity(1.0, MM)),
+                         (True, "4.00 mm"))
+
+    def test_another_unit_is_a_mismatch(self) -> None:
+        ok, _why = fit(Quantity(3.0, MM2), Quantity(1.0, MM))
+        self.assertFalse(ok)
+
+    def test_the_same_unit_shows_as_given(self) -> None:
+        self.assertEqual(fit(Quantity(5.0, MM), Quantity(1.0, MM)),
+                         (True, "5.00 mm"))
+
+    def test_other_properties_show_as_given(self) -> None:
+        self.assertEqual(fit(Quantity(5.0, MM), "text"), (True, "5.00 mm"))
+        self.assertEqual(fit(Quantity(5.0, MM), True), (True, "5.00 mm"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

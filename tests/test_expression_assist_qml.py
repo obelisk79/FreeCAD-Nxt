@@ -1,11 +1,12 @@
 """Expression help in a field (ExpressionAssist.qml), driven for real.
 
 A TextField with an owner, and an `expressions` that knows a small fake
-document: typing "=" enters expression mode and opens the list and the
-result, the arrows and Tab pick and put a suggestion in, and a field with
-no owner stays plain. Expression mode: fx leaves the caret after the "=",
-Backspace at the start leaves the mode, typing over the whole expression
-replaces it, and the text reads back as it came.
+document: "=", fx or Shift+Enter opens the expression card, which lists
+suggestions (the field lists none) and shows the result; the arrows and
+Tab pick and put one in, Return applies, Escape hides the list then
+cancels. Inline, with the card off: Backspace at the start leaves the
+mode, typing over the whole expression replaces it, and the text reads
+back as it came. A field with no owner stays plain.
 
 Run with: python3 tests/test_expression_assist_qml.py   (needs PySide6)
 """
@@ -89,15 +90,15 @@ import Nxt.Controls
 import Nxt.Tree
 import Nxt.Inspector
 Item {
-    width: 300; height: 200
-    TextField { objectName: "f"; x: 10; y: 10; width: 200
+    width: 320; height: 200
+    TextField { objectName: "f"; x: 10; y: 10; width: 280
                 owner: "Doc#Pad" }
     TextField { objectName: "g"; x: 10; y: 60; width: 200 }
 }""", QtCore.QUrl("file:///assist.qml"))
         cls.root = cls.component.create(context)
         PROBLEMS.extend(e.toString() for e in cls.component.errors())
         cls.root.setParentItem(cls.view.contentItem())
-        cls.view.resize(300, 200)
+        cls.view.resize(320, 200)
         cls.view.show()
         cls.view.requestActivate()
         settle(150)
@@ -107,12 +108,11 @@ Item {
         KEEP.extend((cls.view, cls.root, cls.theme, cls.helper,
                      cls.component))
 
-    def setUp(self) -> None:
-        self.view.requestActivate()
-        self.field.setProperty("text", "")
-        settle()
-
     def tearDown(self) -> None:
+        card = self.field.property("card")
+        if card is not None:
+            QtCore.QMetaObject.invokeMethod(card, "cancel")
+            settle(120)
         self.assertEqual(PROBLEMS, [])
 
     @staticmethod
@@ -132,132 +132,215 @@ Item {
         """Type `text` key by key, as a user would."""
         for char in text:
             QTest.keyClick(self.view, char)
-        settle()
+        settle(150)
 
-    def type(self, text: str, into: Any = None) -> None:
-        target = into or self.input
-        target.forceActiveFocus()
+    def focus(self) -> None:
+        self.input.forceActiveFocus()
         settle()
-        target.setProperty("text", text)
-        target.setProperty("cursorPosition", len(text))
+        self.assertTrue(self.input.property("activeFocus"))
+
+    def card(self) -> Any:
+        return self.field.property("card")
+
+    def in_card(self, name: str) -> Any:
+        # Held: dropping the card's wrapper first would strand the child's.
+        self.held = self.card()
+        self.assertIsNotNone(self.held, "the card is open")
+        return self.held.findChild(QtCore.QObject, name)
+
+    def editor(self) -> Any:
+        return self.in_card("cardEditor")
+
+    def card_assist(self) -> Any:
+        return self.in_card("cardAssist")
+
+    def edit_key(self, key: Any, modifier: Any = None) -> None:
+        QTest.keyClick(self.editor().window(), key,
+                       modifier or QtCore.Qt.KeyboardModifier.NoModifier)
+        settle(120)
+
+    def write(self, text: str) -> None:
+        """Start an expression in the field and type `text` in its card."""
+        self.focus()
+        self.keys("=")
+        editor = self.editor()
+        editor.setProperty("text", text)
+        editor.setProperty("cursorPosition", len(text))
         settle()
-        self.assertTrue(target.property("activeFocus"))
 
     def suggestions(self) -> list[str]:
-        found = self.assist.property("suggestions")
+        found = self.card_assist().property("suggestions")
         if hasattr(found, "toVariant"):
             found = found.toVariant()
         return [s["label"] for s in found]
 
-    def test_a_plain_value_has_no_help(self) -> None:
-        self.type("12")
-        self.assertFalse(self.assist.property("typing"))
+    def inline(self, text: str) -> None:
+        """`text` in the field itself, its card switched off."""
+        self.field.setProperty("cardOnEdit", False)
+        self.focus()
+        self.input.setProperty("text", text)
+        self.input.setProperty("cursorPosition", len(text))
+        settle()
 
-    def test_an_expression_lists_what_fits(self) -> None:
-        self.type("=Pa")
-        self.assertTrue(self.assist.property("typing"))
-        self.assertIn("Pad", self.suggestions())
-        self.assertIn("Params", self.suggestions())
-
-    def test_tab_puts_the_pick_in(self) -> None:
-        self.type("=Para")
-        self.key(QtCore.Qt.Key.Key_Tab)
-        self.assertEqual(self.field.property("text"), "=<<Params>>.")
-        self.assertEqual(self.suggestions(), ["Thickness"])
-
-    def test_arrows_pick_and_return_puts_it_in(self) -> None:
-        self.type("=Pad.Len")
-        self.key(QtCore.Qt.Key.Key_Down)
-        self.key(QtCore.Qt.Key.Key_Return)
-        self.assertEqual(self.field.property("text"), "=Pad.Length2")
-
-    def test_return_finishes_a_name_still_being_typed(self) -> None:
-        accepted: list[bool] = []
-        self.on(self.field, "accepted", lambda: accepted.append(True))
-        self.type("=Pad.Len")
-        self.key(QtCore.Qt.Key.Key_Return)
-        self.assertEqual(accepted, [])
-        self.assertEqual(self.field.property("text"), "=Pad.Length")
-
-    def test_return_in_a_valid_expression_goes_to_the_field(self) -> None:
-        accepted: list[bool] = []
-        self.on(self.field, "accepted", lambda: accepted.append(True))
-        self.type("=Params.Thickness * 2")
-        self.key(QtCore.Qt.Key.Key_Return)
-        self.assertEqual(accepted, [True])
-        self.assertEqual(self.field.property("text"),
-                         "=Params.Thickness * 2")
-        self.assertTrue(self.assist.property("hushed"))
-
-    def test_return_after_an_operator_goes_to_the_field(self) -> None:
-        accepted: list[bool] = []
-        self.on(self.field, "accepted", lambda: accepted.append(True))
-        self.type("=Params.Thickness * ")
-        self.assertIn("Pad", self.suggestions())
-        self.key(QtCore.Qt.Key.Key_Return)
-        self.assertEqual(accepted, [True])
-        self.assertEqual(self.field.property("text"), "=Params.Thickness * ")
-
-    def test_the_result_shows(self) -> None:
-        self.type("=Params.Thickness * 2")
-        result = self.assist.property("result")
-        if hasattr(result, "toVariant"):
-            result = result.toVariant()
-        self.assertEqual(result, {"ok": True, "text": "6.00 mm"})
-
-    def test_escape_hides_the_list_then_is_the_fields(self) -> None:
-        dismissed: list[bool] = []
-        self.on(self.field, "dismissed", lambda: dismissed.append(True))
-        self.type("=Pa")
-        self.key(QtCore.Qt.Key.Key_Escape)
-        self.assertEqual(dismissed, [])
-        self.key(QtCore.Qt.Key.Key_Escape)
-        self.assertEqual(dismissed, [True])
-
-    def test_no_owner_no_help(self) -> None:
-        other = self.root.findChild(QtCore.QObject, "g")
-        self.type("=Pa", into=self.part(other, "QQuickTextInput"))
-        assist = self.part(other, "ExpressionAssist")
-        self.assertFalse(assist.property("typing"))
-
-    def test_typing_equals_enters_expression_mode(self) -> None:
-        self.type("")
-        self.keys("=Pa")
-        self.assertTrue(self.field.property("expressing"))
-        self.assertEqual(self.input.property("text"), "Pa")
-        self.assertEqual(self.field.property("text"), "=Pa")
-        self.assertIn("Pad", self.suggestions())
+    def setUp(self) -> None:
+        self.view.requestActivate()
+        self.field.setProperty("cardOnEdit", True)
+        self.field.setProperty("cardDismissed", False)
+        self.field.setProperty("text", "")
+        self.root.findChild(QtCore.QObject, "g").setProperty("text", "")
+        settle()
 
     def fx(self) -> Any:
         return next(c for c in self.field.childItems()
                     if c.property("text") == "<i>f</i>x")
 
-    def test_fx_leaves_the_caret_after_the_equals(self) -> None:
+    # -- the field --
+
+    def test_a_plain_value_opens_no_card(self) -> None:
+        self.focus()
+        self.keys("12")
+        self.assertIsNone(self.card())
+
+    def test_equals_opens_the_card_and_the_field_lists_nothing(self) -> None:
+        self.focus()
+        self.keys("=")
+        self.assertTrue(self.field.property("expressing"))
+        self.assertEqual(self.editor().property("text"), "")
+        self.assertFalse(self.assist.property("holding"))
+        self.assertFalse(self.assist.property("listed"))
+
+    def test_fx_opens_the_card(self) -> None:
         self.field.setProperty("text", "12")
-        self.input.forceActiveFocus()
-        settle()
-        self.input.selectAll()
         fx = self.fx()
         centre = fx.mapToScene(QtCore.QPointF(fx.width() / 2,
                                               fx.height() / 2)).toPoint()
         QTest.mouseClick(self.view, QtCore.Qt.MouseButton.LeftButton,
                          QtCore.Qt.KeyboardModifier.NoModifier, centre)
-        settle(120)
+        settle(150)
         self.assertTrue(self.field.property("expressing"))
-        self.assertEqual(self.input.property("selectedText"), "")
-        self.keys("Pa")
-        self.assertEqual(self.field.property("text"), "=Pa")
+        self.assertEqual(self.editor().property("text"), "")
+
+    def test_no_owner_no_card(self) -> None:
+        other = self.root.findChild(QtCore.QObject, "g")
+        self.part(other, "QQuickTextInput").forceActiveFocus()
+        settle()
+        self.keys("=Pa")
+        self.assertIsNone(other.property("card"))
+        self.assertFalse(other.property("expressing"))
+        self.assertEqual(other.property("text"), "=Pa")
+
+    def test_shift_enter_opens_the_card_with_the_expression(self) -> None:
+        self.field.setProperty("text", "=Pad.Length")
+        self.focus()
+        self.assertIsNone(self.card(), "a value set is not an edit")
+        QTest.keyClick(self.view, QtCore.Qt.Key.Key_Return,
+                       QtCore.Qt.KeyboardModifier.ShiftModifier)
+        settle(150)
+        self.assertEqual(self.editor().property("text"), "Pad.Length")
+
+    # -- the card --
+
+    def test_an_expression_lists_what_fits(self) -> None:
+        self.write("Pa")
+        self.assertTrue(self.card_assist().property("typing"))
         self.assertIn("Pad", self.suggestions())
+        self.assertIn("Params", self.suggestions())
+
+    def test_tab_puts_the_pick_in(self) -> None:
+        self.write("Para")
+        self.edit_key(QtCore.Qt.Key.Key_Tab)
+        self.assertEqual(self.editor().property("text"), "<<Params>>.")
+        self.assertEqual(self.suggestions(), ["Thickness"])
+
+    def test_arrows_pick_and_return_puts_it_in(self) -> None:
+        self.write("Pad.Len")
+        self.edit_key(QtCore.Qt.Key.Key_Down)
+        self.edit_key(QtCore.Qt.Key.Key_Return)
+        self.assertEqual(self.editor().property("text"), "Pad.Length2")
+
+    def test_return_finishes_a_name_still_being_typed(self) -> None:
+        accepted: list[bool] = []
+        self.on(self.field, "accepted", lambda: accepted.append(True))
+        self.write("Pad.Len")
+        self.edit_key(QtCore.Qt.Key.Key_Return)
+        self.assertEqual(accepted, [])
+        self.assertEqual(self.editor().property("text"), "Pad.Length")
+
+    def test_return_in_a_valid_expression_applies_it(self) -> None:
+        accepted: list[bool] = []
+        self.on(self.field, "accepted", lambda: accepted.append(True))
+        self.write("Params.Thickness * 2")
+        self.edit_key(QtCore.Qt.Key.Key_Return)
+        self.assertIsNone(self.card())
+        self.assertEqual(accepted, [True])
+        self.assertEqual(self.field.property("text"),
+                         "=Params.Thickness * 2")
+
+    def test_return_after_an_operator_applies_it(self) -> None:
+        accepted: list[bool] = []
+        self.on(self.field, "accepted", lambda: accepted.append(True))
+        self.write("Params.Thickness * ")
+        self.assertIn("Pad", self.suggestions())
+        self.edit_key(QtCore.Qt.Key.Key_Return)
+        self.assertEqual(accepted, [True])
+        self.assertEqual(self.field.property("text"), "=Params.Thickness *")
+
+    def test_shift_enter_in_the_card_is_a_new_line(self) -> None:
+        accepted: list[bool] = []
+        self.on(self.field, "accepted", lambda: accepted.append(True))
+        self.write("Params.Thickness *\n2")
+        self.edit_key(QtCore.Qt.Key.Key_Return)
+        self.assertEqual(self.field.property("text"), "=Params.Thickness * 2")
+        self.assertEqual(accepted, [True])
+
+    def test_the_result_shows(self) -> None:
+        self.write("Params.Thickness * 2")
+        result = self.card_assist().property("result")
+        if hasattr(result, "toVariant"):
+            result = result.toVariant()
+        self.assertEqual(result, {"ok": True, "text": "6.00 mm"})
+
+    def test_escape_hides_the_list_then_cancels(self) -> None:
+        self.write("Pa")
+        self.edit_key(QtCore.Qt.Key.Key_Escape)
+        self.assertIsNotNone(self.card())
+        self.edit_key(QtCore.Qt.Key.Key_Escape)
+        self.assertIsNone(self.card())
+
+    def test_cancelled_the_field_edits_inline(self) -> None:
+        self.field.setProperty("text", "=Pad.Length")
+        self.focus()
+        QTest.keyClick(self.view, QtCore.Qt.Key.Key_Return,
+                       QtCore.Qt.KeyboardModifier.ShiftModifier)
+        settle(150)
+        self.edit_key(QtCore.Qt.Key.Key_Escape)     # the suggestions first
+        self.edit_key(QtCore.Qt.Key.Key_Escape)
+        self.assertIsNone(self.card())
+        self.view.requestActivate()     # offscreen, closing gives it no focus
+        settle()
+        self.input.setProperty("cursorPosition", len("Pad.Length"))
+        self.keys("2")
+        self.assertIsNone(self.card())
+        self.assertEqual(self.field.property("text"), "=Pad.Length2")
+
+    # -- expression mode, inline --
+
+    def test_typing_equals_enters_expression_mode(self) -> None:
+        self.inline("")
+        self.keys("=Pa")
+        self.assertTrue(self.field.property("expressing"))
+        self.assertEqual(self.input.property("text"), "Pa")
+        self.assertEqual(self.field.property("text"), "=Pa")
 
     def test_backspace_at_the_start_leaves_the_mode(self) -> None:
-        self.type("=12")
+        self.inline("=12")
         self.input.setProperty("cursorPosition", 0)
         self.key(QtCore.Qt.Key.Key_Backspace)
         self.assertFalse(self.field.property("expressing"))
         self.assertEqual(self.field.property("text"), "12")
 
     def test_typing_over_the_whole_expression_replaces_it(self) -> None:
-        self.type("=Params.Thickness * 2")
+        self.inline("=Params.Thickness * 2")
         self.input.selectAll()
         settle()
         self.assertTrue(self.field.property("wholeSelected"))
@@ -279,6 +362,18 @@ Item {
         self.assertFalse(other.property("expressing"))
         self.assertEqual(self.part(other, "QQuickTextInput")
                          .property("text"), "=Pa")
+
+
+class ReferenceTests(unittest.TestCase):
+
+    def test_dotted_references_are_found(self) -> None:
+        text = "Sheet.Width * 2 + <<My Params>>.Gap - sin(pi) + Doc#Pad.Length"
+        self.assertEqual([r[2] for r in ex.references(text)],
+                         ["Sheet.Width", "<<My Params>>.Gap",
+                          "Doc#Pad.Length"])
+
+    def test_numbers_and_functions_are_not(self) -> None:
+        self.assertEqual(ex.references("2.5 mm + sqrt(4) + pi"), [])
 
 
 if __name__ == "__main__":

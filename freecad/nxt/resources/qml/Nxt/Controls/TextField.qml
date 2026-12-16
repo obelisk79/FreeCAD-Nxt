@@ -9,7 +9,9 @@ import QtQuick
 // before `stepped`: one recompute, one undo step. With an `owner` it takes
 // "=" expressions, offered by an fx glyph; `bound` marks a value that one
 // sets. An expression is a mode: a fixed "=" chip leads, the input holds
-// only the expression, and `text` reads "=..." as before.
+// only the expression, and `text` reads "=..." as before. Starting one
+// ("=", fx), ⤢ or Shift+Enter edits it in an ExpressionCard, which has
+// the suggestions; the field shows none of its own.
 Item {
     id: field
 
@@ -19,6 +21,18 @@ Item {
     property string placeholder: ""
     //: Enables "=" expression help.
     property string owner: ""
+    //: What the field sets, heading its expression card.
+    property string title: ""
+    //: The owner's property the field sets: results show as it takes them.
+    property string path: ""
+    //: Starting or editing an expression opens its card.
+    property bool cardOnEdit: true
+    //: The open expression card, or null.
+    property Item card: null
+    //: Its card was cancelled: a long expression stays in the field
+    //: until the keyboard leaves.
+    property bool cardDismissed: false
+    readonly property bool overflowing: input.contentWidth > input.width
     //: A clear (x) button while there is text: for searches and filters.
     property bool clearable: false
     //: Shown after the text inside the field, not editable (a unit).
@@ -110,6 +124,31 @@ Item {
         field.syncOut();
     }
 
+    //: The expression, in its card; a value starts an empty one.
+    function openCard() {
+        if (!field.takesExpressions || field.card !== null)
+            return;
+        // The card has its own list: the field's goes before the keyboard
+        // leaves, or it would wait for it and then abandon the edit.
+        assist.hush();
+        if (!field.expressing)
+            field.enterExpression("");
+        var cursor = input.cursorPosition;
+        var opened = cardComponent.createObject(field, {field: field});
+        opened.finished.connect(function () {
+            field.card = null;
+            opened.destroy();
+        });
+        field.card = opened;
+        opened.open(input.text, cursor);
+    }
+
+    function openIfEditing() {
+        if (field.cardOnEdit && !field.cardDismissed && field.expressing
+                && input.activeFocus)
+            field.openCard();
+    }
+
     function caretToEnd() {
         input.deselect();
         input.cursorPosition = input.text.length;
@@ -145,7 +184,8 @@ Item {
     //: The keyboard left while expression suggestions were open: commit
     //: then, not as it left (it may have gone to the list).
     signal assistAbandoned()
-    readonly property alias assistHolding: assist.holding
+    //: The keyboard left for the suggestions or the card: not a leave.
+    readonly property bool assistHolding: assist.holding || field.card !== null
     readonly property alias assistReturning: assist.returning
     readonly property alias assistFragment: assist.fragment
     signal accepted()
@@ -311,37 +351,34 @@ Item {
                 var cursor = Math.max(0, cursorPosition - lead[0].length);
                 field.enterExpression(text.slice(lead[0].length));
                 cursorPosition = Math.min(cursor, text.length);
+                Qt.callLater(field.openIfEditing);
                 return;
             }
             field.syncOut();
+            if (field.expressing && field.card === null)
+                Qt.callLater(field.openIfEditing);
         }
 
-        // Assist asked in each key handler too: Qt runs those before
-        // Keys.onPressed, which would never see these keys.
         Keys.onPressed: function (event) {
-            if (assist.handleKey(event) || field.expressionKey(event))
+            if (field.expressionKey(event))
                 event.accepted = true;
         }
+        // Shift+Return: the expression in its card.
         Keys.onReturnPressed: function (event) {
-            if (!assist.handleKey(event)) field.accepted();
+            if ((event.modifiers & Qt.ShiftModifier) && field.takesExpressions)
+                field.openCard();
+            else
+                field.accepted();
         }
-        Keys.onEnterPressed: function (event) {
-            if (!assist.handleKey(event)) field.accepted();
-        }
-        Keys.onEscapePressed: function (event) {
-            if (!assist.handleKey(event)) field.dismissed();
-        }
+        Keys.onEnterPressed: field.accepted()
+        Keys.onEscapePressed: field.dismissed()
         Keys.onUpPressed: function (event) {
-            if (assist.handleKey(event))
-                return;
             if (field.stepping)
                 field.stepOnce(1, event.modifiers);
             else
                 field.upPressed();
         }
         Keys.onDownPressed: function (event) {
-            if (assist.handleKey(event))
-                return;
             if (field.stepping)
                 field.stepOnce(-1, event.modifiers);
             else
@@ -365,8 +402,11 @@ Item {
         id: assist
         input: input
         owner: field.owner
+        path: field.path
         split: true
         expressing: field.expressing
+        // The card lists suggestions; the field keeps only the result.
+        external: true
         onAbandoned: field.assistAbandoned()
     }
 
@@ -427,6 +467,7 @@ Item {
     readonly property real glyphSize: 14
     readonly property real trailing: 6
         + (clearButton.visible ? 14 : 0)
+        + (expandButton.visible ? field.glyphSize : 0)
         + (fxButton.visible ? field.glyphSize : 0)
         + (steppers.visible ? field.glyphSize : 0)
 
@@ -505,10 +546,38 @@ Item {
             // After the focus handlers' own selection (Qt.callLater).
             onTapped: {
                 input.forceActiveFocus();
-                if (!field.expressing)
-                    field.enterExpression("");
-                Qt.callLater(field.caretToEnd);
+                field.cardDismissed = false;
+                field.openCard();
             }
+        }
+    }
+
+    // The expression in a larger editor (ExpressionCard).
+    Text {
+        id: expandButton
+        visible: field.expressing && !field.readOnly && field.fxShown
+        width: field.glyphSize
+        anchors.right: fxButton.left
+        anchors.verticalCenter: parent.verticalCenter
+        horizontalAlignment: Text.AlignHCenter
+        text: "⤢"
+        font.pixelSize: theme.fontSmall
+        color: expandHover.hovered || field.overflowing ? theme.accent
+                                                        : theme.textDim
+        HoverHandler { id: expandHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: field.openCard() }
+    }
+
+    Component {
+        id: cardComponent
+        ExpressionCard {}
+    }
+
+    Connections {
+        target: input
+        function onActiveFocusChanged() {
+            if (!input.activeFocus && field.card === null)
+                field.cardDismissed = false;
         }
     }
 
