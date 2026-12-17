@@ -69,12 +69,24 @@ def _dot(a: Point, b: Point) -> float:
 AXES = {-1: ((0.0, 0.0), (1.0, 0.0)), -2: ((0.0, 0.0), (0.0, 1.0))}
 
 
+def _shape(sketch: Any, geo: int) -> Any:
+    """Geometry `geo` as constraints number it, or None.
+
+    External geometry counts down from -3; ExternalGeo lists it after
+    the two axes (-1, -2), so -3 is its third entry.
+    """
+    if geo >= 0:
+        shapes = sketch.Geometry
+        return shapes[geo] if geo < len(shapes) else None
+    external = sketch.ExternalGeo
+    index = -geo - 1
+    return external[index] if index < len(external) else None
+
+
 def _line_ends(sketch: Any, geo: int) -> tuple[Point, Point] | None:
     if geo in AXES:
         return AXES[geo]
-    if not 0 <= geo < len(sketch.Geometry):
-        return None
-    shape = sketch.Geometry[geo]
+    shape = _shape(sketch, geo)
     if type(shape).__name__ != "LineSegment":
         return None
     return ((shape.StartPoint.x, shape.StartPoint.y),
@@ -83,9 +95,7 @@ def _line_ends(sketch: Any, geo: int) -> tuple[Point, Point] | None:
 
 def _circle(sketch: Any, geo: int) -> tuple[Point, float, float] | None:
     """(centre, radius, default label angle) of a circle or an arc."""
-    if not 0 <= geo < len(sketch.Geometry):
-        return None
-    shape = sketch.Geometry[geo]
+    shape = _shape(sketch, geo)
     if not hasattr(shape, "Radius"):
         return None
     centre = getattr(shape, "Location", None) or shape.Center
@@ -100,16 +110,66 @@ def _distance_ends(sketch: Any, c: Any) -> tuple[Point, Point] | None:
         return (_point(sketch, c.First, c.FirstPos),
                 _point(sketch, c.Second, c.SecondPos))
     if c.Second != NO_GEOMETRY:
-        line = _line_ends(sketch, c.Second)
-        if line is None or c.FirstPos == NO_POINT:
-            return None
-        start = _point(sketch, c.First, c.FirstPos)
-        along = unit(line[1][0] - line[0][0], line[1][1] - line[0][1])
-        offset = _dot((start[0] - line[0][0], start[1] - line[0][1]), along)
-        return start, _add(line[0], along, offset)
+        return _to_curve(sketch, c)
     if c.FirstPos != NO_POINT:
         return (0.0, 0.0), _point(sketch, c.First, c.FirstPos)
     return _line_ends(sketch, c.First)
+
+
+#: Circles closer than this share a centre: no one way between them.
+CONCENTRIC = 1e-9
+
+
+def _foot(point: Point, line: tuple[Point, Point]) -> Point:
+    """The point of `line` (taken as endless) nearest `point`."""
+    start, end = line
+    along = unit(end[0] - start[0], end[1] - start[1])
+    offset = _dot((point[0] - start[0], point[1] - start[1]), along)
+    return _add(start, along, offset)
+
+
+def _rim(centre: Point, radius: float, towards: Point) -> Point:
+    """The point of a circle on its way to `towards`."""
+    way = unit(towards[0] - centre[0], towards[1] - centre[1])
+    return _add(centre, way, radius)
+
+
+def _to_curve(sketch: Any, c: Any) -> tuple[Point, Point] | None:
+    """A distance to a whole line or circle, nearest point to nearest.
+
+    A point to a line or circle, a line to a circle, or two circles:
+    the shortest way between them, as Sketcher draws it.
+    """
+    line, circle = _line_ends(sketch, c.Second), _circle(sketch, c.Second)
+    if c.FirstPos != NO_POINT:
+        start = _point(sketch, c.First, c.FirstPos)
+        if line is not None:
+            return start, _foot(start, line)
+        if circle is not None:
+            return start, _rim(circle[0], circle[1], start)
+        return None
+    first_line, first_circle = (_line_ends(sketch, c.First),
+                                _circle(sketch, c.First))
+    if first_circle is not None and circle is not None:
+        (c1, r1, _a1), (c2, r2, _a2) = first_circle, circle
+        apart = math.hypot(c2[0] - c1[0], c2[1] - c1[1])
+        if apart < CONCENTRIC:
+            return None
+        if apart >= r1 + r2:
+            return _rim(c1, r1, c2), _rim(c2, r2, c1)
+        # One inside the other: across the gap, on the inner one's side.
+        # Each end stays on its own circle: the first circle's is p1.
+        big, small = (c1, c2) if r1 >= r2 else (c2, c1)
+        way = (small[0] - big[0], small[1] - big[1])
+        return _rim(c1, r1, _add(c1, way)), _rim(c2, r2, _add(c2, way))
+    # Line and circle, either way round: Sketcher measures from the line
+    # (p1) to the circle (p2), and its label's side follows that order.
+    pairs = ((first_circle, line), (circle, first_line))
+    for round_one, straight in pairs:
+        if round_one is not None and straight is not None:
+            foot = _foot(round_one[0], straight)
+            return foot, _rim(round_one[0], round_one[1], foot)
+    return None
 
 
 def _distance(sketch: Any, c: Any, dim: Dimension) -> bool:
@@ -188,8 +248,7 @@ def _angle_frame(sketch: Any, c: Any) -> tuple[Point, float, float] | None:
         middle = ((line[0][0] + line[1][0]) / 2, (line[0][1] + line[1][1]) / 2)
         return middle, 0.0, math.atan2(line[1][1] - line[0][1],
                                        line[1][0] - line[0][0])
-    shape = sketch.Geometry[c.First] if 0 <= c.First < len(
-        sketch.Geometry) else None
+    shape = _shape(sketch, c.First)
     if shape is not None and type(shape).__name__ == "ArcOfCircle":
         centre = getattr(shape, "Location", None) or shape.Center
         return ((centre.x, centre.y), shape.FirstParameter,
@@ -282,7 +341,7 @@ def _angle_spans(sketch: Any, c: Any) -> tuple[Span, Span]:
         half = math.hypot(line[1][0] - line[0][0],
                           line[1][1] - line[0][1]) / 2
         return (0.0, 0.0), (-half, half)
-    shape = sketch.Geometry[c.First]
+    shape = _shape(sketch, c.First)
     return (shape.Radius, shape.Radius), (shape.Radius, shape.Radius)
 
 

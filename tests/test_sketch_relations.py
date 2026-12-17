@@ -61,6 +61,11 @@ class Sketch:
         self.Geometry = [LineSegment((0, 0), (10, 0)),
                          LineSegment((10, 0), (10, 10)),
                          Circle(10, 10, 2)]
+        #: The two axes, then an external line (-3, y = 5) and circle (-4).
+        self.ExternalGeo = [LineSegment((0, 0), (1, 0)),
+                            LineSegment((0, 0), (0, 1)),
+                            LineSegment((0, 5), (20, 5)),
+                            Circle(30, 0, 5)]
         self.Constraints = [Constraint("Horizontal", 0),
                             Constraint("Distance", 0),
                             Constraint("Coincident", 0, 1),
@@ -219,8 +224,49 @@ class DimensionTests(unittest.TestCase):
         constraint.Driving = False
         self.assertEqual(self.laid(constraint).text, "(10)")
 
+    def test_point_to_external_line_is_laid_out(self) -> None:
+        # The external line is numbered -3; it was looked up in Geometry
+        # and the dimension drew no lines (only its label, misplaced).
+        dim = self.laid(Constraint("Distance", 1, -3, value=5,
+                                   first_pos=1))
+        self.assertNotEqual(dim.lines, [])
+        ends = [point for line in dim.extensions for point in line]
+        self.assertTrue(any(abs(y - 5.0) < 1e-9 for _x, y in ends))
+
+    def measured(self, constraint: Constraint) -> list[tuple[float, float]]:
+        """Where the extension lines meet the geometry."""
+        dim = self.laid(constraint)
+        self.assertNotEqual(dim.lines, [])
+        return [line[0] for line in dim.extensions]
+
+    def test_point_to_external_circle_meets_its_rim(self) -> None:
+        # Point (10, 0) to the circle at (30, 0), r 5: rim at (25, 0).
+        ends = self.measured(Constraint("Distance", 1, -4, value=15,
+                                        first_pos=1))
+        self.assertTrue(any(abs(x - 25) < 1e-9 and abs(y) < 1e-9
+                            for x, y in ends))
+
+    def test_circle_to_circle_runs_rim_to_rim(self) -> None:
+        # Circle (10, 10) r 2 to circle (30, 0) r 5.
+        ends = self.measured(Constraint("Distance", 2, -4, value=1))
+        rims = [math.hypot(x - 10, y - 10) for x, y in ends] + [
+            math.hypot(x - 30, y) for x, y in ends]
+        self.assertTrue(any(abs(r - 2) < 1e-9 for r in rims))
+        self.assertTrue(any(abs(r - 5) < 1e-9 for r in rims))
+
+    def test_circle_to_external_line_runs_square_to_it(self) -> None:
+        # Circle (10, 10) r 2 to the line y = 5: rim (10, 8), foot (10, 5).
+        ends = self.measured(Constraint("Distance", 2, -3, value=3))
+        for x, _y in ends:
+            self.assertAlmostEqual(x, 10.0)
+        # Measured from the line to the circle, as Sketcher does: the
+        # other way round, its label moved opposite to the pointer.
+        self.assertAlmostEqual(ends[0][1], 5.0)
+        self.assertAlmostEqual(ends[1][1], 8.0)
+
     def test_unknown_layout_keeps_its_label(self) -> None:
-        dim = self.laid(Constraint("Distance", 2, 0, value=1))
+        # Two whole lines: no shortest way Sketcher would draw.
+        dim = self.laid(Constraint("Distance", 0, 1, value=1))
         self.assertEqual(dim.lines, [])
         self.assertIsNotNone(dim.label)
 
