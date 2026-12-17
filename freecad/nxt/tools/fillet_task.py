@@ -18,7 +18,7 @@ import FreeCADGui as Gui
 import Part
 
 from ..app.i18n import translate
-from ..core import units, view3d
+from ..core import events, units, view3d
 from ..core.qt import QtCore, QtWidgets
 from ..ui import quick_host
 from . import blend_fillet, expressions
@@ -410,6 +410,8 @@ class FilletTask:
         self._timer.setInterval(SETTLE_MS)
         self._timer.timeout.connect(self._recompute)
         self._release = MouseRelease(lambda: self._held(False))
+        self._release_watch = events.Watch(
+            self._release, (QtCore.QEvent.Type.MouseButtonRelease,))
         self.bridge = FilletBridge(self)
         from ..app import services
         from ..ui.theme import Theme
@@ -584,11 +586,10 @@ class FilletTask:
         if holding == bool(getattr(self.obj.Proxy, "dragging", False)):
             return
         self.obj.Proxy.dragging = holding
-        app: Any = QtWidgets.QApplication.instance()
         if holding:
-            app.installEventFilter(self._release)
+            self._release_watch.install()
             return
-        app.removeEventFilter(self._release)
+        self._release_watch.remove()
         self._timer.stop()
         self._recompute()
 
@@ -660,8 +661,7 @@ class FilletTask:
         self._show_preview(False)
 
     def _finish(self) -> None:
-        app: Any = QtWidgets.QApplication.instance()
-        app.removeEventFilter(self._release)
+        self._release_watch.remove()
         self._stop_view()
         with contextlib.suppress(Exception):
             Gui.Selection.removeObserver(self)

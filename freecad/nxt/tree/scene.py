@@ -6,6 +6,7 @@ No Qt imports, so it runs headlessly under `freecadcmd` and in tests.
 from __future__ import annotations
 
 import contextlib
+import copy
 import re
 import traceback
 import zlib
@@ -102,12 +103,37 @@ CONTAINMENT_PROPS = frozenset({
 })
 
 
+#: (TypeId, bases) -> whether that type derives from one of them. A
+#: C++ type's ancestry never changes, and a capture asks it of every
+#: object several times over: one dict lookup instead of a call per base.
+_DERIVED: dict[tuple[str, tuple[str, ...]], bool] = {}
+
+
+def forget_types() -> None:
+    """Drop what was learnt of types (`_DERIVED`, `_LINK_PROPERTIES`).
+
+    For stand-ins that give one TypeId different ancestors, as different
+    FreeCAD versions do; in one FreeCAD a type's never change.
+    """
+    _DERIVED.clear()
+    _LINK_PROPERTIES.clear()
+
+
 def _derived(obj: DocObject, bases: Iterable[str]) -> bool:
-    for base in bases:
-        with contextlib.suppress(Exception):
-            if obj.isDerivedFrom(base):
-                return True
-    return False
+    bases = tuple(bases)
+    type_id = getattr(obj, "TypeId", "")
+    key = (type_id, bases)
+    found = _DERIVED.get(key)
+    if found is None:
+        found = False
+        for base in bases:
+            with contextlib.suppress(Exception):
+                if obj.isDerivedFrom(base):
+                    found = True
+                    break
+        if type_id:
+            _DERIVED[key] = found
+    return found
 
 
 def _has_attacher(obj: DocObject) -> bool:
@@ -287,6 +313,32 @@ def feature_stack(body: DocObject) -> list[DocObject]:
     return before + after
 
 
+#: (TypeId, property names) -> the link properties among them, other than
+#: containment. A property's type is fixed by its object's type and name
+#: (dynamic properties change the names, so the key): asking it per
+#: property is most of a capture's link reading.
+_LINK_PROPERTIES: dict[tuple[str, tuple[str, ...]], tuple[str, ...]] = {}
+
+
+def _link_properties(holder: DocObject, properties: list[str]
+                     ) -> tuple[str, ...]:
+    key = (getattr(holder, "TypeId", ""), tuple(properties))
+    found = _LINK_PROPERTIES.get(key)
+    if found is None:
+        links = []
+        for prop in properties:
+            if prop in CONTAINMENT_PROPS:
+                continue
+            with contextlib.suppress(Exception):
+                if holder.getTypeIdOfProperty(prop).startswith(
+                        "App::PropertyLink"):
+                    links.append(prop)
+        found = tuple(links)
+        if key[0]:
+            _LINK_PROPERTIES[key] = found
+    return found
+
+
 def _link_table(holder: DocObject) -> LinkTable:
     """Non-containment links of `holder`, keyed by target name."""
     table: LinkTable = {}
@@ -295,13 +347,8 @@ def _link_table(holder: DocObject) -> LinkTable:
         home = getattr(holder, "Document", None)
     except Exception:
         return table
-    for prop in properties:
-        if prop in CONTAINMENT_PROPS:
-            continue
+    for prop in _link_properties(holder, properties):
         try:
-            if not holder.getTypeIdOfProperty(prop).startswith(
-                    "App::PropertyLink"):
-                continue
             value = getattr(holder, prop, None)
         except Exception:  # nosec B112  # an object FreeCAD can't describe
             continue
@@ -1215,6 +1262,59 @@ class Snapshot:
         if len(self.flatten(chosen)) > cap:
             return set()
         return chosen
+
+
+#: Node fields `Snapshot._describe` fills that decide where a row goes, or
+#: what other rows show of it (their reference chips carry its label and
+#: severity): a change to any needs the full build.
+PLACING = ("type_id", "is_profile", "is_lifted", "is_container",
+           "nests_operands", "is_binder", "is_coordinate_system",
+           "is_joint", "is_datum", "attachable", "label", "in_error",
+           "suppressed", "severity")
+#: The rest of what `_describe` fills: only the row itself draws them.
+DESCRIBED = ("visible", "icon_key", "touched", "frozen", "notes", "dof",
+             "constrained")
+
+
+def refreshed(previous: Snapshot, doc: DocObject,
+              changed: Iterable[str]) -> Snapshot | None:
+    """`previous` as it reads now, if no row could have moved; else None.
+
+    The objects in `changed` are described again and every object's
+    touched state is read again, into new nodes (the models diff against
+    the old ones). That covers a property edit and a recompute, which
+    reread no claims, links or order: a fraction of `capture`. Anything
+    that could place a row (a link, a group, a type, a label, an error,
+    a suppression) answers None, and the caller captures in full.
+    """
+    if doc is None or previous.doc_name != doc.Name:
+        return None
+    changed = set(changed)
+    snapshot = copy.copy(previous)
+    snapshot.nodes = {}
+    for name, old in previous.nodes.items():
+        node = snapshot.nodes[name] = copy.copy(old)
+        if node.is_virtual or node.via:
+            continue            # a panel group, or a row of a linked object
+        obj = doc.getObject(name)
+        if obj is None:
+            return None
+        if name in changed:
+            fresh = Node(name)
+            snapshot._describe(fresh, obj)
+            if any(getattr(fresh, key) != getattr(old, key)
+                   for key in PLACING):
+                return None
+            for key in DESCRIBED:
+                setattr(node, key, getattr(fresh, key))
+            continue
+        state = getattr(obj, "State", None) or ()   # a fresh list per read
+        if ("Invalid" in state or "Error" in state) != node.in_error:
+            return None
+        node.touched = "Touched" in state
+    if changed - set(snapshot.nodes):
+        return None             # a new object
+    return snapshot
 
 
 def capture(doc: DocObject = None, widen: bool = False,

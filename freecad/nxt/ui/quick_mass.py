@@ -109,10 +109,29 @@ def _volume_of(key: tuple[str, str], owner: Any) -> tuple[float, int]:
     known = _measured.get(key)
     if known is not None and known[0] == stamp:
         return known[1], known[2]
-    solids = shape.Solids
-    volume = sum(abs(solid.Volume) for solid in solids)
-    _measured[key] = (stamp, volume, len(solids))
-    return volume, len(solids)
+    volume, solids = solid_volume(shape)
+    _measured[key] = (stamp, volume, solids)
+    return volume, solids
+
+
+#: Shape types whose volume is their solids': a lone solid, or solids
+#: joined (a compound, as a Body's shape is).
+SOLID_TYPES = frozenset({"Solid", "CompSolid", "Compound"})
+
+
+def solid_volume(shape: Any) -> tuple[float, int]:
+    """The shape's volume in mm³ and whether it has solids (1) or not (0).
+
+    Read from the whole shape, never its sub-shapes: reading any of
+    those (Solids, childShapes) maps FreeCAD's element history onto each,
+    and a Body whose features were added before one recompute carries a
+    history that takes seconds and gigabytes per read. Volume reads none.
+    A compound counts as one solid, enough to tell "nothing to weigh".
+    """
+    if shape.ShapeType not in SOLID_TYPES:
+        return 0.0, 0
+    volume = abs(shape.Volume)
+    return (volume, 1) if volume > 0 else (0.0, 0)
 
 
 def selected_volume() -> tuple[float, int]:

@@ -17,6 +17,9 @@ from . import layout as inspector
 from . import templates as inspector_templates
 from . import variables
 
+#: An attachment's references: picked as its own editor picks them.
+SUPPORT = "AttachmentSupport"
+
 #: Selection and undo counts are polled; both are cheap to read.
 POLL_MS = 250
 
@@ -565,6 +568,10 @@ class InspectorBridge(QtCore.QObject):
         self.changed.emit()
 
     def _take_picks(self) -> None:
+        objects, prop = multi_transform.route(self._pick_for, self._picking)
+        if prop == SUPPORT and len(objects) == 1:
+            self._take_support(objects[0])
+            return
         try:
             picked = list(Gui.Selection.getSelectionEx())
         except Exception:
@@ -572,7 +579,6 @@ class InspectorBridge(QtCore.QObject):
         if not picked:
             return
         Gui.Selection.clearSelection()
-        objects, prop = multi_transform.route(self._pick_for, self._picking)
         mine = {o.Name for o in [*self._pick_for, *objects]}
         pairs = [(sel.Object, sub) for sel in picked
                  if sel.Object.Name not in mine
@@ -590,6 +596,42 @@ class InspectorBridge(QtCore.QObject):
             self._tell_task(objects, prop)
             if single:
                 self._end_pick()
+            self.refresh()
+
+    def _take_support(self, obj: Any) -> None:
+        """Picks for an attachment, as its own editor takes them.
+
+        Kept from the object's container down, so the placements of the
+        containers between count; a way that has all it takes (Plane
+        face: one face) moves to the new pick instead of adding it.
+        """
+        from ..tools import attach_task
+        try:
+            picked = list(Gui.Selection.getSelectionEx("", 0))
+        except Exception:
+            return
+        if not picked:
+            return
+        Gui.Selection.clearSelection()
+        pairs = [ref for sel in picked
+                 for sub in (list(sel.SubElementNames) or [""])
+                 for ref in [attach_task.reference(
+                     obj.Document, sel.ObjectName, sub, obj)]
+                 if ref is not None]
+        if not pairs:
+            return
+        held = len(inspector.link_items(getattr(obj, SUPPORT)))
+        most = attach_task.most_references(attach_task.engine_of(obj),
+                                           str(obj.MapMode))
+        if 0 < most <= held:
+            replaced = inspector.link_items(getattr(obj, SUPPORT))[:-1]
+            pairs = replaced + pairs[-1:]
+            single = True
+        else:
+            single = False
+        if inspector.edit_links([obj], SUPPORT, add=pairs,
+                                in_task=self._task, single=single):
+            self._tell_task([obj], SUPPORT)
             self.refresh()
 
     def _tell_task(self, objects: list[Any], prop: str) -> None:

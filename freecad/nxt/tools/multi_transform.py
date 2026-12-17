@@ -84,7 +84,7 @@ def kind_name(type_id: str) -> str:
 
 
 def _prefixed(entry: dict[str, Any], step: str) -> dict[str, Any]:
-    out = dict(entry, name=step + STEP + str(entry["name"]))
+    out: dict[str, Any] = dict(entry, name=step + STEP + str(entry["name"]))
     for key in ("lead", "trail"):
         if isinstance(out.get(key), dict):
             out[key] = _prefixed(out[key], step)

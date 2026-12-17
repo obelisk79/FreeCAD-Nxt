@@ -108,18 +108,21 @@ def make_attachable(obj: Any) -> bool:
 
 def reference(doc: Any, name: str, sub: str,
               own: Any) -> tuple[Any, str] | None:
-    """A pick as an attachment reference: (object, element) or None.
+    """A pick as an attachment reference: (object, subname) or None.
 
-    A pick inside a Body or Part names its container first; the element
-    belongs to the feature under it. Datums are referenced whole.
+    As FreeCAD's own editor keeps it: from the container `own` is in, so
+    the placements of the containers between count (a sketch at the top
+    of the document, on a face in a Body in a Part, names the Part and
+    "Body.Fillet.Face3"). Datums are referenced whole.
     """
     top = doc.getObject(name)
     if top is None:
         return None
-    target, element = top, ""
+    target, element, path = top, "", [top]
     if sub:
         try:
             target, _mapped, element = top.resolveSubElement(sub)
+            path = list(top.getSubObjectList(sub)) or [top]
         except Exception:  # noqa: BLE001 - a pick on something gone
             return None
         element = (element or "").lstrip("?")
@@ -127,7 +130,34 @@ def reference(doc: Any, name: str, sub: str,
         return None
     if any(target.isDerivedFrom(kind) for kind in DATUMS):
         element = ""
-    return target, element
+    start = _below_container_of(own, path)
+    between = [str(o.Name) for o in path[start + 1:]]
+    subname = ".".join(between + [element]) if element \
+        else "".join(n + "." for n in between)
+    return path[start], subname
+
+
+def _below_container_of(own: Any, path: list[Any]) -> int:
+    """Where `path` leaves the container `own` is in; 0 if it never enters.
+
+    The reference starts there: placements above it are `own`'s too.
+    """
+    group = own.getParentGeoFeatureGroup() if own is not None else None
+    for index, item in enumerate(path[:-1]):
+        if item is group:
+            return index + 1
+    return 0
+
+
+def most_references(engine: Any, mode: str) -> int:
+    """The most references `mode` takes; 0 if FreeCAD doesn't say."""
+    if mode == DETACHED:
+        return 0
+    try:
+        combinations = engine.getModeInfo(mode)["ReferenceCombinations"]
+    except Exception:  # noqa: BLE001 - a mode this engine lacks
+        return 0
+    return max((len(c) for c in combinations), default=0)
 
 
 def _quantity(value: float, unit: str) -> str:
@@ -188,11 +218,20 @@ class Attachment:
         references = list(self.engine.References)
         if picked in references:
             return
-        self.engine.References = references + [picked]
-        self._apply(suggest=True)
-        # As FreeCAD's editor: on to the next while more would fit.
-        self.picking = bool(self.suggestion.get("nextRefTypeHint")) \
-            and len(references) + 1 < MOST_REFERENCES
+        # A way that has all it takes (Plane face: one face) moves to the
+        # new pick: its last reference is replaced, and picking goes on.
+        full = 0 < most_references(self.engine, self.engine.Mode) \
+            <= len(references) and not self.wanted
+        if full:
+            self.engine.References = references[:-1] + [picked]
+            self._apply()
+            self.picking = True
+        else:
+            self.engine.References = references + [picked]
+            self._apply(suggest=True)
+            # As FreeCAD's editor: on to the next while more would fit.
+            self.picking = bool(self.suggestion.get("nextRefTypeHint")) \
+                and len(references) + 1 < MOST_REFERENCES
         self.bridge.changed.emit()
 
     def stop_picking(self) -> None:

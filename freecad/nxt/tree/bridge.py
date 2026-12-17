@@ -77,6 +77,10 @@ class TreeBridge(QtCore.QObject):
         self._snapshot = scene.Snapshot()
         self._dirty = False
         self._icons_dirty = False
+        #: Objects changed since the last rebuild in ways no row moves
+        #: for (scene.refreshed); None when one might have: then the
+        #: snapshot is captured in full.
+        self._changed: set[str] | None = None
         self._pushing_selection = False
         self._related = False       # rows are lit up for the selection
         # Tip bars are addressed by row, so any relayout invalidates them.
@@ -303,13 +307,21 @@ class TreeBridge(QtCore.QObject):
 
     # -- rebuild --
 
-    def invalidate(self, icons: bool = False) -> None:
+    def invalidate(self, icons: bool = False,
+                   changed: Iterable[str] | None = None) -> None:
         """Mark the snapshot stale; coalesces bursts into one rebuild.
 
+        `changed`: the only objects changed, and in ways no row moves for
+        (a property edit, a recompute: none). Left out, anything may have
+        changed and the snapshot is captured in full.
         During a tip drag the rebuild waits for the drag to end
         (see `Rollback._apply_tip`).
         """
         self._icons_dirty = self._icons_dirty or icons
+        if changed is None:
+            self._changed = None
+        elif self._changed is not None:
+            self._changed.update(changed)
         self._dirty = True
         if self._rollback.drag is None:
             self._rebuild_timer.start()
@@ -319,14 +331,27 @@ class TreeBridge(QtCore.QObject):
         # then reads half-done state. slotRecomputedDocument asks again.
         if not self._dirty or fc.recomputing():
             return
-        self.rebuild()
+        if self._changed is None:
+            self.rebuild()
+        else:
+            self.rebuild(changed=self._changed)
 
-    def rebuild(self) -> None:
+    def rebuild(self, changed: set[str] | None = None) -> None:
+        """Capture the document again, or refresh the last capture.
+
+        Refreshed (scene.refreshed) when `changed` names all that changed
+        and no row can have moved; captured in full otherwise.
+        """
         bump = self._icons_dirty
         self._dirty = False
         self._icons_dirty = False
+        self._changed = set()
         previous = self._snapshot.doc_name if self._snapshot else ""
-        self._snapshot = scene.capture(
+        snapshot = None
+        if changed is not None and self._snapshot is not None:
+            snapshot = scene.refreshed(self._snapshot, App.ActiveDocument,
+                                       changed)
+        self._snapshot = snapshot or scene.capture(
             widen=self._widen, part_layout=settings.get("PartLayout"))
         self._rollback.restore_model_tips()
         self._tree.set_snapshot(self._snapshot, bump_icons=bump)

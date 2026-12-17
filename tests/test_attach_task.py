@@ -38,6 +38,9 @@ from freecad.nxt.tools import attach_task  # noqa: E402
 app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
 FRIENDLY = {"FlatFace": "Plane face", "ObjectXY": "Object's XY",
             "TwoPointLine": "Line through two points"}
+#: How many references each mode takes, as FreeCAD's getModeInfo says.
+TAKES = {"FlatFace": [["Face"]], "ObjectXY": [["Any"]],
+         "TangentPlane": [["Face", "Vertex"]]}
 
 
 class Engine:
@@ -71,8 +74,9 @@ class Engine:
                 "references_Types": ["Plane"],
                 "nextRefTypeHint": []}
 
-    def getModeInfo(self, mode: str) -> dict[str, str]:  # noqa: N802
-        return {"UserFriendlyName": FRIENDLY.get(mode, mode)}
+    def getModeInfo(self, mode: str) -> dict[str, Any]:  # noqa: N802
+        return {"UserFriendlyName": FRIENDLY.get(mode, mode),
+                "ReferenceCombinations": TAKES.get(mode, [])}
 
 
 class Thing:
@@ -154,6 +158,21 @@ class EmbeddedTests(unittest.TestCase):
         self.attachment.choose_mode("ObjectXY")
         self.assertEqual(self.obj.MapMode, "ObjectXY")
         self.assertEqual(self.modes().currentRow(), 2)
+
+    def test_another_face_moves_a_plane_face_to_it(self) -> None:
+        self.attachment.add(self.face)
+        other = (Thing("Pocket"), "Face2")
+        self.attachment.add(other)
+        self.assertEqual(self.obj.refs, [other])
+        self.assertEqual(self.obj.MapMode, "FlatFace")
+        self.assertTrue(self.attachment.picking)
+
+    def test_a_way_still_wanting_picks_takes_another(self) -> None:
+        self.attachment.add(self.face)
+        self.attachment.choose_mode("TangentPlane")
+        point = (Thing("Point"), "Vertex1")
+        self.attachment.add(point)
+        self.assertEqual(self.obj.refs, [self.face, point])
 
     def test_a_way_needing_more_picks_waits_for_them(self) -> None:
         self.attachment.add(self.face)
@@ -366,6 +385,63 @@ class BinderTests(unittest.TestCase):
     def test_other_objects_are_not(self) -> None:
         box = Thing("Box", attachable=False, types_=("Part::Feature",))
         self.assertFalse(attach_task.make_attachable(box))
+
+
+class Node:
+    """An object in a container tree, picked through its top object."""
+
+    def __init__(self, name: str, group: Any = None,
+                 types_: tuple[str, ...] = ()) -> None:
+        self.Name = name
+        self.group = group
+        self._types = types_
+
+    def getParentGeoFeatureGroup(self) -> Any:  # noqa: N802
+        return self.group
+
+    def isDerivedFrom(self, kind: str) -> bool:  # noqa: N802
+        return kind in self._types
+
+
+class ReferenceTests(unittest.TestCase):
+    """A pick is kept from the picking object's own container down."""
+
+    def setUp(self) -> None:
+        self.part = Node("Part")
+        self.body = Node("Body", self.part)
+        self.fillet = Node("Fillet", self.body)
+        self.plane = Node("DatumPlane", self.body,
+                          ("PartDesign::Plane",))
+        chain = {"Body.Fillet.Face3": [self.part, self.body, self.fillet],
+                 "Body.DatumPlane.": [self.part, self.body, self.plane]}
+        leaf = {"Body.Fillet.Face3": (self.fillet, "Face3"),
+                "Body.DatumPlane.": (self.plane, "")}
+        self.part.getSubObjectList = chain.get
+        self.part.resolveSubElement = lambda sub: (
+            leaf[sub][0], "", leaf[sub][1])
+        self.doc = types.SimpleNamespace(getObject={"Part": self.part}.get)
+
+    def pick(self, own: Any, sub: str = "Body.Fillet.Face3") -> Any:
+        return attach_task.reference(self.doc, "Part", sub, own)
+
+    def test_outside_every_container_the_whole_path(self) -> None:
+        self.assertEqual(self.pick(Node("Sketch")),
+                         (self.part, "Body.Fillet.Face3"))
+
+    def test_in_the_body_the_feature_itself(self) -> None:
+        self.assertEqual(self.pick(Node("Sketch", self.body)),
+                         (self.fillet, "Face3"))
+
+    def test_in_the_part_from_the_body(self) -> None:
+        self.assertEqual(self.pick(Node("Sketch", self.part)),
+                         (self.body, "Fillet.Face3"))
+
+    def test_a_datum_whole_along_its_path(self) -> None:
+        self.assertEqual(self.pick(Node("Sketch"), "Body.DatumPlane."),
+                         (self.part, "Body.DatumPlane."))
+
+    def test_the_object_itself_is_no_reference(self) -> None:
+        self.assertIsNone(self.pick(self.fillet))
 
 
 if __name__ == "__main__":

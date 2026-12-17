@@ -17,7 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..app.i18n import translate
-from ..core import settings
+from ..core import events, settings
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..tools import expressions
 from ..ui.glyphs import pin_icon
@@ -195,6 +195,10 @@ class PropertyInspector(QtWidgets.QFrame):
     def __init__(self, main_window: QtWidgets.QMainWindow) -> None:
         super().__init__(main_window)
         self.setObjectName("NxtPropertyInspector")
+        #: While open: presses elsewhere close it, the panel's mouse
+        #: over it is taken, and the window's resizes keep it inside.
+        self._watch = events.Watch(self, (QtCore.QEvent.Type.Resize,)
+                                   + _MOUSE)
         # Without SubWindow, QSizeGrip resizes FreeCAD's main window.
         self.setWindowFlag(QtCore.Qt.WindowType.SubWindow)
         # Not a native window: that fights FreeCAD's overlay manager.
@@ -457,7 +461,7 @@ class PropertyInspector(QtWidgets.QFrame):
             self._follow_task()
             return
         self._place(left, top)
-        _app().installEventFilter(self)
+        self._watch.install()
         self.show()
         self.raise_()
 
@@ -465,7 +469,7 @@ class PropertyInspector(QtWidgets.QFrame):
         if self._save_timer.isActive():
             self._save_timer.stop()
             self._save_geometry()
-        _app().removeEventFilter(self)
+        self._watch.remove()
         self._title_timer.stop()
         self._let_go()
         if self._inspector_bridge is not None:

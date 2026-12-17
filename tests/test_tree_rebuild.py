@@ -36,10 +36,17 @@ class RebuildTests(unittest.TestCase):
         self.rebuilds = 0
         self.bridge = bridge_mod.TreeBridge.__new__(bridge_mod.TreeBridge)
         self.bridge._dirty = True
+        self.bridge._changed = None
+        self.bridge._icons_dirty = False
+        self.bridge._rollback = types.SimpleNamespace(drag=None)
+        self.bridge._rebuild_timer = types.SimpleNamespace(
+            start=lambda: None)
+        self.changed: list[set[str] | None] = []
         self.bridge.rebuild = self.count  # type: ignore[method-assign]
 
-    def count(self) -> None:
+    def count(self, changed: set[str] | None = None) -> None:
         self.rebuilds += 1
+        self.changed.append(changed)
 
     def test_rebuilds_when_dirty(self) -> None:
         self.bridge._rebuild_if_dirty()
@@ -55,6 +62,30 @@ class RebuildTests(unittest.TestCase):
         self.bridge._dirty = False
         self.bridge._rebuild_if_dirty()
         self.assertEqual(self.rebuilds, 0)
+
+
+class ChangedTests(unittest.TestCase):
+    """What changed decides between a refresh and a full capture."""
+
+    count = RebuildTests.count
+
+    def setUp(self) -> None:
+        RebuildTests.setUp(self)  # type: ignore[arg-type]
+        self.bridge._dirty = False
+        self.bridge._changed = set()
+
+    def test_property_edits_gather_into_one_refresh(self) -> None:
+        self.bridge.invalidate(changed=("Pad",))
+        self.bridge.invalidate(changed=("Sketch",))
+        self.bridge._rebuild_if_dirty()
+        self.assertEqual(self.changed, [{"Pad", "Sketch"}])
+
+    def test_any_structural_change_captures_in_full(self) -> None:
+        self.bridge.invalidate(changed=("Pad",))
+        self.bridge.invalidate()
+        self.bridge.invalidate(changed=("Sketch",))
+        self.bridge._rebuild_if_dirty()
+        self.assertEqual(self.changed, [None])
 
 
 if __name__ == "__main__":
