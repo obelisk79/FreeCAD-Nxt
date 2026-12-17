@@ -70,7 +70,7 @@ def apply(keys: set[str] | frozenset[str]) -> None:
             bridge = panel.bridge()
             if bridge is not None:
                 bridge.refresh_related()
-        if "DetailAutoShow" in keys:
+        if keys & {"DetailAutoShow", "InspectorInTasks"}:
             bridge = panel.bridge()
             if bridge is not None:
                 bridge.refresh_auto_detail()
@@ -83,6 +83,11 @@ def apply(keys: set[str] | frozenset[str]) -> None:
     if "InspectorDocked" in keys:
         from ..inspector import host
         host.follow_dock_setting()
+    if "InspectorInTasks" in keys:
+        from ..app import services
+        live = services.instance()
+        if live is not None:
+            live.tasks_inspector_changed()
     if "QuickMass" in keys:
         from ..app import services
         live = services.instance()
@@ -243,6 +248,14 @@ class NxtPreferencesPage:
         self._auto_detail = QtWidgets.QCheckBox(translate(
             "Nxt", "Show a row's details when it is clicked"), tree)
         layout.addRow(self._auto_detail)
+        self._in_tasks = QtWidgets.QCheckBox(translate(
+            "Nxt", "Show properties in the Tasks panel (experimental)"),
+            tree)
+        self._in_tasks.setToolTip(translate(
+            "Nxt", "The selection's properties sit under the workbench's "
+                   "boxes in the Tasks panel, in place of the floating "
+                   "inspector and the row details shown on a click."))
+        layout.addRow(self._in_tasks)
         outer.addWidget(tree)
 
         panel = QtWidgets.QGroupBox(translate("Nxt", "Panel"), self.form)
@@ -370,6 +383,7 @@ class NxtPreferencesPage:
         self._related.setChecked(bool(settings.get("HighlightRelated")))
         self._detail_strip.setChecked(bool(settings.get("DetailStrip")))
         self._auto_detail.setChecked(bool(settings.get("DetailAutoShow")))
+        self._in_tasks.setChecked(bool(settings.get("InspectorInTasks")))
         self._lines.setChecked(bool(settings.get("TreeLines")))
         self._visible.setChecked(bool(settings.get("Visible")))
         self._percent.setValue(int(settings.get("HeaderMaxPercent")))
@@ -403,6 +417,7 @@ class NxtPreferencesPage:
         settings.put("HighlightRelated", self._related.isChecked())
         settings.put("DetailStrip", self._detail_strip.isChecked())
         settings.put("DetailAutoShow", self._auto_detail.isChecked())
+        settings.put("InspectorInTasks", self._in_tasks.isChecked())
         settings.put("TreeLines", self._lines.isChecked())
         settings.put("Visible", self._visible.isChecked())
         settings.put("HeaderMaxPercent", self._percent.value())
@@ -423,8 +438,9 @@ class NxtPreferencesPage:
             "rotation": self._rotation.value(),
         })
         try:
-            apply(set(QUICK) | _VIEW | {menu_button.SETTING,
-                                        "InspectorDocked"})
+            apply(set(QUICK) | _VIEW
+                  | {menu_button.SETTING, "InspectorDocked",
+                     "InspectorInTasks"})
         except Exception as exc:
             App.Console.PrintError("Nxt: could not apply preferences: %s\n"
                                    % exc)
@@ -450,6 +466,8 @@ class NxtPreferencesPage:
             bool(settings.DEFAULTS["DetailStrip"]))
         self._auto_detail.setChecked(
             bool(settings.DEFAULTS["DetailAutoShow"]))
+        self._in_tasks.setChecked(
+            bool(settings.DEFAULTS["InspectorInTasks"]))
         self._lines.setChecked(bool(settings.DEFAULTS["TreeLines"]))
         self._visible.setChecked(bool(settings.DEFAULTS["Visible"]))
         self._percent.setValue(int(settings.DEFAULTS["HeaderMaxPercent"]))

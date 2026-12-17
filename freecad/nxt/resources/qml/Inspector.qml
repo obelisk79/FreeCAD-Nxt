@@ -11,6 +11,9 @@ Rectangle {
 
     //: Inside a task dialog: no filter or tabs, no background of its own.
     property bool bare: false
+    //: The selection's name above the filter, where no frame shows it.
+    property bool titled: false
+    readonly property bool showTitle: titled && !bare
     //: The cards, whose height the task dialog sizes itself to.
     readonly property alias cards: groups
     //: Room the warning above the cards takes.
@@ -24,14 +27,60 @@ Rectangle {
     //: for, or while filtering.
     property bool restOpened: false
     readonly property bool restShown: restOpened || filter.text.length > 0
-    //: Names on the left, editors beside them, alike down every card.
-    readonly property real labelWidth: Math.min(96, Math.round(width * 0.28))
+    //: Names on the left, editors beside them, alike down every card:
+    //: as wide as the longest name shown, within [64, 42% of the panel].
+    readonly property real labelWidth: Math.max(64, Math.min(
+        Math.round(width * 0.42), root.widestLabel + 10))
+    readonly property real widestLabel: {
+        var widest = 0;
+        var cards = inspector.groups || [];
+        for (var i = 0; i < cards.length; ++i) {
+            var lists = [cards[i].items || [], cards[i].after || []];
+            var columns = cards[i].columns || [];
+            for (var c = 0; c < columns.length; ++c)
+                lists.push(columns[c].items || []);
+            for (var l = 0; l < lists.length; ++l)
+                for (var j = 0; j < lists[l].length; ++j)
+                    widest = Math.max(widest, labelMetrics.advanceWidth(
+                                          lists[l][j].label || ""));
+        }
+        return Math.ceil(widest);
+    }
 
+    FontMetrics {
+        id: labelMetrics
+        font.pixelSize: theme.fontSmall
+    }
+
+
+    Item {
+        id: heading
+        x: root.pad
+        y: root.pad
+        width: root.width - 2 * root.pad
+        visible: root.showTitle
+        height: root.showTitle ? name.implicitHeight : 0
+
+        Text {
+            id: name
+            width: parent.width
+            text: inspector.title
+            elide: Text.ElideRight
+            font.pixelSize: theme.fontRow
+            font.bold: true
+            color: theme.text
+        }
+        HoverHandler { id: headingHover }
+        NxtToolTip {
+            shown: headingHover.hovered && name.truncated
+            text: name.text
+        }
+    }
 
     Row {
         id: top
         x: root.pad
-        y: root.pad
+        y: root.pad + (root.showTitle ? heading.height + root.gap / 2 : 0)
         width: root.width - 2 * root.pad
         spacing: root.gap
         height: root.bare ? 0 : theme.fieldHeight
