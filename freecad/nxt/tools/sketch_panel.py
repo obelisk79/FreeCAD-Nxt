@@ -20,7 +20,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..app.i18n import translate
-from ..core import log, settings, widgets
+from ..core import events, log, settings, widgets
 from ..core.qt import QtCore, QtWidgets
 from ..core.transaction import transaction
 from ..core.view3d import active_viewport
@@ -600,6 +600,8 @@ class _ClickAway(QtCore.QObject):
         self._view = view
         self._root = view.rootObject()
         self._watching = False
+        self._watch = events.Watch(self, (QtCore.QEvent.Type.KeyPress,
+                                          QtCore.QEvent.Type.MouseButtonPress))
         if self._root is not None:
             self._root.openChanged.connect(self._follow)
 
@@ -607,10 +609,7 @@ class _ClickAway(QtCore.QObject):
         on = bool(self._root.property("open"))
         if on == self._watching:
             return
-        app = QtWidgets.QApplication.instance()
-        if app is None:
-            return
-        (app.installEventFilter if on else app.removeEventFilter)(self)
+        (self._watch.install if on else self._watch.remove)()
         self._watching = on
 
     def _close(self) -> None:

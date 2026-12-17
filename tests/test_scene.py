@@ -37,6 +37,9 @@ class FakeViewObject(object):
 
 class FakeObject(object):
     def __init__(self, name, type_id, bases=()):
+        # These fakes give one TypeId different bases (FreeCAD 1.x and
+        # 26 differ); a real session's types never change.
+        scene.forget_types()
         self.Name = name
         self.Label = name
         self.TypeId = type_id
@@ -1544,6 +1547,62 @@ class LinkedTests(unittest.TestCase):
         clamp.link("BaseFeature", self.ext.getObject("Fillet"))
         snap = scene.Snapshot(self.doc)
         self.assertNotIn("Fillet", [r[0] for r in snap.nodes["Body001"].refs])
+
+
+class RefreshTests(unittest.TestCase):
+    """A property edit or a recompute refreshes the snapshot.
+
+    A structural change asks for the full capture (None).
+    """
+
+    def setUp(self):
+        self.body, self.pad, self.sk = body("Body"), feature("Pad"), \
+            sketch("Sketch")
+        self.body.claims(self.pad)
+        self.body.Group = [self.sk, self.pad]
+        self.pad.link("Profile", self.sk)
+        self.doc = FakeDocument("Doc", [self.body, self.sk, self.pad])
+        self.snap = scene.Snapshot(self.doc)
+
+    def test_hidden_object_refreshes_its_row_only(self):
+        self.pad.ViewObject.Visibility = False
+        fresh = scene.refreshed(self.snap, self.doc, ["Pad"])
+        self.assertIsNotNone(fresh)
+        self.assertFalse(fresh.nodes["Pad"].visible)
+        self.assertTrue(self.snap.nodes["Pad"].visible)   # old kept
+
+    def test_nodes_are_new_so_the_models_see_the_change(self):
+        fresh = scene.refreshed(self.snap, self.doc, [])
+        for name, node in fresh.nodes.items():
+            self.assertIsNot(node, self.snap.nodes[name])
+
+    def test_recompute_rereads_touched(self):
+        self.sk.State = ["Touched"]
+        fresh = scene.refreshed(self.snap, self.doc, [])
+        self.assertTrue(fresh.nodes["Sketch"].touched)
+
+    def test_rows_and_order_are_kept(self):
+        fresh = scene.refreshed(self.snap, self.doc, ["Pad"])
+        self.assertEqual(fresh.flatten(set(fresh.nodes)),
+                         self.snap.flatten(set(self.snap.nodes)))
+
+    def test_new_error_needs_a_full_capture(self):
+        self.pad.State = ["Invalid"]
+        self.assertIsNone(scene.refreshed(self.snap, self.doc, []))
+        self.assertIsNone(scene.refreshed(self.snap, self.doc, ["Pad"]))
+
+    def test_relabel_needs_a_full_capture(self):
+        self.sk.Label = "Profile"     # the Pad's reference chip shows it
+        self.assertIsNone(scene.refreshed(self.snap, self.doc, ["Sketch"]))
+
+    def test_unknown_or_deleted_object_needs_a_full_capture(self):
+        self.assertIsNone(scene.refreshed(self.snap, self.doc, ["New"]))
+        self.doc.Objects.remove(self.pad)
+        self.assertIsNone(scene.refreshed(self.snap, self.doc, []))
+
+    def test_other_document_needs_a_full_capture(self):
+        other = FakeDocument("Other", list(self.doc.Objects))
+        self.assertIsNone(scene.refreshed(self.snap, other, []))
 
 
 if __name__ == "__main__":

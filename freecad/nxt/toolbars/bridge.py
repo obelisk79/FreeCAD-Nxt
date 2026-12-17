@@ -19,7 +19,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..app.i18n import translate
-from ..core import fc, log, settings
+from ..core import events, fc, log, settings
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..core.widgets import alive
 from ..tools import outside_binder
@@ -105,12 +105,12 @@ def menus_opened_at(at: QtCore.QPoint) -> Iterator[None]:
     if app is None:
         yield
         return
-    placer = _MenuPlacer(at)
-    app.installEventFilter(placer)
+    watch = events.Watch(_MenuPlacer(at), (QtCore.QEvent.Type.Show,))
+    watch.install()
     try:
         yield
     finally:
-        app.removeEventFilter(placer)
+        watch.remove()
 
 
 class ToolStripBridge(QtCore.QObject):

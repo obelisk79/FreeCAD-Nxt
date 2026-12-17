@@ -14,12 +14,31 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..core import fc, log
+from . import scene
 
 #: Undrawn properties; skipping them avoids rebuilds during drags.
 _IGNORED_PROPERTIES: frozenset[str] = frozenset({
     "Placement", "Shape", "_Body", "AttachmentOffset",
     "ExpressionEngine", "Proxy",
 })
+
+
+#: Properties that place rows (containment, a Body's stack), beside any
+#: link property: a change to one captures the snapshot in full. Not
+#: _GroupTouched: a group raises it whenever a member is touched, so it
+#: would turn every edit inside a Part into a full capture.
+_PLACING_PROPERTIES: frozenset[str] = (
+    scene.CONTAINMENT_PROPS - {"_GroupTouched"}) | {"Label", "Suppressed"}
+
+
+def _places_rows(obj: Any, prop: str) -> bool:
+    """Whether a change to `prop` could move, add or re-reference rows."""
+    if prop in _PLACING_PROPERTIES:
+        return True
+    try:
+        return "Link" in str(obj.getTypeIdOfProperty(prop))
+    except Exception:  # noqa: BLE001 - an object mid-deletion
+        return True
 
 
 class _AppObserver(object):
@@ -40,13 +59,18 @@ class _AppObserver(object):
     def slotChangedObject(self, obj: Any, prop: str) -> None:
         if prop in _IGNORED_PROPERTIES:
             return
-        self._bridge.invalidate()
+        if _places_rows(obj, prop):
+            self._bridge.invalidate()
+        else:
+            self._bridge.invalidate(changed=(obj.Name,))
 
     def slotRelabelObject(self, obj: Any) -> None:
         self._bridge.invalidate()
 
     def slotRecomputedDocument(self, doc: Any) -> None:
-        self._bridge.invalidate(icons=True)
+        # States change, not structure: what changed structure on the
+        # way (a link, a group) asked for a full capture already.
+        self._bridge.invalidate(icons=True, changed=())
 
     def slotUndoDocument(self, doc: Any) -> None:
         self._bridge.invalidate(icons=True)

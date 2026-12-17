@@ -214,7 +214,6 @@ class Label(NamedTuple):
     look: Look
     #: How it reads under the pointer.
     hover: Look
-    hovered: bool = False
     opacity: float = 1.0
 
 
@@ -286,8 +285,11 @@ class _Atlas:
         painter.end()
 
     def corners(self, look: Look) -> tuple[tuple[float, float], ...]:
-        """Texture coordinates of the look's corners: bottom left, bottom
-        right, top right, top left (the texture's rows run bottom up)."""
+        """Texture coordinates of the look's corners.
+
+        Bottom left, bottom right, top right, top left: the texture's
+        rows run bottom up.
+        """
         left, top, w, h = self.places[look]
         u0, u1 = left / self.width, (left + w) / self.width
         v0 = 1.0 - (top + h) / self.height
@@ -301,8 +303,10 @@ class _Atlas:
 
 
 def _offsets(look_image: QtGui.QImage) -> tuple[tuple[float, float], ...]:
-    """A quad's corner offsets in whole device pixels, y up, around its
-    anchor: bottom left, bottom right, top right, top left."""
+    """A quad's corner offsets around its anchor, in device pixels.
+
+    Whole pixels, y up: bottom left, bottom right, top right, top left.
+    """
     w, h = look_image.width(), look_image.height()
     left, bottom = -(w // 2), -(h // 2)
     return ((left, bottom), (left + w, bottom), (left + w, bottom + h),
@@ -329,6 +333,11 @@ class LabelLayer:
         self._atlas: _Atlas | None = None
         self._looks: frozenset[Look] = frozenset()
         self._shown: tuple[list[Any], list[Any], list[Any]] = ([], [], [])
+        #: The labels last drawn, which of them under the pointer, and
+        #: each one's quad (-1: not drawn).
+        self._labels: list[Label] = []
+        self._hovered: set[int] = set()
+        self._quads: list[int] = []
 
     def attach(self, group: Any) -> None:
         from pivy import coin
@@ -379,6 +388,7 @@ class LabelLayer:
         self._coordinates = self._normals = self._uvs = self._faces = None
         self._atlas, self._looks = None, frozenset()
         self._shown = ([], [], [])
+        self._labels, self._hovered, self._quads = [], set(), []
         self.images.clear()
 
     def set_viewport(self, width: float, height: float) -> None:
@@ -389,25 +399,40 @@ class LabelLayer:
             if self._viewport.value.getValue() != value:
                 self._viewport.value = value
 
-    def show(self, labels: list[Label]) -> None:
-        """Draw `labels`; nothing else."""
+    def show(self, labels: list[Label],
+             hovered: set[int] | None = None) -> None:
+        """Draw `labels`, those at `hovered` places as under the pointer.
+
+        Given the list it was last given (the same object), only the
+        labels whose hover changed are written: four corners each.
+        """
         if self._group is None:
+            return
+        hovered = hovered or set()
+        if labels is self._labels and self._atlas is not None:
+            for at in hovered ^ self._hovered:
+                self._swap(at, at in hovered)
+            self._hovered = set(hovered)
             return
         looks = frozenset(look for label in labels
                           for look in (label.look, label.hover))
         if looks != self._looks or self._atlas is None:
             self._pack(looks)
         atlas = self._atlas
-        assert atlas is not None
-        points, normals, uvs = [], [], []
-        for label in labels:
-            look = label.hover if label.hovered else label.look
-            image = self.images.image(look)
+        if atlas is None:
+            return
+        points: list[tuple[float, float, float]] = []
+        normals: list[tuple[float, float, float]] = []
+        uvs: list[tuple[float, float]] = []
+        self._quads = []
+        for at, label in enumerate(labels):
+            look = label.hover if at in hovered else label.look
             if look not in atlas.places:
-                continue                      # past the largest atlas
+                self._quads.append(-1)        # past the largest atlas
+                continue
+            self._quads.append(len(points) // 4)
             points += [(label.x, label.y, 0.0)] * 4
-            normals += [(dx, dy, label.opacity)
-                        for dx, dy in _offsets(image)]
+            normals += self._corners(label, look)
             uvs += atlas.corners(look)
         shown_points, shown_normals, shown_uvs = self._shown
         if points != shown_points:
@@ -419,6 +444,31 @@ class LabelLayer:
         if uvs != shown_uvs:
             _fill(self._uvs.point, uvs)
         self._shown = (points, normals, uvs)
+        self._labels, self._hovered = labels, set(hovered)
+
+    def _corners(self, label: Label, look: Look
+                 ) -> list[tuple[float, float, float]]:
+        """A quad's normals: corner offsets in pixels, and opacity."""
+        return [(dx, dy, label.opacity)
+                for dx, dy in _offsets(self.images.image(look))]
+
+    def _swap(self, at: int, on: bool) -> None:
+        """Show label `at` as under the pointer, or not.
+
+        Its corners only: the two looks' images can differ in size.
+        """
+        if self._atlas is None or not 0 <= at < len(self._quads) \
+                or self._quads[at] < 0:
+            return
+        label = self._labels[at]
+        look = label.hover if on else label.look
+        first = self._quads[at] * 4
+        _points, normals, uvs = self._shown
+        for k, (normal, uv) in enumerate(zip(
+                self._corners(label, look), self._atlas.corners(look))):
+            self._normals.vector.set1Value(first + k, normal)
+            self._uvs.point.set1Value(first + k, uv)
+            normals[first + k], uvs[first + k] = normal, uv
 
     def _pack(self, looks: frozenset[Look]) -> None:
         from pivy import coin

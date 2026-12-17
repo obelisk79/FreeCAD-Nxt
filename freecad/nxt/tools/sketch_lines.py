@@ -151,14 +151,18 @@ class SketchLines:
         """
         if self._shapes is None:
             return
+        shown = self._shown or {}
         wanted = {}
         for stroke in strokes:
             key = (stroke.colour, stroke.alpha, stroke.width, stroke.dashed,
                    pixel_ratio)
-            wanted[key] = (stroke, (tuple(stroke.segments),
-                                    tuple(stroke.triangles)))
-        shown = self._shown or {}
+            same = key in shown and shown[key][2] is stroke
+            wanted[key] = (stroke, None if same else (
+                tuple(stroke.segments), tuple(stroke.triangles)))
         for key in list(shown):
+            # The same stroke object: unchanged, no need to compare.
+            if key in wanted and shown[key][2] is wanted[key][0]:
+                continue
             if key not in wanted or shown[key][0] != wanted[key][1]:
                 with contextlib.suppress(Exception):
                     self._shapes.removeChild(shown.pop(key)[1])
@@ -166,7 +170,10 @@ class SketchLines:
             if key not in shown:
                 node = self._shape(stroke, pixel_ratio)
                 self._shapes.addChild(node)
-                shown[key] = (content, node)
+                shown[key] = (content, node, stroke)
+            elif shown[key][2] is not stroke:
+                # Same lines from a new stroke object: keep its node.
+                shown[key] = (shown[key][0], shown[key][1], stroke)
         self._shown = shown
 
     @staticmethod

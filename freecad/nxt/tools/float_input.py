@@ -16,7 +16,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..app.i18n import translate
-from ..core import settings, units, view3d, widgets
+from ..core import events, settings, units, view3d, widgets
 from ..core.qt import QtCore, QtWidgets
 from ..ui import quick_host
 from . import expressions, placement, task_sync
@@ -463,6 +463,13 @@ class FloatingInput(QtCore.QObject):
         self._viewport: Any = None
         self._timer = QtCore.QTimer(self)
         self._timer.timeout.connect(self._tick)
+        #: On the application: wheels over a box, shortcuts while one is
+        #: focused, and the viewport's presses (watched there too).
+        self._watch = events.Watch(self, (
+            QtCore.QEvent.Type.Wheel, QtCore.QEvent.Type.ShortcutOverride,
+            QtCore.QEvent.Type.KeyPress,
+            QtCore.QEvent.Type.MouseButtonPress,
+            QtCore.QEvent.Type.MouseButtonRelease))
         self._session: tuple[str, str] | None = None
         self._started: tuple[str, str] | None = None
         self._claim = FocusClaim()
@@ -478,9 +485,7 @@ class FloatingInput(QtCore.QObject):
 
     def remove(self) -> None:
         self._timer.stop()
-        app = QtWidgets.QApplication.instance()
-        if app is not None:
-            app.removeEventFilter(self)
+        self._watch.remove()
         self._drop_widgets()
 
     def show(self, name: str, field: Field, tip: Any,
@@ -494,11 +499,9 @@ class FloatingInput(QtCore.QObject):
         if shown is None or shown.field is not field:
             self._forget(name)
             self._shown[name] = _Shown(field, tip, claim)
-            app = QtWidgets.QApplication.instance()
-            if app is not None and self._viewport is not None:
+            if self._viewport is not None:
                 # Ahead of filters installed since: the overlay manager's.
-                app.removeEventFilter(self)
-                app.installEventFilter(self)
+                self._watch.install()
         else:
             shown.tip = tip
         self._timer.start(ACTIVE_MS)
@@ -566,7 +569,10 @@ class FloatingInput(QtCore.QObject):
 
     def _targets(self, view: Any, type_id: str) -> list[tuple[str, Any, Any]]:
         """(box name, task field, the handle's corners) for each box."""
-        fields = _task_fields()
+        # Only a type with handles pairs them with fields: reading every
+        # spin box in the window, four times a second, for any other edit
+        # (a sketch) was most of this tool's idle cost.
+        fields = _task_fields() if type_id in HANDLES else {}
         boxes = {kind: _handle_boxes(view, kind)
                  for kind, _names in HANDLES.get(type_id, ())}
         showing = {kind: [c is not None for c in found]
@@ -623,9 +629,7 @@ class FloatingInput(QtCore.QObject):
             # On the application too, after FreeCAD's overlay manager:
             # it is asked first, and sends a wheel over the 3D view on to
             # the view, which zooms.
-            app = QtWidgets.QApplication.instance()
-            if app is not None:
-                app.installEventFilter(self)
+            self._watch.install()
         placed: list[tuple[_Box, Any, placement.Rect]] = []
         for name, spin, corners in targets:
             if spin is None:

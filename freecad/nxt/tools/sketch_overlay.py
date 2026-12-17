@@ -85,8 +85,10 @@ CHAR_WIDTH = 0.62
 #: and how many times the span is widened to reach it.
 WAY_SPAN_PX = 100.0
 WAY_ATTEMPTS = 4
-#: How often Sketcher's constraint drawings are switched off again, in ms.
-KEEP_HIDDEN_MS = 50
+#: How often the display settings are followed, the edit's end checked
+#: and Sketcher's constraint drawings switched off again, in ms. Each
+#: frame switches them off too (the paint hook), so this is a backstop.
+KEEP_HIDDEN_MS = 250
 #: How long the camera must rest before the drawing is laid out again
 #: (pills placed clear of geometry, arrows and gaps sized in pixels), in
 #: ms. While it moves, the last layout rides along on the sketch plane.
@@ -112,7 +114,9 @@ def constraint_group(root: Any) -> Any:
 
     Looked up for each use and never kept: a handle held past the edit
     keeps Sketcher's node alive after Sketcher let go of it, and writing
-    to it then, or freeing it from Python, crashes FreeCAD.
+    to it then, or freeing it from Python, crashes FreeCAD. Remembering
+    its child indices instead is no cheaper: pivy casts every child it
+    hands back, about 50 µs each, more than the search.
     """
     from pivy import coin
     search = coin.SoSearchAction()
@@ -130,6 +134,22 @@ def _scene() -> Any:
     Not under the sketch's view provider: its RootNode doesn't hold them.
     """
     return fc.active_view().getSceneGraph()
+
+
+def hide_drawn(root: Any) -> bool:
+    """Switch every one of Sketcher's constraint drawings off.
+
+    Runs before every frame: when all are off already, one search of
+    the field for a True is all it costs. False when they aren't there.
+    """
+    group = constraint_group(root)
+    if group is None:
+        return False
+    field, count = group.enable, group.getNumChildren()
+    if field.getNum() != count or field.find(True) != -1:
+        field.setValues(0, count, [False] * count)
+        field.setNum(count)
+    return True
 
 
 def set_drawn(root: Any, drawn: Any) -> bool:
@@ -439,6 +459,10 @@ class _Layout:
         self.dims: list[tuple[dict[str, Any], _Geometry]] = []
         self.pills: list[sketch_relations.Pill] = []
         self.placed: list[dict[str, Any]] = []
+        #: Drawn from the above on first use, kept while they hold: the
+        #: dimensions' strokes (without ties) and every label's looks.
+        self.strokes: list[sketch_lines.Stroke] | None = None
+        self.labels: list[sketch_labels.Label] | None = None
 
 
 class SketchOverlay(QtCore.QObject):
@@ -658,8 +682,8 @@ class SketchOverlay(QtCore.QObject):
         if viewport is None:
             return
         edit_view = edited_sketch_view()
-        if edit_view is None or (self.bridge.nxtStyle and not set_drawn(
-                _scene(), lambda _i: False)):
+        if edit_view is None or (self.bridge.nxtStyle and not hide_drawn(
+                _scene())):
             # Drawing ours over Sketcher's would show every one twice.
             App.Console.PrintWarning(
                 "Nxt: Sketcher's constraint drawings not found; the "
@@ -737,7 +761,7 @@ class SketchOverlay(QtCore.QObject):
         if not self.bridge.nxtStyle:
             return
         try:
-            set_drawn(_scene(), lambda _i: False)
+            hide_drawn(_scene())
         except Exception:  # noqa: BLE001 - called from a timer
             log.error("could not keep Sketcher's constraints hidden")
 
@@ -914,37 +938,50 @@ class SketchOverlay(QtCore.QObject):
         """Draw the last layout with the pointer as it is now.
 
         What the pointer changes (a label's pill, a relation's ties) and
-        a dragged label need only this: no placement, no projection.
+        a dragged label need only this: no placement, no projection. The
+        dimensions' strokes and the labels' looks are kept on the layout,
+        so a hover only adds the ties and swaps one or two labels.
         """
         layout = self._layout
         if layout is None or self._gone() or not widgets.alive(self._view):
             return
         try:
-            strokes = sketch_lines.Strokes()
-            for entry, (segments, triangles) in layout.dims:
-                look = entry["look"]
-                stroke = strokes.stroke(
-                    self._ink(look),
-                    FADED_OPACITY if look == FADED else 1.0,
-                    2.0 if look in (SELECTED, FOCUSED) else 1.0,
-                    not entry["driving"])
-                stroke.segments += segments
-                stroke.triangles += triangles
-            mark = self._hovered_mark()
+            ratio = self._viewport.devicePixelRatioF()
+            if layout.strokes is None:
+                layout.strokes = self._dim_strokes(layout)
+            dims = [entry for entry, _geometry in layout.dims]
+            if layout.labels is None:
+                layout.labels = self._label_looks(dims, layout.placed,
+                                                  ratio)
+            mark, hovered_dim = self._hovered_mark(), self._hovered_dim()
+            ties = sketch_lines.Strokes()
             for at, (pill, entry) in enumerate(zip(layout.pills,
                                                    layout.placed)):
                 if entry["chosen"] or at == mark:
-                    self._stroke_ties(pill.ties, strokes)
-            self._drawn_mark = mark
-            ratio = self._viewport.devicePixelRatioF()
+                    self._stroke_ties(pill.ties, ties)
+            self._drawn_mark, self._drawn_dim = mark, hovered_dim
             self._lines.place(fc.editing_transform())
-            self._lines.show(strokes.all(), ratio)
+            self._lines.show(layout.strokes + ties.all(), ratio)
             self._labels.set_viewport(*self._view_size(fc.active_view()))
-            self._labels.show(self._label_looks(
-                [entry for entry, _geometry in layout.dims], layout.placed,
-                mark, ratio))
+            hovered = {hovered_dim} if hovered_dim >= 0 else set()
+            if mark >= 0:
+                hovered.add(len(dims) + mark)
+            self._labels.show(layout.labels, hovered)
         except Exception:  # noqa: BLE001 - called from timers and Coin
             log.error("could not draw the sketch's constraints")
+
+    def _dim_strokes(self, layout: _Layout) -> list[sketch_lines.Stroke]:
+        """The dimensions' lines and arrows, one stroke per look."""
+        strokes = sketch_lines.Strokes()
+        for entry, (segments, triangles) in layout.dims:
+            look = entry["look"]
+            stroke = strokes.stroke(
+                self._ink(look), FADED_OPACITY if look == FADED else 1.0,
+                2.0 if look in (SELECTED, FOCUSED) else 1.0,
+                not entry["driving"])
+            stroke.segments += segments
+            stroke.triangles += triangles
+        return strokes.all()
 
     def _dragged(self) -> None:
         """The dragged label moved: lay out that dimension alone.
@@ -963,6 +1000,7 @@ class SketchOverlay(QtCore.QObject):
                                if d.index == index)
                     layout.dims[at] = self._laid_out(self._laid(dim),
                                                      layout)
+                    layout.strokes = layout.labels = None
                 except Exception:  # noqa: BLE001 - called from a timer
                     log.error("could not move the dimension's drawing")
                     return
@@ -1229,12 +1267,12 @@ class SketchOverlay(QtCore.QObject):
     def _dim_geometry(self, dim: sketch_dimensions.Dimension,
                       project: Any, unproject: Any, sizes: _PixelSizes
                       ) -> _Geometry:
-        """A dimension's lines and arrows, laid out on screen, lifted
-        onto the sketch plane: (segment ends, triangle corners).
+        """A dimension's lines and arrows: (segment ends, triangle corners).
 
-        Its lines stop at its label's pill, shown or not, so no line runs
-        under its value. Its look doesn't change them: only the stroke
-        they are drawn with.
+        Laid out on screen, lifted onto the sketch plane. Its lines stop
+        at its label's pill, shown or not, so no line runs under its
+        value. Its look doesn't change them: only the stroke they are
+        drawn with.
         """
         segments: list[sketch_lines.Point] = []
         triangles: list[sketch_lines.Point] = []
@@ -1253,7 +1291,8 @@ class SketchOverlay(QtCore.QObject):
         for a, b in dim.extensions:
             trimmed = self._trimmed(project(a), project(b))
             if trimmed:
-                add(trimmed[:2], trimmed[2:])
+                ax, ay, bx, by = trimmed
+                add((ax, ay), (bx, by))
         length, half = sizes.arrow_length, sizes.arrow_width
         for tip, way in dim.arrows:
             tx, ty = project(tip)
@@ -1267,8 +1306,10 @@ class SketchOverlay(QtCore.QObject):
 
     def _stroke_ties(self, elements: Iterable[int],
                      strokes: sketch_lines.Strokes) -> None:
-        """The geometry a relation ties, drawn over the sketch: already in
-        sketch space, so nothing to project."""
+        """The geometry a relation ties, drawn over the sketch.
+
+        Already in sketch space, so nothing to project.
+        """
         stroke = strokes.stroke(_rgb(self._theme.accent), 1.0, TIE_WIDTH,
                                 False)
         for geo in elements:
@@ -1277,17 +1318,17 @@ class SketchOverlay(QtCore.QObject):
                 stroke.segments += [a, b]
 
     def _label_looks(self, dims: list[dict[str, Any]],
-                     pills: list[dict[str, Any]], mark: int,
+                     pills: list[dict[str, Any]],
                      ratio: float) -> list[sketch_labels.Label]:
         """Each label's place and looks, as the QML items drew them.
+
+        The dimensions', then the pills', in order.
 
         Each carries its look under the pointer too, so a hover only
         picks the other one.
         """
         theme, sizes = self._theme, _PixelSizes(self._theme)
         font = float(round(sizes.font))
-        hovered_dim = self._hovered_dim()
-        self._drawn_dim = hovered_dim
         accent = QtGui.QColor(theme.accent).rgba()
         dimension = QtGui.QColor(theme.dimension)
         halo = (QtGui.QColor(0, 0, 0, 230) if dimension.lightnessF() > 0.5
@@ -1313,11 +1354,10 @@ class SketchOverlay(QtCore.QObject):
                 height_px=sizes.pill_height, pixel_ratio=ratio)
 
         labels = []
-        for at, dim in enumerate(dims):
+        for dim in dims:
             picked = dim["look"] not in (PLAIN, FADED)
             labels.append(sketch_labels.Label(
                 dim["sx"], dim["sy"], value(dim, picked), value(dim, True),
-                hovered=at == hovered_dim,
                 opacity=FADED_OPACITY if dim["look"] == FADED else 1.0))
         hover = QtGui.QColor(theme.hover).rgba()
         text = QtGui.QColor(theme.text).rgba()
@@ -1330,10 +1370,10 @@ class SketchOverlay(QtCore.QObject):
                 border_width=1.0 if on else 0.0, bold=True, font_px=font,
                 height_px=sizes.pill_height, pixel_ratio=ratio)
 
-        for at, pill in enumerate(pills):
+        for pill in pills:
             labels.append(sketch_labels.Label(
                 pill["sx"], pill["sy"], glyphs(pill, False),
-                glyphs(pill, True), hovered=at == mark,
+                glyphs(pill, True),
                 opacity=float(pill.get("opacity", 1.0))))
         return labels
 
@@ -1424,8 +1464,11 @@ class SketchOverlay(QtCore.QObject):
         if kind == types.Paint:
             # Sketcher switches its drawings back on as it redraws (every
             # move while a dimension is placed): off again before this
-            # frame renders, or they flash between ours.
-            self._keep_hidden()
+            # frame renders, or they flash between ours. Only that: the
+            # display settings follow on the keep-hidden timer.
+            if self._edit_view is not None and self.bridge.nxtStyle:
+                with contextlib.suppress(Exception):
+                    hide_drawn(_scene())
             return False
         if kind == types.Leave:
             self.hover("")

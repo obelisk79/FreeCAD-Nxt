@@ -28,6 +28,28 @@ class ApplicationEventFilter(QtCore.QObject):
         _DISPATCHER.discard(self)
 
 
+class Watch(ApplicationEventFilter):
+    """Hands `target.eventFilter` the application's events of `events`.
+
+    For an object that already filters its own widgets: it joins the one
+    application filter without becoming an ApplicationEventFilter.
+    Installing again puts it first, as installing a Qt filter again does.
+    """
+
+    def __init__(self, target: Any, events: tuple[Any, ...]) -> None:
+        super().__init__(target if isinstance(target, QtCore.QObject)
+                         else None)
+        self._target = target
+        self.EVENTS = events  # type: ignore[misc]
+
+    def install(self) -> None:
+        _DISPATCHER.discard(self)
+        _DISPATCHER.add(self)
+
+    def eventFilter(self, watched: Any, event: Any) -> bool:  # noqa: N802
+        return bool(self._target.eventFilter(watched, event))
+
+
 class _Dispatcher(QtCore.QObject):
     """The one application filter, in front of every ApplicationEventFilter.
 

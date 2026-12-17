@@ -12,6 +12,7 @@ from typing import Any
 import FreeCAD as App
 
 from ..core import view3d, widgets
+from ..core.events import ApplicationEventFilter
 from ..core.qt import QtCore, QtGui, QtWidgets
 from ..core.qtquick import modules as _quick_modules
 
@@ -39,7 +40,7 @@ _GOING = (QtCore.QEvent.Type.Close, QtCore.QEvent.Type.DeferredDelete,
           QtCore.QEvent.Type.Hide)
 
 
-class ToolbarDrag(QtCore.QObject):
+class ToolbarDrag(ApplicationEventFilter):
     """Tells when a toolbar of `main` starts being dragged, and ends.
 
     `started` is called on the first move, `ended` on the release. A
@@ -55,15 +56,12 @@ class ToolbarDrag(QtCore.QObject):
         self._held: Any = None
         self._dragging = False
 
-    def install(self) -> None:
-        app = QtWidgets.QApplication.instance()
-        if app is not None:
-            app.installEventFilter(self)
+    EVENTS = (QtCore.QEvent.Type.MouseButtonPress,
+              QtCore.QEvent.Type.MouseMove,
+              QtCore.QEvent.Type.MouseButtonRelease)
 
     def remove(self) -> None:
-        app = QtWidgets.QApplication.instance()
-        if app is not None:
-            app.removeEventFilter(self)
+        super().remove()
         self._held, self._dragging = None, False
 
     def eventFilter(self, watched: Any, event: Any) -> bool:  # noqa: N802

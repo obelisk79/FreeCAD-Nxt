@@ -96,5 +96,54 @@ class DispatchTests(unittest.TestCase):
         self.assertEqual(self.seen, ["keys"])
 
 
+class Target(QtCore.QObject):
+    """A plain object with its own eventFilter, as the tools have."""
+
+    def __init__(self, seen: list[str], name: str) -> None:
+        super().__init__()
+        self._seen, self._name = seen, name
+
+    def eventFilter(self, watched: Any, event: Any) -> bool:  # noqa: N802
+        self._seen.append(self._name)
+        return False
+
+
+class WatchTests(unittest.TestCase):
+    """An object's filter joins the dispatcher, for its types only."""
+
+    def setUp(self) -> None:
+        self.seen: list[str] = []
+        self.widget = QtWidgets.QWidget()
+        self.watches: list[events.Watch] = []
+
+    def tearDown(self) -> None:
+        for watch in self.watches:
+            watch.remove()
+
+    def watch(self, name: str, kinds: tuple[Any, ...]) -> events.Watch:
+        watch = events.Watch(Target(self.seen, name), kinds)
+        watch.install()
+        self.watches.append(watch)
+        return watch
+
+    def test_target_sees_only_the_watched_types(self) -> None:
+        self.watch("keys", (_Type.KeyPress,))
+        QtWidgets.QApplication.sendEvent(self.widget, mouse_move())
+        QtWidgets.QApplication.sendEvent(self.widget, key_press())
+        self.assertEqual(self.seen, ["keys"])
+
+    def test_installing_again_puts_it_first(self) -> None:
+        first = self.watch("first", (_Type.KeyPress,))
+        self.watch("second", (_Type.KeyPress,))
+        first.install()
+        QtWidgets.QApplication.sendEvent(self.widget, key_press())
+        self.assertEqual(self.seen, ["first", "second"])
+
+    def test_removed_watch_sees_nothing(self) -> None:
+        self.watch("keys", (_Type.KeyPress,)).remove()
+        QtWidgets.QApplication.sendEvent(self.widget, key_press())
+        self.assertEqual(self.seen, [])
+
+
 if __name__ == "__main__":
     unittest.main()
