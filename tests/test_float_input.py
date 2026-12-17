@@ -18,7 +18,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from PySide6 import QtCore, QtGui, QtQuick, QtWidgets  # noqa: E402
+from PySide6 import QtCore, QtGui, QtQml, QtQuick, QtWidgets  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 
@@ -219,6 +219,12 @@ class FocusClaimTests(unittest.TestCase):
         claim.wanted(0.1, True)
         self.assertFalse(claim.wanted(0.2, False))
 
+    def test_a_held_keyboard_is_not_asked_for_again(self) -> None:
+        claim = float_input.FocusClaim()
+        claim.start(0.0)
+        claim.hold()
+        self.assertFalse(claim.wanted(0.1, False))
+
     def test_gives_up_after_a_while(self) -> None:
         claim = float_input.FocusClaim()
         claim.start(0.0)
@@ -298,6 +304,15 @@ class PairTests(unittest.TestCase):
         second.field.tab(False)
         first.field.tab(True)
         self.assertEqual(asked, ["2", "1", "2"])
+
+    def test_typing_in_a_box_ends_its_claim(self) -> None:
+        """A claim asked again would select what was just typed."""
+        floating = float_input.FloatingInput()
+        floating._claim.start(0.0)
+        box = floating._box("lengthEdit")
+        self.assertTrue(floating._claim.wanted(0.1, False))
+        box.field.preview("2")
+        self.assertFalse(floating._claim.wanted(0.2, False))
 
     def test_labels_tell_the_boxes_apart(self) -> None:
         self.assertEqual(
@@ -425,10 +440,12 @@ class TabKeyTests(unittest.TestCase):
 
 
 class QmlTests(unittest.TestCase):
+    #: The box's border colour, "" for the theme's.
+    accent = ""
 
     def setUp(self) -> None:
         self.spin = spin_box()
-        self.field = float_input.Field()
+        self.field = float_input.Field(accent=self.accent)
         self.field.bind(self.spin, "Length")
         self.problems: list[str] = []
         self.view = QtQuick.QQuickView()
@@ -458,6 +475,14 @@ class QmlTests(unittest.TestCase):
             stack.extend(current.childItems())
         return out
 
+    def border_colour(self) -> str:
+        return QtQml.QQmlProperty(
+            self.view.rootObject(), "border.color").read().name()
+
+    def test_the_border_follows_the_accent(self) -> None:
+        self.assertEqual(self.border_colour(),
+                         self.accent or self.theme.border.name())
+
     def test_it_loads_and_shows_the_value(self) -> None:
         self.assertEqual(self.problems, [])
         self.assertEqual(self.input.property("text"), self.spin.text())
@@ -468,6 +493,18 @@ class QmlTests(unittest.TestCase):
         self.assertTrue(self.input.property("activeFocus"))
         self.assertEqual(self.input.property("selectedText"),
                          self.input.property("text"))
+
+    def test_typing_shows_each_key(self) -> None:
+        self.field.focusRequested.emit(True)
+        settle()
+        typed: list[bool] = []
+        self.field.typed.connect(lambda: typed.append(True))
+        for key in "25":
+            QTest.keyClick(self.view, key)
+            settle()
+            self.field.sync()
+        self.assertEqual(self.input.property("text"), "25")
+        self.assertEqual(len(typed), 2)
 
     def test_a_double_click_selects_the_value_to_type_over(self) -> None:
         grabbed: list[bool] = []
@@ -560,6 +597,10 @@ class QmlTests(unittest.TestCase):
         QTest.keyClick(self.view, QtCore.Qt.Key.Key_Escape)
         settle()
         self.assertEqual(self.input.property("text"), self.field.text)
+
+
+class AccentedQmlTests(QmlTests):
+    accent = "#e62626"
 
 
 if __name__ == "__main__":

@@ -350,6 +350,22 @@
         <translation>最大适用值 %1</translation>
     </message>
     <message>
+        <source>Start</source>
+        <translation>起始</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>结束</translation>
+    </message>
+    <message>
+        <source>Constant</source>
+        <translation>恒定</translation>
+    </message>
+    <message>
+        <source>Variable</source>
+        <translation>可变</translation>
+    </message>
+    <message>
         <source>All edges · %1</source>
         <translation>所有边 · %1</translation>
     </message>
@@ -362,6 +378,10 @@
         <translation>清除</translation>
     </message>
     <message>
+        <source>Swap start and end</source>
+        <translation>交换起始与结束</translation>
+    </message>
+    <message>
         <source>Every edge of %1 is rounded.</source>
         <translation>%1 的每条边均已倒圆角。</translation>
     </message>
@@ -370,8 +390,20 @@
         <translation>在 3D 视图中选取边；选取面会添加其所有边界边。</translation>
     </message>
     <message>
+        <source>Pick again to remove. Hover a row to find its edge.</source>
+        <translation>再次选择即可移除。悬停在某一行上可找到对应的边。</translation>
+    </message>
+    <message>
         <source>Pick again to remove. Hover a chip to find its edge.</source>
         <translation>再次点击可移除。悬停在标签上可定位对应的边。</translation>
+    </message>
+    <message>
+        <source>%1 of %2 edges won&apos;t chamfer at these sizes.</source>
+        <translation>%2 条边中有 %1 条无法按这些尺寸倒角。</translation>
+    </message>
+    <message>
+        <source>%1 of %2 edges won&apos;t fillet at these sizes.</source>
+        <translation>%2 条边中有 %1 条无法按这些尺寸圆角。</translation>
     </message>
     <message>
         <source>%1 of %2 edges won&apos;t chamfer at %3.</source>
@@ -1367,7 +1399,7 @@ Applied as you change it.</source>
     </message>
     <message>
         <source>No object or property named &apos;%1&apos;</source>
-        <extracomment>The &quot;&lt;&lt;&quot; that opens a label in an expression. FreeCAD&apos;s Property::PropDynamic: a property added to the object. Names, &lt;&lt;labels&gt;&gt;, dots and &quot;#&quot;; anything else ends a reference. The head of a dotted reference: a name, or a &lt;&lt;label&gt;&gt;, before a &quot;.&quot;.</extracomment>
+        <extracomment>The &quot;&lt;&lt;&quot; that opens a label in an expression. FreeCAD&apos;s Property::PropDynamic: a property added to the object. Names, &lt;&lt;labels&gt;&gt;, dots and &quot;#&quot;; anything else ends a reference. The head of a dotted reference: a name, or a &lt;&lt;label&gt;&gt;, before a &quot;.&quot;. A dotted reference (&quot;Sheet.Width&quot;, &quot;&lt;&lt;Params&gt;&gt;.Gap&quot;, &quot;Doc#Pad.Length&quot;): one dot at least, so functions, constants and units are left out. How strongly a reference chip is tinted with the accent.</extracomment>
         <translation>没有名为“%1”的对象或属性</translation>
     </message>
     <message>
@@ -1630,6 +1662,15 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <source>Move dimension</source>
         <extracomment>Sketcher&apos;s name for the switchboard holding one child per constraint. What the chip cycles through: relation pills for every element, for the selected ones, or none. A saved value not here reads as the first. Saved modes since renamed. In contextual mode, how long an element&apos;s relation glyphs stay after the pointer leaves it, then how long they take to fade: time to reach one and click it. How often a fading glyph is redrawn, in ms. The sketch properties whose change moves or changes the drawing. Sketcher&apos;s command that opens a dimension&apos;s value for editing. How far out from its element a relation mark&apos;s centre sits, in mark heights. A relation mark&apos;s height, in font sizes (it draws no pill around it). Extension lines stop this short of the geometry and run this far past the dimension line, in pixels. A glyph&apos;s or a digit&apos;s width in a pill, as a share of the font size: enough to size pills for placement before QML lays them out. The least span, in pixels, a direction is measured across on screen, and how many times the span is widened to reach it. How often Sketcher&apos;s constraint drawings are switched off again, in ms. The undo step a dragged dimension label makes.</extracomment>
         <translation>移动尺寸</translation>
+    </message>
+    <message>
+        <source>Start</source>
+        <extracomment>One wheel notch on the floating radius box, in mm. Longest wait from a change to its preview, in ms. Apart, in mm, for a variable law&apos;s two ends to be told apart. How far back from a closed law&apos;s end its end box sits, as a share of the last edge&apos;s length. The G2 rows the panel sets, and how many places they are shown to.</extracomment>
+        <translation>起始</translation>
+    </message>
+    <message>
+        <source>End</source>
+        <translation>结束</translation>
     </message>
 </context>
 <context>
@@ -3996,7 +4037,7 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
     </message>
     <message>
         <source>Custom</source>
-        <extracomment>Gap between the bottom of the 3D view and the bar. Unit schemas offered first, by FreeCAD&apos;s name for them. Significant digits shown. kg/m³ in a kg/mm³, FreeCAD&apos;s internal density unit. The material setting&apos;s value while a custom density is used. Densities at least this large are shown as whole numbers. The QQuickWidget showing the bar, once there is one.</extracomment>
+        <extracomment>Gap between the bottom of the 3D view and the bar. Unit schemas offered first, by FreeCAD&apos;s name for them. Significant digits shown. kg/m³ in a kg/mm³, FreeCAD&apos;s internal density unit. The material setting&apos;s value while a custom density is used. Densities at least this large are shown as whole numbers. (document, object) -&gt; (shape&apos;s hashCode, volume, solids). A volume integrates every face; selection and recompute ask again unchanged. The QQuickWidget showing the bar, once there is one.</extracomment>
         <translation>自定义</translation>
     </message>
 </context>

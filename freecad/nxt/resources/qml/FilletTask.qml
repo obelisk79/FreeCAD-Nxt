@@ -8,6 +8,12 @@ Item {
 
     readonly property int gap: 10
     readonly property color amber: theme.warning
+    readonly property int nameWidth: 64
+    readonly property int markSize: 10
+    readonly property int rowFieldWidth: 72
+    //: Varying with several edges: a row each, with its own start and end;
+    //: with one or none, the Start and End above stand for them.
+    readonly property bool listed: task.varying && task.edges.length > 1
     readonly property color amberWash: Qt.rgba(amber.r, amber.g, amber.b, 0.14)
 
     implicitWidth: 320
@@ -22,9 +28,10 @@ Item {
         width: root.width - 2 * root.gap
         spacing: root.gap
 
-        // -- radius --
+        // -- size --
         Card {
             Row {
+                visible: !task.varying
                 width: parent.width
                 // Dragged, it scrubs the radius, as every number's label.
                 ScrubLabel {
@@ -42,60 +49,16 @@ Item {
                     font.pixelSize: theme.fontSmall
                 }
             }
-            TextField {
+            SizeField {
                 id: radiusField
+                objectName: "radiusField"
+                visible: !task.varying
                 width: parent.width
-                height: theme.fieldHeight
-                suffix: bound ? "" : task.radiusUnit
-                owner: task.owner
-                bound: task.radiusExpression.length > 0
-                stepFor: stepsIn(task.radiusUnit)
-                Component.onCompleted: text = shown
+                current: task.radiusNumber
+                expression: task.radiusExpression
+                unit: task.radiusUnit
+                submit: function (text) { return task.setRadiusText(text); }
 
-                // Typed and not yet applied: kept over outside changes.
-                property bool typed: false
-                //: Edited: the expression ("= ..."), if one is bound.
-                readonly property string shown: input.activeFocus && bound
-                    ? "= " + task.radiusExpression : task.radiusNumber
-
-                function revert() {
-                    text = shown
-                    typed = false
-                }
-                function apply() {
-                    if (typed && (assistFragment
-                                  || !task.setRadiusText(text)))
-                        revert()
-                    typed = false
-                }
-
-                onEdited: if (input.activeFocus) typed = text !== shown
-
-                onAccepted: { apply(); input.selectAll() }
-                onDismissed: { revert(); input.focus = false }
-                onStepped: { typed = true; apply() }
-                input.onActiveFocusChanged: {
-                    if (assistReturning)
-                        return
-                    if (input.activeFocus) {
-                        revert()
-                        Qt.callLater(input.selectAll)
-                    } else if (!assistHolding) {
-                        apply()
-                    }
-                }
-                onAssistAbandoned: apply()
-
-                Connections {
-                    target: task
-                    function onChanged() {
-                        if (radiusField.typed)
-                            return
-                        radiusField.revert()
-                        if (radiusField.input.activeFocus)
-                            radiusField.input.selectAll()
-                    }
-                }
                 Rectangle {
                     anchors.fill: parent
                     radius: 3
@@ -104,6 +67,151 @@ Item {
                     border.color: root.amber
                     visible: task.failing > 0
                 }
+            }
+            Column {
+                visible: task.varying && !root.listed
+                width: parent.width
+                spacing: 6
+                SizeRow {
+                    objectName: "startRow"
+                    label: qsTr("Start")
+                    current: task.startNumber
+                    submit: function (text) { return task.setSizeText(true, text); }
+                }
+                SizeRow {
+                    objectName: "endRow"
+                    label: qsTr("End")
+                    current: task.endNumber
+                    submit: function (text) { return task.setSizeText(false, text); }
+                }
+            }
+            // A row per edge, its own start and end.
+            Column {
+                width: parent.width
+                spacing: 6
+                visible: root.listed
+                Repeater {
+                    model: root.listed ? task.edges : []
+                    delegate: Rectangle {
+                        id: edgeRow
+                        required property var modelData
+                        required property int index
+                        readonly property var size: task.sizes[index] || ({})
+                        objectName: "edgeRow"
+                        width: parent.width
+                        height: Math.max(theme.fieldHeight, names.implicitHeight) + 8
+                        radius: 6
+                        color: modelData.short ? root.amberWash : theme.chip
+                        border.width: 1
+                        border.color: modelData.short ? root.amber : theme.border
+
+                        HoverHandler {
+                            onHoveredChanged: task.hover(hovered ? modelData.name : "")
+                        }
+                        Row {
+                            x: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 4
+                            Rectangle {
+                                objectName: "edgeMark"
+                                width: root.markSize
+                                height: root.markSize
+                                radius: root.markSize / 2
+                                color: edgeRow.modelData.colour
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Column {
+                                id: names
+                                width: root.nameWidth
+                                anchors.verticalCenter: parent.verticalCenter
+                                Text {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: edgeRow.modelData.name
+                                    color: edgeRow.modelData.short ? root.amber : theme.text
+                                    font.pixelSize: theme.fontSmall
+                                }
+                                Text {
+                                    width: parent.width
+                                    visible: edgeRow.modelData.short
+                                    elide: Text.ElideRight
+                                    text: edgeRow.modelData.limit
+                                    color: root.amber
+                                    font.pixelSize: theme.fontSmall - 1
+                                }
+                            }
+                            SizeField {
+                                objectName: "rowStart"
+                                compact: true
+                                width: root.rowFieldWidth
+                                anchors.verticalCenter: parent.verticalCenter
+                                current: edgeRow.size.start || ""
+                                submit: function (text) {
+                                    return task.setEdgeSize(edgeRow.index, true, text);
+                                }
+                            }
+                            IconButton {
+                                objectName: "swap"
+                                anchors.verticalCenter: parent.verticalCenter
+                                tip: qsTr("Swap start and end")
+                                iconScale: 0.7
+                                // Two arrows, one each way.
+                                paint: function (ctx, w, h, ink) {
+                                    ctx.strokeStyle = ink;
+                                    ctx.lineWidth = Math.max(1.2, w / 9);
+                                    ctx.lineCap = "round";
+                                    ctx.lineJoin = "round";
+                                    ctx.beginPath();
+                                    ctx.moveTo(w * 0.1, h * 0.3);
+                                    ctx.lineTo(w * 0.9, h * 0.3);
+                                    ctx.moveTo(w * 0.7, h * 0.1);
+                                    ctx.lineTo(w * 0.9, h * 0.3);
+                                    ctx.lineTo(w * 0.7, h * 0.5);
+                                    ctx.moveTo(w * 0.9, h * 0.7);
+                                    ctx.lineTo(w * 0.1, h * 0.7);
+                                    ctx.moveTo(w * 0.3, h * 0.5);
+                                    ctx.lineTo(w * 0.1, h * 0.7);
+                                    ctx.lineTo(w * 0.3, h * 0.9);
+                                    ctx.stroke();
+                                }
+                                onClicked: task.swapEdge(edgeRow.index)
+                            }
+                            SizeField {
+                                objectName: "rowEnd"
+                                compact: true
+                                width: root.rowFieldWidth
+                                anchors.verticalCenter: parent.verticalCenter
+                                current: edgeRow.size.end || ""
+                                submit: function (text) {
+                                    return task.setEdgeSize(edgeRow.index, false, text);
+                                }
+                            }
+                            Text {
+                                width: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "×"
+                                color: theme.textDim
+                                font.pixelSize: theme.fontRow
+                                horizontalAlignment: Text.AlignHCenter
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    onClicked: task.remove(edgeRow.modelData.name)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Segmented {
+                objectName: "variableSwitch"
+                visible: task.canVary && !task.useAllEdges
+                width: parent.width
+                options: [{"value": "constant", "label": qsTr("Constant")},
+                          {"value": "variable", "label": qsTr("Variable")}]
+                value: task.variable ? "variable" : "constant"
+                onPicked: function (value) { task.setVariable(value === "variable"); }
             }
         }
 
@@ -139,13 +247,13 @@ Item {
             Flow {
                 width: parent.width
                 spacing: 6
-                visible: !task.useAllEdges
+                visible: !task.useAllEdges && !root.listed
                 Repeater {
-                    model: task.edges
+                    model: root.listed ? [] : task.edges
                     delegate: Rectangle {
                         required property var modelData
                         height: theme.chipHeight + 4
-                        width: chipLabel.implicitWidth + remove.width + 16
+                        width: chipLabel.x + chipLabel.implicitWidth + remove.width + 6
                         radius: height / 2
                         color: modelData.short ? root.amberWash : theme.chip
                         border.width: 1
@@ -154,9 +262,20 @@ Item {
                         HoverHandler {
                             onHoveredChanged: task.hover(hovered ? modelData.name : "")
                         }
+                        Rectangle {
+                            id: chipMark
+                            objectName: "chipMark"
+                            visible: task.varying
+                            x: 8
+                            width: root.markSize
+                            height: root.markSize
+                            radius: root.markSize / 2
+                            color: modelData.colour
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
                         Text {
                             id: chipLabel
-                            x: 10
+                            x: chipMark.visible ? chipMark.x + chipMark.width + 4 : 10
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData.short ? modelData.name + " · " + modelData.limit
                                                   : modelData.name
@@ -190,7 +309,8 @@ Item {
                       ? qsTr("Every edge of %1 is rounded.").arg(task.source)
                       : task.edges.length === 0
                         ? qsTr("Pick edges in the 3D view; a face adds all its edges.")
-                        : qsTr("Pick again to remove. Hover a chip to find its edge.")
+                        : root.listed ? qsTr("Pick again to remove. Hover a row to find its edge.")
+                                     : qsTr("Pick again to remove. Hover a chip to find its edge.")
                 color: theme.textDim
                 font.pixelSize: theme.fontSmall
             }
@@ -200,9 +320,13 @@ Item {
         Notice {
             width: parent.width
             text: task.failing <= 0 ? ""
-                  : (task.flat ? qsTr("%1 of %2 edges won't chamfer at %3.")
-                               : qsTr("%1 of %2 edges won't fillet at %3."))
-                    .arg(task.failing).arg(task.edges.length).arg(task.radiusText)
+                  : task.varying
+                    ? (task.flat ? qsTr("%1 of %2 edges won't chamfer at these sizes.")
+                                 : qsTr("%1 of %2 edges won't fillet at these sizes."))
+                        .arg(task.failing).arg(task.edges.length)
+                    : (task.flat ? qsTr("%1 of %2 edges won't chamfer at %3.")
+                                 : qsTr("%1 of %2 edges won't fillet at %3."))
+                        .arg(task.failing).arg(task.edges.length).arg(task.radiusText)
             action: task.fits > 0 ? qsTr("Use %1 for all").arg(task.fitsText) : ""
             onActed: task.useFits()
         }
@@ -285,6 +409,98 @@ Item {
                     stored: task.refine
                     onChangedTo: function (on) { task.setRefine(on) }
                 }
+            }
+        }
+    }
+
+    // A number in the size's unit that applies as it is typed to rest:
+    // Enter or leaving applies, Escape reverts, a refusal reverts.
+    // `submit(text)` returns whether the text was taken. `expression`, when
+    // set, is shown on focus. `compact` drops the unit and the steppers.
+    component SizeField: TextField {
+        id: size
+        property string current
+        property string expression: ""
+        property string unit: ""
+        property bool compact: false
+        property var submit: null
+
+        height: theme.fieldHeight
+        suffix: bound || compact ? "" : unit
+        owner: compact ? "" : task.owner
+        bound: expression.length > 0
+        stepFor: compact ? null : stepsIn(unit)
+        Component.onCompleted: text = shown
+
+        // Typed and not yet applied: kept over outside changes.
+        property bool typed: false
+        //: Edited: the expression ("= ..."), if one is bound.
+        readonly property string shown: input.activeFocus && bound
+            ? "= " + expression : current
+
+        function revert() {
+            text = shown
+            typed = false
+        }
+        function apply() {
+            if (typed && (assistFragment || !submit(text)))
+                revert()
+            typed = false
+        }
+
+        onShownChanged: if (!typed) text = shown
+        onEdited: if (input.activeFocus) typed = text !== shown
+
+        onAccepted: { apply(); input.selectAll() }
+        onDismissed: { revert(); input.focus = false }
+        onStepped: { typed = true; apply() }
+        input.onActiveFocusChanged: {
+            if (assistReturning)
+                return
+            if (input.activeFocus) {
+                revert()
+                Qt.callLater(input.selectAll)
+            } else if (!assistHolding) {
+                apply()
+            }
+        }
+        onAssistAbandoned: apply()
+
+        Connections {
+            target: task
+            function onChanged() {
+                if (size.typed)
+                    return
+                size.revert()
+                if (size.input.activeFocus)
+                    size.input.selectAll()
+            }
+        }
+    }
+
+    // A labelled size field, the label scrubbing it.
+    component SizeRow: Column {
+        id: sizeRow
+        property string label
+        property alias current: field.current
+        property alias submit: field.submit
+        width: parent.width
+        Row {
+            width: parent.width
+            ScrubLabel {
+                width: parent.width / 2
+                height: theme.fieldHeight
+                verticalAlignment: Text.AlignVCenter
+                target: field
+                text: sizeRow.label
+                color: theme.textDim
+                font.pixelSize: theme.fontSmall
+            }
+            SizeField {
+                id: field
+                objectName: sizeRow.objectName + "Field"
+                width: parent.width / 2
+                unit: task.radiusUnit
             }
         }
     }

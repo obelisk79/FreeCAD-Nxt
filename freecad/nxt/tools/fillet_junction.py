@@ -51,6 +51,10 @@ class Arm:
                           else length - along))
         return float(self.edge.getParameterByLength(at))
 
+    def radius_at(self, u: float) -> float:
+        """The round's radius at `u`, where its size runs along it."""
+        return bf.ball_at(self.edge, u, self.radius)
+
     def contact(self, side: list[Any]) -> App.Vector:
         """Where the round touches the faces of `side`."""
         if _holds(side, self.faces[0]):
@@ -121,8 +125,9 @@ def _partners(shape: Any, a: Arm, b: Arm, point: App.Vector) -> bool:
 def _width(shape: Any, arm: Arm) -> float:
     """How far the arm's round reaches from its edge, across its faces."""
     along = min(arm.radius, arm.edge.Length / 4)
-    found = bf._station(arm.faces[0], arm.faces[1], arm.edge,
-                        arm.parameter(along), arm.radius, None)
+    u = arm.parameter(along)
+    found = bf._station(arm.faces[0], arm.faces[1], arm.edge, u,
+                        arm.radius_at(u), None)
     if found is None:
         return arm.radius
     station = found[0]
@@ -182,9 +187,10 @@ def plan(shape: Any, edges: list[Any],
             if not any(ends):
                 continue
             first = edge.valueAt(edge.FirstParameter)
-            arms.append(Arm(index, edge, faces,
-                            (first - point).Length < tolerance,
-                            radii[index]))
+            from_start = (first - point).Length < tolerance
+            end = edge.FirstParameter if from_start else edge.LastParameter
+            arms.append(Arm(index, edge, faces, from_start,
+                            bf.ball_at(edge, end, radii[index])))
         if len(arms) < 2:
             continue
         if len(arms) == 2 and _partners(shape, arms[0], arms[1], point):
@@ -217,7 +223,8 @@ def _ball_corner(shape: Any, arms: list[Arm], shared: list[list[Any]],
     Each round then stops where the ball touches it, and the ball itself
     rounds the corner. None for any other junction.
     """
-    if len(arms) != 3 or len({round(a.radius, 9) for a in arms}) != 1:
+    if len(arms) != 3 or len({round(a.radius, 9) for a in arms}) != 1 \
+            or _varying(arms):
         return None
     if any(len(side) != 1 or not isinstance(side[0].Surface, Part.Plane)
            for side in shared):
@@ -259,6 +266,11 @@ def _ball_corner(shape: Any, arms: list[Arm], shared: list[list[Any]],
     return centre
 
 
+def _varying(arms: list[Arm]) -> bool:
+    """Whether a round's size runs along it: no ball or torus fits it."""
+    return any(bf.law_of(a.edge) is not None for a in arms)
+
+
 def _torus_corner(shape: Any, arms: list[Arm], shared: list[list[Any]],
                   point: App.Vector
                   ) -> tuple[App.Vector, App.Vector, float, float] | None:
@@ -270,7 +282,7 @@ def _torus_corner(shape: Any, arms: list[Arm], shared: list[list[Any]],
     stops level with the axis, the outer one at the tube's top. None for
     any other junction.
     """
-    if len(arms) != 3:
+    if len(arms) != 3 or _varying(arms):
         return None
     outer = [a for a in arms if bf._convex_edge(shape, a.edge)]
     inner = [a for a in arms if bf._convex_edge(shape, a.edge) is False]
@@ -361,8 +373,9 @@ def _set_back(shape: Any, arms: list[Arm], point: App.Vector) -> bool:
         reach = 0.0
         along = step
         while along < arm.edge.Length:
-            found = bf._station(arm.faces[0], arm.faces[1], arm.edge,
-                                arm.parameter(along), radius, convex)
+            u = arm.parameter(along)
+            found = bf._station(arm.faces[0], arm.faces[1], arm.edge, u,
+                                arm.radius_at(u), convex)
             if found is not None:
                 station = found[0]
                 if any(min(b.edge.distToShape(Part.Vertex(c))[0]
@@ -377,7 +390,7 @@ def _set_back(shape: Any, arms: list[Arm], point: App.Vector) -> bool:
             return False
         u = arm.parameter(arm.setback)
         found = bf._station(arm.faces[0], arm.faces[1], arm.edge, u,
-                            radius, convex)
+                            arm.radius_at(u), convex)
         if found is None:
             return False
         arm.station = found[0]
@@ -496,8 +509,9 @@ def _loop(junction: Junction) -> list[Piece]:
         before = junction.shared[i - 1]
         after = junction.shared[i]
         start, end = arm.contact(before), arm.contact(after)
-        curves.append((bf._blend(start, end, arm.station.centre,
-                                 arm.radius), None, arm, "arc"))
+        radius = arm.radius_at(arm.parameter(arm.setback))
+        curves.append((bf._blend(start, end, arm.station.centre, radius),
+                       None, arm, "arc"))
         nxt = junction.arms[(i + 1) % count]
         link = _connector(after, end, -arm.away, nxt.contact(after),
                           nxt.away, junction.point, arm.width + nxt.width)
@@ -515,8 +529,8 @@ def _middle_of(curves: list[Piece]) -> App.Vector:
 
 def _round_beside(arm: Arm, arc: Any, step: float) -> Any:
     """The arm's end arc, moved a step further from the junction."""
-    radius = arm.radius
     u = arm.parameter(arm.setback + step)
+    radius = arm.radius_at(u)
     found = bf._station(arm.faces[0], arm.faces[1], arm.edge, u, radius,
                         bf._convex_edge(arm.edge_shape, arm.edge))
     if found is None:
