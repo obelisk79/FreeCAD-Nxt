@@ -839,13 +839,13 @@ class SketchOverlay(QtCore.QObject):
         world = [(edit.A11, edit.A12, edit.A14),
                  (edit.A21, edit.A22, edit.A24),
                  (edit.A31, edit.A32, edit.A34)]
-        rows = []
-        for j in (0, 1, 3):
-            rows.append(tuple(
+
+        def cell(j: int, k: int) -> float:
+            return float(
                 sum(world[i][k] * volume[i][j] for i in range(3))
-                + (volume[3][j] if k == 2 else 0.0)
-                for k in range(3)))
-        return rows
+                + (volume[3][j] if k == 2 else 0.0))
+
+        return [(cell(j, 0), cell(j, 1), cell(j, 2)) for j in (0, 1, 3)]
 
     @staticmethod
     def _point_by_point(view: Any, scale: float, height: float) -> Any:
