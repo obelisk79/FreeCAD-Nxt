@@ -29,6 +29,7 @@ ACTIONS: dict[str, str] = {
     "nxt:edit_sketch": QT_TRANSLATE_NOOP("NxtMenu", "Edit associated sketch"),
     "nxt:roll_forward": QT_TRANSLATE_NOOP("NxtMenu", "Roll forward to here"),
     "nxt:make_active": QT_TRANSLATE_NOOP("NxtMenu", "Make active"),
+    "nxt:make_inactive": QT_TRANSLATE_NOOP("NxtMenu", "Make inactive"),
     "nxt:select_group_contents": QT_TRANSLATE_NOOP(
         "NxtMenu", "Select group contents"),
     "nxt:select_instances": QT_TRANSLATE_NOOP(

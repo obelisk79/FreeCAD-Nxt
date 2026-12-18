@@ -1678,6 +1678,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Make inactive</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Select group contents</source>
         <translation type="unfinished"></translation>
     </message>

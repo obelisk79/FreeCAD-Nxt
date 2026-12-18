@@ -142,6 +142,15 @@ class DefaultFileTests(unittest.TestCase):
         menu = self.resolve(assembly)
         self.assertEqual(menu.lead.command, "nxt:make_active")
 
+    def test_the_active_one_leads_with_make_inactive(self) -> None:
+        body = obj("PartDesign::Body", "Part::BodyBase", "Part::Feature",
+                   flags=(*SHAPED, "active"))
+        self.assertEqual(self.resolve(body).lead.command, "nxt:make_inactive")
+        assembly = obj("Assembly::AssemblyObject", "App::Part",
+                       flags=(*SHAPED, "active"))
+        self.assertEqual(self.resolve(assembly).lead.command,
+                         "nxt:make_inactive")
+
     def test_a_sketch_in_a_body_can_be_moved_like_a_feature(self) -> None:
         inside = self.resolve(obj(*SKETCH, flags=SHAPED, in_body=True))
         self.assertIn("PartDesign_MoveFeature", section(inside, "Organize"))

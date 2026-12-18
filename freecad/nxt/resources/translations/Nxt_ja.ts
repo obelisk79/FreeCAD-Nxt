@@ -1687,6 +1687,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>アクティブにする</translation>
     </message>
     <message>
+        <source>Make inactive</source>
+        <translation>非アクティブにする</translation>
+    </message>
+    <message>
         <source>Select group contents</source>
         <translation>グループの中身を選択</translation>
     </message>
