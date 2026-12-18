@@ -23,6 +23,8 @@ FLAGS = frozenset({
     # A Body's sketch, datum or binder the rollback bar can rest below,
     # and whether it does now.
     "bar_target", "bar_here",
+    # The active Body, Part or Assembly.
+    "active",
 })
 
 #: FreeCAD's ViewProvider::EditMode values for `edit:` items.

@@ -29,8 +29,9 @@ def build(bridge: TreeBridge, names: list[str]) -> dict[str, Any]:
     objects = [o for o in (doc.getObject(n) for n in names) if o is not None]
     if not objects:
         return {}
-    selection = [_with_bar(bridge, facts.of(o, nodes.get(o.Name), nodes),
-                           o.Name) for o in objects]
+    selection = [_with_active(bridge, _with_bar(
+        bridge, facts.of(o, nodes.get(o.Name), nodes), o.Name), o.Name)
+        for o in objects]
     resolved = menus.for_selection(selection)
     subject = present.Subject(
         title=(objects[0].Label if len(objects) == 1
@@ -329,6 +330,13 @@ def _with_bar(bridge: TreeBridge, found: Any, name: str) -> Any:
     return replace(found, flags=found.flags | flags)
 
 
+def _with_active(bridge: TreeBridge, found: Any, name: str) -> Any:
+    """Whether the tree marks it active, which only the tree knows."""
+    if name not in (bridge._active, bridge._active_part):
+        return found
+    return replace(found, flags=found.flags | {"active"})
+
+
 def _set_tip(bridge: TreeBridge, objects: list[Any]) -> None:
     node = bridge._snapshot.nodes.get(objects[0].Name)
     if node is None or not node.body:
@@ -554,6 +562,7 @@ _ACTIONS: dict[str, Action] = {
     "set_tip": _set_tip,
     "roll_forward": _set_tip,
     "make_active": _make_active,
+    "make_inactive": _make_active,
     "select_group_contents": _select_group_contents,
     "select_instances": _select_instances,
     "suppress": _suppress,

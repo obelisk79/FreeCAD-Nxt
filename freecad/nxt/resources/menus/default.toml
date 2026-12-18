@@ -45,7 +45,7 @@
 #                 failed past_tip is_tip solver_issues has_expression
 #                 has_dependents has_inputs out_of_date editable_placement
 #                 suppressible suppressed has_shape shown_in_3d editing
-#                 attachable linked has_sketch
+#                 attachable linked has_sketch active
 #   count         a number, "N+" or "any" (the default), against the
 #                 selection's size
 #
@@ -227,6 +227,14 @@ Organize = [
 id = "assembly"
 when = { type = "Assembly::Assembly*" }
 lead = "nxt:make_active"
+
+# ------------------------------------------------ the active Body or Assembly
+# After both: the later lead wins.
+
+[[menu]]
+id = "active"
+when = { type = ["PartDesign::Body", "Assembly::Assembly*"], flags = ["active"] }
+lead = "nxt:make_inactive"
 
 # ------------------------------------------------------------ Part primitives
 

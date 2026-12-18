@@ -1687,6 +1687,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>Activar</translation>
     </message>
     <message>
+        <source>Make inactive</source>
+        <translation>Desactivar</translation>
+    </message>
+    <message>
         <source>Select group contents</source>
         <translation>Seleccionar contenido</translation>
     </message>

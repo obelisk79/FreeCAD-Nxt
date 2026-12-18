@@ -1687,6 +1687,10 @@ The sketch&apos;s axes, by their geometry index.</extracomment>
         <translation>设为活动对象</translation>
     </message>
     <message>
+        <source>Make inactive</source>
+        <translation>设为非活动对象</translation>
+    </message>
+    <message>
         <source>Select group contents</source>
         <translation>选择组内内容</translation>
     </message>
