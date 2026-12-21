@@ -317,5 +317,44 @@ class FitTests(unittest.TestCase):
         self.assertEqual(fit(Quantity(5.0, MM), True), (True, "5.00 mm"))
 
 
+class OwnObjectTests(unittest.TestCase):
+    """A field reaches its own object as it does any other."""
+
+    def setUp(self) -> None:
+        doc = types.SimpleNamespace(Objects=[])
+        self.varset = types.SimpleNamespace(
+            Name="VarSet", Label="VarSet", TypeId="App::VarSet",
+            PropertiesList=["Label", "Width", "Height"], Document=doc)
+        self.pad = types.SimpleNamespace(
+            Name="Pad", Label="Pad", TypeId="PartDesign::Pad",
+            PropertiesList=["Length"], Document=doc)
+        doc.Objects = [self.varset, self.pad]
+        doc.getObject = {o.Name: o for o in doc.Objects}.get
+        app, _gui = fakes.install()
+        had = getattr(app, "getDocument", None)
+        self.addCleanup(setattr, app, "getDocument", had)
+        app.getDocument = lambda _name: doc
+
+    def offered(self, owner: str, text: str) -> list[tuple[str, str]]:
+        return [(s["label"], s["insert"]) for s in ex.Expressions().suggest(
+            "Doc#" + owner, text, len(text))]
+
+    def test_its_object_by_name(self) -> None:
+        self.assertIn(("VarSet", "VarSet."), self.offered("VarSet", "=Var"))
+
+    def test_its_properties_through_its_name(self) -> None:
+        self.assertEqual(self.offered("VarSet", "=VarSet.Wi"),
+                         [("Width", "Width")])
+        self.assertEqual(self.offered("VarSet", "=VarSet.Wi"),
+                         self.offered("Pad", "=VarSet.Wi"))
+
+    def test_its_name_is_not_reported_unknown(self) -> None:
+        self.assertEqual(ex.why(self.varset, "VarSet.Width * 2"), "")
+
+    def test_a_name_in_the_wrong_case_is_fixed(self) -> None:
+        self.assertEqual(ex.prepared(self.varset, "=varset.Width * 2"),
+                         "VarSet.Width * 2")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

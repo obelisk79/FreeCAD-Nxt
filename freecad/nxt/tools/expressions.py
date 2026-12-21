@@ -343,9 +343,9 @@ def _owner(path: str) -> Any:
     return doc.getObject(name) if doc is not None and name else None
 
 
-def _named(doc: Any, skip: Any = None) -> list[tuple[str, str]]:
+def _named(doc: Any) -> list[tuple[str, str]]:
     return [(str(o.Name), str(getattr(o, "Label", o.Name)))
-            for o in getattr(doc, "Objects", ()) if o is not skip]
+            for o in getattr(doc, "Objects", ())]
 
 
 def prepared(obj: Any, text: str) -> str:
@@ -354,7 +354,7 @@ def prepared(obj: Any, text: str) -> str:
     doc = getattr(obj, "Document", None)
     if doc is None or not expression:
         return expression
-    return fixed_case(expression, _named(doc, obj),
+    return fixed_case(expression, _named(doc),
                       set(getattr(obj, "PropertiesList", ())))
 
 
@@ -363,7 +363,7 @@ def why(obj: Any, expression: str) -> str:
     doc = getattr(obj, "Document", None)
     if not hasattr(doc, "Objects"):
         return ""
-    return unknown_name(expression, _named(doc, obj),
+    return unknown_name(expression, _named(doc),
                         set(getattr(obj, "PropertiesList", ())))
 
 
@@ -426,7 +426,7 @@ class Expressions(QtCore.QObject):
         if obj is None:
             return []
         doc = obj.Document
-        objects = _named(doc, obj)
+        objects = _named(doc)
 
         def properties_of(name: str) -> list[str] | None:
             found = resolve(name, objects)
