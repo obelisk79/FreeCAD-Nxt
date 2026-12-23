@@ -8,8 +8,9 @@ changes, not FreeCAD's selection.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
-from typing import Any, Protocol
+from bisect import bisect_left, bisect_right
+from collections.abc import Iterator, Sequence
+from typing import Any, NamedTuple, Protocol
 
 
 class SelectionEntry(Protocol):
@@ -144,8 +145,12 @@ class Selected:
         return top_name, subname
 
 
-def target(doc: Any, top_name: str, subname: str) -> str | None:
-    """The name of the row to reveal for one pick, or None."""
+def target(doc: Any, top_name: str, subname: str,
+           makers: Makers | None = None) -> str | None:
+    """The name of the row to reveal for one pick, or None.
+
+    `makers` keeps what was read of the features for the next pick.
+    """
     top = doc.getObject(top_name) if doc is not None else None
     if top is None:
         return None
@@ -159,7 +164,8 @@ def target(doc: Any, top_name: str, subname: str) -> str | None:
             picked = leaf
     made_by = origin(picked, subname)
     if made_by is not None:
-        made_by = _first_holding(picked, subname, made_by)
+        made_by = _first_holding(picked, subname, made_by,
+                                 makers or Makers())
     return (made_by or picked).Name
 
 
@@ -167,41 +173,160 @@ def target(doc: Any, top_name: str, subname: str) -> str | None:
 _ON_SURFACE = 1e-6
 
 
-def _surface_points(face: Any) -> list[Any]:
-    """Points on `face`'s surface: its vertices and its middle."""
+#: How many of a face's corners are looked for in another face.
+_CORNERS = 4
+#: The surface whose faces' boxes are exact: its mesh cuts no corners.
+_PLANE = "Part::GeomPlane"
+#: FreeCAD measures a curved face's box on its mesh, which cuts corners:
+#: far more than a mesh may stray, as a part of the shape's size.
+_MESH_MARGIN = 0.01
+
+
+#: Least x, y and z, then the greatest.
+_Box = tuple[float, float, float, float, float, float]
+
+
+def _box_of(shape: Any, margin: float = 0.0) -> _Box:
+    box = shape.BoundBox
+    return (box.XMin - margin, box.YMin - margin, box.ZMin - margin,
+            box.XMax + margin, box.YMax + margin, box.ZMax + margin)
+
+
+class _Part(NamedTuple):
+    """A face of a feature, with what a pick is compared to."""
+
+    face: Any
+    surface: Any
+
+
+def _meet(a: _Box, b: _Box) -> bool:
+    return (a[0] <= b[3] and a[3] >= b[0] and a[1] <= b[4]
+            and a[4] >= b[1] and a[2] <= b[5] and a[5] >= b[2])
+
+
+class _Row:
+    """Faces along x, to find those near a pick without asking each."""
+
+    def __init__(self, parts: list[tuple[_Box, _Part]]) -> None:
+        self._parts = sorted(parts, key=lambda part: part[0][0])
+        self._starts = [box[0] for box, _part in self._parts]
+        self._widest = max((box[3] - box[0] for box, _part in parts),
+                           default=0.0)
+
+    def near(self, picked: _Box) -> Iterator[_Part]:
+        first = bisect_left(self._starts, picked[0] - self._widest)
+        last = bisect_right(self._starts, picked[3])
+        for box, part in self._parts[first:last]:
+            if _meet(box, picked):
+                yield part
+
+
+class _Picked(NamedTuple):
+    face: Any
+    kind: type
+    box: _Box
+    corners: list[Any]
+    #: Points on its surface: its corners and its middle.
+    points: list[Any]
+
+
+def _picked_face(face: Any) -> _Picked:
     u0, u1, v0, v1 = face.ParameterRange
-    points = [v.Point for v in face.Vertexes]
-    points.append(face.Surface.value((u0 + u1) / 2, (v0 + v1) / 2))
-    return points
+    corners = [v.Point for v in face.Vertexes]
+    middle = face.Surface.value((u0 + u1) / 2, (v0 + v1) / 2)
+    return _Picked(face, type(face.Surface), _box_of(face), corners,
+                   [*corners, middle])
 
 
-def _on_surface_of(face: Any, part: Any, points: list[Any]) -> bool:
-    """Whether `face` is a piece of `part`: on its surface, touching it.
+def _touches(part: _Part, picked: _Picked) -> bool:
+    """Whether two faces on one surface meet; the distance is dear."""
+    for corner in picked.corners[:_CORNERS]:
+        if part.face.isPartOfDomain(*part.surface.parameter(corner)):
+            return True
+    return bool(part.face.distToShape(picked.face)[0] < _ON_SURFACE)
+
+
+def _is_piece(picked: _Picked, part: _Part) -> bool:
+    """Whether `picked` is a piece of `part`: on its surface, touching it.
 
     A later feature may trim a face it did not make; the piece left keeps
     its maker's surface.
     """
-    if type(face.Surface) is not type(part.Surface):
-        return False
     try:
-        if any(part.Surface.projectPoint(p, "LowerDistance") > _ON_SURFACE
-               for p in points):
+        if any(part.surface.projectPoint(p, "LowerDistance") > _ON_SURFACE
+               for p in picked.points):
             return False
-        return bool(part.distToShape(face)[0] < _ON_SURFACE)
+        if part.surface.TypeId == _PLANE and not _meet(
+                _box_of(part.face, _ON_SURFACE), picked.box):
+            return False
+        return _touches(part, picked)
     except Exception:
         return False
 
 
-def _holds(feature: Any, face: Any) -> bool:
-    try:
-        points = _surface_points(face)
-        return any(_on_surface_of(face, f, points)
-                   for f in feature.Shape.Faces)
-    except Exception:
-        return False
+class _Faces:
+    """A feature's faces, read as far as the picks so far need."""
+
+    def __init__(self, shape: Any) -> None:
+        self.shape = shape
+        self._asked = False
+        self._kinds: dict[type, _Row] | None = None
+
+    def near(self, picked: _Picked) -> Iterator[_Part]:
+        """The faces on `picked`'s kind of surface that may touch it.
+
+        Boxes are dearer to read than one pick gains by them.
+        """
+        if self._asked and self._kinds is None:
+            self._kinds = self._read()
+        self._asked = True
+        if self._kinds is not None:
+            if picked.kind in self._kinds:
+                yield from self._kinds[picked.kind].near(picked.box)
+            return
+        for face in self.shape.Faces:
+            surface = face.Surface
+            if type(surface) is picked.kind:
+                yield _Part(face, surface)
+
+    def _read(self) -> dict[type, _Row]:
+        margin = max(self.shape.BoundBox.DiagonalLength * _MESH_MARGIN,
+                     _ON_SURFACE)
+        kinds: dict[type, list[tuple[_Box, _Part]]] = {}
+        for face in self.shape.Faces:
+            surface = face.Surface
+            kinds.setdefault(type(surface), []).append(
+                (_box_of(face, margin), _Part(face, surface)))
+        return {kind: _Row(parts) for kind, parts in kinds.items()}
 
 
-def _first_holding(picked: Any, subname: str, found: Any) -> Any:
+class Makers:
+    """Which features have a face; their faces are read once.
+
+    For one burst of picks: it doesn't notice a recompute.
+    """
+
+    def __init__(self) -> None:
+        self._faces: dict[tuple[str, str], _Faces] = {}
+
+    def holds(self, feature: Any, face: Any) -> bool:
+        """Whether `feature` has `face`, or a face it is a piece of."""
+        try:
+            key = (str(feature.Document.Name), str(feature.Name))
+            if key not in self._faces:
+                self._faces[key] = _Faces(feature.Shape)
+            faces = self._faces[key]
+            if faces.shape.findSubShape(face)[1]:
+                return True
+            picked = _picked_face(face)
+            return any(_is_piece(picked, part)
+                       for part in faces.near(picked))
+        except Exception:
+            return False
+
+
+def _first_holding(picked: Any, subname: str, found: Any,
+                   makers: Makers) -> Any:
     """The earliest feature from `found` that has the face, or a piece of it.
 
     The element map can trace a face that a later feature made to an
@@ -216,7 +341,7 @@ def _first_holding(picked: Any, subname: str, found: Any) -> Any:
     except Exception:
         return found
     if face is None or getattr(face, "ShapeType", "") != "Face" \
-            or _holds(found, face):
+            or makers.holds(found, face):
         return found
     chain = []
     current = getattr(picked, "Tip", None) or picked
@@ -228,6 +353,6 @@ def _first_holding(picked: Any, subname: str, found: Any) -> Any:
     if current is not found:
         return found
     for feature in reversed(chain):
-        if _is_feature(feature) and _holds(feature, face):
+        if _is_feature(feature) and makers.holds(feature, face):
             return feature
     return found

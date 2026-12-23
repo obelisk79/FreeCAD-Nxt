@@ -135,6 +135,142 @@ class TargetTests(unittest.TestCase):
         self.assertIsNone(picking.target(body(), "Nothing", "Face1"))
 
 
+class Plane:
+    """The plane at a height, by x and y."""
+
+    TypeId = "Part::GeomPlane"
+
+    def __init__(self, z: float) -> None:
+        self.z = z
+
+    def value(self, u: float, v: float) -> tuple[float, float, float]:
+        return u, v, self.z
+
+    def parameter(self, point: Any) -> tuple[float, float]:
+        return point[0], point[1]
+
+    def projectPoint(self, point: Any,
+                     _what: str) -> float:  # noqa: N802
+        return float(abs(point[2] - self.z))
+
+
+class Bent(Plane):
+    """Another kind of surface, as flat as the first."""
+
+    TypeId = "Part::GeomBSplineSurface"
+
+
+class Rect:
+    """A face from (x0, y0) to (x1, y1), less a corner that is cut off."""
+
+    ShapeType = "Face"
+
+    def __init__(self, x0: float, y0: float, x1: float, y1: float,
+                 z: float = 0, kind: type = Plane, hole: bool = False
+                 ) -> None:
+        self.sides, self.hole = (x0, y0, x1, y1), hole
+        self.Surface = kind(z)
+        self.ParameterRange = (x0, x1, y0, y1)
+        self.Vertexes = [types.SimpleNamespace(Point=(x, y, z))
+                         for x in (x0, x1) for y in (y0, y1)]
+        self.BoundBox = types.SimpleNamespace(
+            XMin=x0, YMin=y0, ZMin=z, XMax=x1, YMax=y1, ZMax=z)
+        self.measured = 0
+
+    def isPartOfDomain(self, u: float, v: float) -> bool:  # noqa: N802
+        x0, y0, x1, y1 = self.sides
+        return not self.hole and x0 <= u <= x1 and y0 <= v <= y1
+
+    def distToShape(self, other: Rect) -> tuple[float]:  # noqa: N802
+        self.measured += 1
+        a, b = self.sides, other.sides
+        return (max(b[0] - a[2], a[0] - b[2], b[1] - a[3],
+                    a[1] - b[3], 0.0),)
+
+
+class Solid:
+    """A feature with faces; reading them is counted."""
+
+    def __init__(self, *faces: Rect) -> None:
+        self.Document = types.SimpleNamespace(Name="Doc")
+        self.Name = "Solid%x" % id(self)
+        self.faces = list(faces)
+        self.read = 0
+        self.BoundBox = types.SimpleNamespace(DiagonalLength=100.0)
+
+    @property
+    def Shape(self) -> Solid:  # noqa: N802
+        return self
+
+    @property
+    def Faces(self) -> list[Rect]:  # noqa: N802
+        self.read += 1
+        return self.faces
+
+    def findSubShape(self, face: Rect) -> tuple[str, int]:  # noqa: N802
+        return "Face", next((i + 1 for i, f in enumerate(self.faces)
+                             if f is face), 0)
+
+
+class MakerTests(unittest.TestCase):
+    """Whether a feature has a picked face, or one it is a piece of."""
+
+    def holds(self, solid: Solid, face: Rect) -> bool:
+        """The same for one click as for a pick late in a burst."""
+        once = picking.Makers().holds(solid, face)
+        makers = picking.Makers()
+        for _pick in range(3):
+            self.assertEqual(makers.holds(solid, face), once)
+        return once
+
+    def test_its_own_face_needs_no_look_at_the_others(self) -> None:
+        own = Rect(0, 0, 10, 10)
+        solid = Solid(own, Rect(0, 0, 10, 10, 5))
+        self.assertTrue(self.holds(solid, own))
+        self.assertEqual(solid.read, 0)
+
+    def test_a_piece_of_a_face_without_measuring(self) -> None:
+        whole = Rect(0, 0, 10, 10)
+        self.assertTrue(self.holds(Solid(whole), Rect(2, 2, 4, 4)))
+        self.assertEqual(whole.measured, 0)
+
+    def test_a_piece_whose_corners_lie_outside_is_measured(self) -> None:
+        for kind in (Plane, Bent):
+            whole = Rect(4, 4, 6, 6, kind=kind)
+            self.assertTrue(self.holds(Solid(whole),
+                                       Rect(0, 0, 10, 10, kind=kind)))
+            self.assertGreater(whole.measured, 0)
+
+    def test_faces_apart_on_one_plane(self) -> None:
+        far = Rect(50, 0, 60, 10)
+        self.assertFalse(self.holds(Solid(far), Rect(0, 0, 10, 10)))
+        self.assertEqual(far.measured, 0)       # their boxes tell
+
+    def test_a_mesh_that_cuts_corners_hides_no_touch(self) -> None:
+        # The box of a curved face, as measured on its mesh, is short.
+        bent = Rect(0, 0, 10, 10, kind=Bent, hole=True)
+        bent.BoundBox.XMax = 9.5
+        self.assertTrue(self.holds(Solid(bent),
+                                   Rect(9.8, 0, 20, 10, kind=Bent)))
+
+    def test_other_surfaces_do_not_count(self) -> None:
+        self.assertFalse(self.holds(Solid(Rect(0, 0, 10, 10, z=1)),
+                                    Rect(0, 0, 10, 10)))
+        self.assertFalse(self.holds(Solid(Rect(0, 0, 10, 10, kind=Bent)),
+                                    Rect(0, 0, 10, 10)))
+
+    def test_a_burst_reads_the_faces_twice_at_most(self) -> None:
+        solid = Solid(*(Rect(i, 0, i + 1, 1) for i in range(20)))
+        makers = picking.Makers()
+        for i in range(20):
+            self.assertTrue(makers.holds(solid, Rect(i, 0, i + 1, 1)))
+        self.assertEqual(solid.read, 2)
+
+    def test_a_shape_that_cannot_be_read_holds_nothing(self) -> None:
+        self.assertFalse(picking.Makers().holds(
+            types.SimpleNamespace(Name="X"), Rect(0, 0, 1, 1)))
+
+
 class PickTests(unittest.TestCase):
 
     def entry(self) -> Any:

@@ -430,11 +430,13 @@ class TreeBridge(QtCore.QObject):
         added, self._added = self._added, []
         self.sync_selection()
         selections: dict[str, picking.Selected] = {}
+        makers = picking.Makers()
         for doc_name, top, subname in added:
             if doc_name not in selections:
                 selections[doc_name] = picking.Selected(
                     self._selection_ex(doc_name))
-            self.picked(doc_name, top, subname, selections[doc_name])
+            self.picked(doc_name, top, subname, selections[doc_name],
+                        makers)
 
     @staticmethod
     def _selection_ex(doc_name: str) -> list[picking.SelectionEntry]:
@@ -445,12 +447,14 @@ class TreeBridge(QtCore.QObject):
             return []
 
     def picked(self, doc_name: str, top: str, subname: str,
-               selection: picking.Selected) -> None:
+               selection: picking.Selected,
+               makers: picking.Makers | None = None) -> None:
         """Reveal the feature that made a pick outside the panel."""
         full = subname
         try:
             top, full = selection.full_pick(top, subname)
-            name = picking.target(App.getDocument(doc_name), top, full)
+            name = picking.target(App.getDocument(doc_name), top, full,
+                                  makers)
         except Exception:
             log.error("could not trace the pick %s.%s" % (top, subname))
             name = None

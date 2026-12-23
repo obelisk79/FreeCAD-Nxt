@@ -996,7 +996,7 @@ class PickTests(unittest.TestCase):
     def test_the_maker_is_marked_until_the_selection_changes(self) -> None:
         original = bridge_mod.picking.target
         bridge_mod.App.getDocument = lambda _name: DOC
-        bridge_mod.picking.target = lambda _doc, _top, _sub: "B"
+        bridge_mod.picking.target = lambda *_pick: "B"
         try:
             SELECTION.addSelection("Doc", "E")
             self.bridge.added("Doc", "E", "Face1")
