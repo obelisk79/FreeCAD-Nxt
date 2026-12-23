@@ -44,6 +44,7 @@ class MutedModel:
 
     def __init__(self) -> None:
         self._node: Any = None
+        self._group: Any = None
         self._doc = ""
         self._names: list[str] = []
         self._lightness = -1.0
@@ -70,20 +71,30 @@ class MutedModel:
         node.transparency.setIgnored(True)
         node.shininess.setIgnored(True)
         node.setOverride(True)
-        self._node, self._doc, self._names = node, doc.Name, []
+        # A shape coloured by face would look up a colour per face in the
+        # one grey, and draw whatever lies past it.
+        binding = coin.SoMaterialBinding()
+        binding.value = coin.SoMaterialBinding.OVERALL
+        binding.setOverride(True)
+        group = coin.SoGroup()
+        group.addChild(node)
+        group.addChild(binding)
+        self._node, self._group = node, group
+        self._doc, self._names = doc.Name, []
         for obj in doc.Objects:
             view = getattr(obj, "ViewObject", None)
             if obj is sketch or view is None or _is_container(obj):
                 continue
             with contextlib.suppress(Exception):    # no scene of its own
-                view.RootNode.insertChild(node, 0)
+                view.RootNode.insertChild(group, 0)
                 self._names.append(obj.Name)
 
     def release(self) -> None:
         """Take the material out of every shape it was put in."""
-        node, self._node = self._node, None
+        group, self._group = self._group, None
+        self._node = None
         self._lightness = -1.0
-        if node is None:
+        if group is None:
             return
         doc: Any = None
         with contextlib.suppress(Exception):    # the document was closed
@@ -92,7 +103,7 @@ class MutedModel:
             obj = doc.getObject(name)
             with contextlib.suppress(Exception):    # deleted during the edit
                 root = obj.ViewObject.RootNode
-                index = root.findChild(node)
+                index = root.findChild(group)
                 if index >= 0:
                     root.removeChild(index)
         self._names = []
