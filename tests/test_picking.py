@@ -143,20 +143,41 @@ class PickTests(unittest.TestCase):
             SubElementNames=["Pocket002.;#12:3;:H9,F.Face2",
                              "Pocket002." + OWN + ".Face23"])
 
+    def full_pick(self, top: str, sub: str, entries: list[Any]
+                  ) -> tuple[str, str]:
+        return picking.Selected(entries).full_pick(top, sub)
+
+    def test_the_newest_entry_that_fits_is_the_pick(self) -> None:
+        def entry(top: str, *names: str) -> Any:
+            return types.SimpleNamespace(
+                Object=types.SimpleNamespace(Name=top),
+                SubElementNames=list(names))
+
+        entries = [entry("Body", "A.;#1;:H1,F.Face1", "A.;#2;:H1,F.Face1",
+                         "A.Face1"),
+                   entry("Other", "B.;#3;:H1,F.Face1")]
+        self.assertEqual(self.full_pick("A", "Face1", entries),
+                         ("Body", "A.;#2;:H1,F.Face1"))
+        self.assertEqual(self.full_pick("Other", "Face1", entries),
+                         ("Other", "B.;#3;:H1,F.Face1"))
+        self.assertEqual(self.full_pick("C", "Face1", entries),
+                         ("C", "Face1"))
+        self.assertEqual(self.full_pick("A", "Face1", []), ("A", "Face1"))
+
     def test_the_selection_supplies_the_mapped_name(self) -> None:
         # What the observer is told, and what the selection holds.
         self.assertEqual(
-            picking.full_pick("Pocket002", "Face23", [self.entry()]),
+            self.full_pick("Pocket002", "Face23", [self.entry()]),
             ("Body", "Pocket002." + OWN + ".Face23"))
         self.assertEqual(
-            picking.full_pick("Body", "Pocket002.Face23", [self.entry()]),
+            self.full_pick("Body", "Pocket002.Face23", [self.entry()]),
             ("Body", "Pocket002." + OWN + ".Face23"))
         self.assertEqual(
-            picking.full_pick("Pocket002", "Face5", [self.entry()]),
+            self.full_pick("Pocket002", "Face5", [self.entry()]),
             ("Pocket002", "Face5"))
 
     def test_the_whole_live_path(self) -> None:
-        top, sub = picking.full_pick("Pocket002", "Face23", [self.entry()])
+        top, sub = self.full_pick("Pocket002", "Face23", [self.entry()])
         self.assertEqual(picking.target(body(), top, sub), "Pocket001")
 
     def test_names(self) -> None:

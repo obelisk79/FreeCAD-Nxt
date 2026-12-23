@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable
 from functools import partial
 from typing import Any
 
@@ -429,10 +429,11 @@ class TreeBridge(QtCore.QObject):
     def _trace_added(self) -> None:
         added, self._added = self._added, []
         self.sync_selection()
-        selections: dict[str, list[picking.SelectionEntry]] = {}
+        selections: dict[str, picking.Selected] = {}
         for doc_name, top, subname in added:
             if doc_name not in selections:
-                selections[doc_name] = self._selection_ex(doc_name)
+                selections[doc_name] = picking.Selected(
+                    self._selection_ex(doc_name))
             self.picked(doc_name, top, subname, selections[doc_name])
 
     @staticmethod
@@ -444,11 +445,11 @@ class TreeBridge(QtCore.QObject):
             return []
 
     def picked(self, doc_name: str, top: str, subname: str,
-               selection: Sequence[picking.SelectionEntry]) -> None:
+               selection: picking.Selected) -> None:
         """Reveal the feature that made a pick outside the panel."""
         full = subname
         try:
-            top, full = picking.full_pick(top, subname, selection)
+            top, full = selection.full_pick(top, subname)
             name = picking.target(App.getDocument(doc_name), top, full)
         except Exception:
             log.error("could not trace the pick %s.%s" % (top, subname))

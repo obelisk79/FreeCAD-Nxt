@@ -13,7 +13,7 @@ from typing import Any, Protocol
 
 
 class SelectionEntry(Protocol):
-    """What `full_pick` reads of a Gui.Selection.getSelectionEx entry."""
+    """What `Selected` reads of a Gui.Selection.getSelectionEx entry."""
 
     @property
     def Object(self) -> Any: ...  # noqa: N802
@@ -119,23 +119,29 @@ def origin(obj: Any, subname: str) -> Any:
     return found
 
 
-def full_pick(top_name: str, subname: str,
-              selection: Sequence[SelectionEntry]) -> tuple[str, str]:
-    """The pick as the selection holds it: (top object, full subname).
+class Selected:
+    """A selection by element, for a burst of picks to look up."""
 
-    Only the selection's subname carries the mapped name; the observer's
-    does not. `selection` is Gui.Selection.getSelectionEx(doc, 0).
-    """
-    wanted = element_of(subname)
-    for entry in reversed(list(selection or [])):
-        entry_top = getattr(entry.Object, "Name", None)
-        for candidate in reversed(list(entry.SubElementNames or [])):
-            if not mapped_of(candidate) or element_of(candidate) != wanted:
-                continue
-            path = candidate.split(".")[:-2]
-            if entry_top == top_name or top_name in path:
-                return str(entry_top), candidate
-    return top_name, subname
+    def __init__(self, selection: Sequence[SelectionEntry]) -> None:
+        #: Per element, the newest first: (top object, full subname).
+        self._entries: dict[str, list[tuple[str | None, str]]] = {}
+        for entry in reversed(list(selection or [])):
+            top = getattr(entry.Object, "Name", None)
+            for name in reversed(list(entry.SubElementNames or [])):
+                if mapped_of(name):
+                    self._entries.setdefault(element_of(name), []).append(
+                        (top, name))
+
+    def full_pick(self, top_name: str, subname: str) -> tuple[str, str]:
+        """The pick as the selection holds it: (top object, full subname).
+
+        Only the selection's subname carries the mapped name; the
+        observer's does not.
+        """
+        for top, name in self._entries.get(element_of(subname), ()):
+            if top == top_name or top_name in name.split(".")[:-2]:
+                return str(top), name
+        return top_name, subname
 
 
 def target(doc: Any, top_name: str, subname: str) -> str | None:
