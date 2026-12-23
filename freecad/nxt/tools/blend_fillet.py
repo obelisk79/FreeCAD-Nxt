@@ -1205,6 +1205,24 @@ def tangent_chain(shape: Any, names: list[str],
     return names + ["Edge%d" % (i + 1) for i in sorted(seen - set(chosen))]
 
 
+#: Each base's last chain, by its hash: a new size changes neither the
+#: base nor the picks. The base is kept too, as another can share its hash.
+_chains_seen: dict[int, tuple[Any, tuple[list[str], bool], list[str]]] = {}
+
+
+def _chain_kept(base: Any, shape: Any, names: list[str],
+                fading: bool) -> list[str]:
+    """tangent_chain in `shape`, the copy of `base` being rounded."""
+    key, asked = base.hashCode(), (names, fading)
+    seen = _chains_seen.get(key)
+    if seen is None or seen[1] != asked or not seen[0].isEqual(base):
+        if len(_chains_seen) > 8:
+            _chains_seen.clear()
+        seen = _chains_seen[key] = (
+            base, asked, tangent_chain(shape, names, fading))
+    return list(seen[2])
+
+
 def _chain_joints(shape: Any, edges: list[Any]) -> list[App.Vector]:
     tolerance = max(shape.BoundBox.DiagonalLength * 1e-7, 1e-7)
     joints = []
@@ -3251,7 +3269,8 @@ class BlendFillet:
         names = expanded(shape, [name for _owner, names in obj.Edges
                                  for name in names])
         if getattr(obj, "TangentEdges", False):
-            return tangent_chain(shape, names, not self.FLAT)
+            return _chain_kept(obj.BaseFeature.Shape, shape, names,
+                               not self.FLAT)
         return names
 
     def execute(self, obj: Any) -> None:
