@@ -8,17 +8,20 @@ each texel is reprojected into the previous frame with the camera
 matrices Coin used, blended with the history where the depths agree, and
 the result is bound to unit 0 for the composite to read.
 
-After each frame a one-shot sensor bumps the occlusion shader's
-`dt_frame`, so the next one searches other slices: while the camera
-moves, the history adds them up (the per-frame budget is small, see
-ao_pipeline.TEMPORAL_QUALITY); once it stops, only the AO passes
-re-render, with new noise, until STILL_FRAMES frames have refined it.
+Each shading searches other slices, told by the occlusion shader's
+`dt_frame`: while the camera moves, the history adds up one a frame (the
+per-frame budget is small, see ao_pipeline.TEMPORAL_QUALITY). Once the
+picture has rested for REST_MS, it is refined by STILL_FRAMES more. A
+frame draws the whole model again, so each takes STILL_PASSES of them:
+only the AO passes re-render in between, with new noise.
 
 The GL goes through rawgl.py: PySide6's QtOpenGL, else PyOpenGL.
 """
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from typing import Any
 
 from ..core import pyopengl, rawgl
@@ -27,8 +30,16 @@ from ..core import pyopengl, rawgl
 MOVING_MAX = 4.0
 #: Frames of history once the camera stops.
 STILL_MAX = 24.0
-#: Extra frames rendered, for refinement, after the camera stops.
-STILL_FRAMES = 24
+#: Extra shadings, for refinement, after the camera stops.
+STILL_FRAMES = 25
+#: How many of them one frame of the view takes.
+STILL_PASSES = 3
+#: How long the picture rests before it is refined, in ms: a camera on
+#: its way or values stepped through bring a new one sooner.
+REST_MS = 100
+#: How late the end of that rest may come, in ms. Later, FreeCAD was busy,
+#: as with a recompute, and a new picture is likely on its way.
+LATE_MS = 20
 #: Depth mismatch, as a fraction of the AO radius, that rejects the
 #: history at a pixel. The radius follows the model's size; the depth
 #: itself does not (an orthographic camera may sit inside the model).
@@ -145,7 +156,16 @@ class Accumulator:
         #: The size the history textures hold; None: (re)clear them.
         self.allocated: tuple[int, int] | None = None
         self.still = 0
+        #: The occlusion was not blended into the history yet.
+        self.fresh = True
+        #: Renders the passes again within a frame, after the change it is
+        #: given (FramePass.repeat).
+        self.repeat: Callable[[Callable[[], None]], None] | None = None
         self.sensor = coin.SoOneShotSensor(self._next_frame, None)
+        self.rest = coin.SoAlarmSensor(self._rested, None)
+        self.due = 0.0
+        #: The picture has rested: frames may refine it.
+        self.rested = False
         self.node = coin.SoCallback()
         self.node.setCallback(self._render, None)
 
@@ -177,18 +197,42 @@ class Accumulator:
         self.allocated = None
         self.previous = None
         self.still = 0
+        self.fresh = True
+        self.rested = False
+        self.rest.unschedule()
         self.sensor.schedule()
 
     def release(self) -> None:
         """Let go of the scene graph; GL objects go with the context."""
         self.sensor.unschedule()
+        self.rest.unschedule()
+        self.repeat = None
         if self.frame is not None:
             self.frame.unref()
             self.frame = None
 
     def _next_frame(self, data: Any, sensor: Any) -> None:
+        self._turn()
+
+    def _rested(self, data: Any, sensor: Any) -> None:
+        if time.monotonic() - self.due > LATE_MS / 1000:
+            self._await_rest()
+        else:
+            self.rested = True
+            self._turn()
+
+    def _await_rest(self) -> None:
+        from pivy import coin
+        self.rest.unschedule()
+        self.rest.setTimeFromNow(coin.SbTime(REST_MS / 1000))
+        self.due = time.monotonic() + REST_MS / 1000
+        self.rest.schedule()
+
+    def _turn(self) -> None:
+        """Have the occlusion searched along other slices."""
         if self.frame is not None:
             self.frame.value = self.frame.value.getValue() + 1.0
+            self.fresh = True
 
     def _allocate(self, gl: rawgl.Backend) -> None:
         """History targets of the current size, empty: 0 frames."""
@@ -253,9 +297,19 @@ class Accumulator:
                 return
             view, projection = matrices(action)
             moving = self._moved(view, projection)
-            with gl.preserved_state():
-                result = self._accumulate(gl, current, view, projection,
-                                          moving)
+            if moving:
+                self.still = 0
+                self.rested = False
+                self.fresh = True
+            for _ in range(self._passes()):
+                with gl.preserved_state():
+                    if self.repeat is not None and not self.fresh:
+                        self.repeat(self._turn)
+                    self._accumulate(gl, current, view, projection, moving)
+                self.fresh = False
+                self.index = 1 - self.index
+                self.previous = (view, projection)
+                self.still += not moving
         except Exception as exc:  # noqa: BLE001 - called from Coin's render
             failed = True
             self.disabled = True
@@ -263,12 +317,15 @@ class Accumulator:
                                "AO temporal accumulation disabled (%s)"
                                % exc)
             return
-        gl.bind(0, result)
-        self.index = 1 - self.index
-        self.previous = (view, projection)
+        gl.bind(0, self.targets[1 - self.index].texture)
         if moving:
-            self.still = 0
+            self._await_rest()
+        elif self.rested and self.still < STILL_FRAMES:
             self.sensor.schedule()
-        elif self.still < STILL_FRAMES:
-            self.still += 1
-            self.sensor.schedule()
+
+    def _passes(self) -> int:
+        """How many shadings this frame adds to the history."""
+        if self.repeat is None or not self.rested \
+                or self.still >= STILL_FRAMES:
+            return int(self.fresh)
+        return min(STILL_PASSES, STILL_FRAMES - self.still)
