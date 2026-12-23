@@ -36,6 +36,15 @@ Row {
         inspector.setValue(spec.name, value, spec.unit || "");
     }
 
+    //: After an edit: what was clicked or typed gives way to the value
+    //: the object has.
+    function settle() {
+        editor.settle();
+        trailButton.settle();
+        for (var i = 0; i < besides.count; ++i)
+            besides.itemAt(i).settle();
+    }
+
     Row {
         visible: field.labelRoom > 0
         width: Math.max(0, field.labelRoom)
@@ -105,11 +114,14 @@ Row {
         spacing: 6
 
         Repeater {
-            model: field.beside
+            id: besides
+            model: field.beside.length
 
             Row {
                 id: other
-                required property var modelData
+                required property int index
+                readonly property var modelData: field.beside[index] || ({})
+                function settle() { besideEditor.settle(); }
                 spacing: 6
                 readonly property bool joined: other.modelData.editor === "segmented"
 
@@ -122,6 +134,7 @@ Row {
                     color: theme.textDim
                 }
                 ValueEditor {
+                    id: besideEditor
                     // Joined buttons take about half, leaving the field
                     // room for a few digits and its unit.
                     width: other.joined ? field.besideJoined : implicitWidth

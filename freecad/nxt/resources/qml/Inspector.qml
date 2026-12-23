@@ -27,6 +27,44 @@ Rectangle {
     //: Names on the left, editors beside them, alike down every card.
     readonly property real labelWidth: Math.min(96, Math.round(width * 0.28))
 
+    //: What changed since the cards were laid out: specs by place (`at`).
+    //: Filled in place, so that it tells no binding: `updated` does.
+    readonly property var latest: ({})
+    signal updated()
+
+    function current(spec) {
+        return root.latest[spec.at] || spec;
+    }
+
+    Connections {
+        target: inspector
+        ignoreUnknownSignals: true
+        function onLaidOut() {
+            for (var at in root.latest)
+                delete root.latest[at];
+        }
+        function onUpdated(specs) {
+            Object.assign(root.latest, specs);
+            root.updated();
+        }
+    }
+
+    // A field that stays while its value changes.
+    component LiveField: InspectorField {
+        id: live
+        required property var modelData
+        spec: root.current(modelData)
+        labelWidth: root.labelWidth
+        Connections {
+            target: root
+            function onUpdated() {
+                var now = root.current(live.modelData);
+                if (now !== live.spec)
+                    live.spec = now;
+                live.settle();
+            }
+        }
+    }
 
     Row {
         id: top
@@ -96,12 +134,21 @@ Rectangle {
         delegate: Item {
             id: slot
             required property var modelData
+            //: What the card says of itself, as it is now.
+            property var info: root.current(modelData)
             readonly property bool rest: !!modelData.rest
             readonly property bool tucked: !!modelData.behind && !root.restShown
             //: A MultiTransform's step: it can be dragged into another place.
             readonly property var step: modelData.step || null
             readonly property real dragged: stepDrag.active
                                             ? stepDrag.translation.y : 0
+
+            Connections {
+                target: root
+                function onUpdated() {
+                    slot.info = root.current(slot.modelData);
+                }
+            }
 
             z: stepDrag.active ? 2 : 0
             transform: Translate { y: slot.dragged }
@@ -136,7 +183,7 @@ Rectangle {
                 }
                 Text {
                     visible: !root.restShown
-                    text: slot.modelData.restCount || ""
+                    text: slot.info.restCount || ""
                     font.pixelSize: theme.fontAside
                     color: theme.textDim
                 }
@@ -212,7 +259,7 @@ Rectangle {
                         color: group.opened ? theme.accent : theme.chip
                         Text {
                             anchors.centerIn: parent
-                            text: group.modelData.number || ""
+                            text: slot.info.number || ""
                             font.pixelSize: theme.fontAside
                             font.bold: true
                             color: group.opened ? theme.accentText
@@ -229,7 +276,7 @@ Rectangle {
                         }
                     }
                     Text {
-                        text: group.modelData.title || group.modelData.name
+                        text: slot.info.title || group.modelData.name
                         font.pixelSize: theme.fontSmall
                         font.bold: true
                         font.underline: titleHover.hovered
@@ -249,11 +296,11 @@ Rectangle {
                         visible: !group.opened
                         width: parent.width - x - (stepButtons.visible
                                                    ? stepButtons.width + 5 : 0)
-                        horizontalAlignment: group.modelData.summary
+                        horizontalAlignment: slot.info.summary
                                              ? Text.AlignRight : Text.AlignLeft
                         elide: Text.ElideRight
-                        text: group.modelData.summary
-                              || group.modelData.count
+                        text: slot.info.summary
+                              || slot.info.count
                               || group.modelData.items.length
                         font.pixelSize: theme.fontSmall
                         color: theme.textDim
@@ -298,12 +345,7 @@ Rectangle {
 
                     Repeater {
                         model: group.opened ? group.modelData.items : []
-                        InspectorField {
-                            required property var modelData
-                            spec: modelData
-                            width: groupBody.width
-                            labelWidth: root.labelWidth
-                        }
+                        LiveField { width: groupBody.width }
                     }
                 }
 
@@ -371,12 +413,7 @@ Rectangle {
                         }
                         Repeater {
                             model: column.modelData.items
-                            InspectorField {
-                                required property var modelData
-                                spec: modelData
-                                width: column.width
-                                labelWidth: root.labelWidth
-                            }
+                            LiveField { width: column.width }
                         }
                     }
                 }
@@ -390,19 +427,14 @@ Rectangle {
                     Repeater {
                         model: group.opened && group.modelData.after
                                ? group.modelData.after : []
-                        InspectorField {
-                            required property var modelData
-                            spec: modelData
-                            width: groupBody.width
-                            labelWidth: root.labelWidth
-                        }
+                        LiveField { width: groupBody.width }
                     }
                 }
 
                 Text {
-                    visible: group.opened && !!group.modelData.hint
+                    visible: group.opened && !!slot.info.hint
                     width: parent.width
-                    text: group.modelData.hint || ""
+                    text: slot.info.hint || ""
                     wrapMode: Text.Wrap
                     font.pixelSize: group.banner ? theme.fontSmall
                                                  : theme.fontAside
@@ -440,12 +472,18 @@ Rectangle {
     component StepCard: Column {
         id: section
         property var spec: ({})
+        property var info: root.current(spec)
         readonly property bool headed: spec.heading !== false
         property bool opened: !!spec.open || !headed
         readonly property var fields: (spec.items || []).concat(
             (spec.columns || []).reduce(function (all, column) {
                 return all.concat(column.items);
             }, []), spec.after || [])
+
+        Connections {
+            target: root
+            function onUpdated() { section.info = root.current(section.spec); }
+        }
 
         spacing: root.gap
 
@@ -464,7 +502,7 @@ Rectangle {
                 onToggled: section.toggle()
             }
             Text {
-                text: section.spec.title || ""
+                text: section.info.title || ""
                 font.pixelSize: theme.fontSmall
                 font.bold: true
                 font.underline: sectionHover.hovered
@@ -477,24 +515,19 @@ Rectangle {
                 width: parent.width - x
                 horizontalAlignment: Text.AlignRight
                 elide: Text.ElideRight
-                text: section.spec.summary || ""
+                text: section.info.summary || ""
                 font.pixelSize: theme.fontSmall
                 color: theme.textDim
             }
         }
         Repeater {
             model: section.opened ? section.fields : []
-            InspectorField {
-                required property var modelData
-                spec: modelData
-                width: section.width
-                labelWidth: root.labelWidth
-            }
+            LiveField { width: section.width }
         }
         Text {
-            visible: section.opened && !!section.spec.hint
+            visible: section.opened && !!section.info.hint
             width: section.width
-            text: section.spec.hint || ""
+            text: section.info.hint || ""
             wrapMode: Text.Wrap
             font.pixelSize: theme.fontAside
             color: theme.textDim

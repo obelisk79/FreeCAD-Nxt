@@ -29,6 +29,15 @@ Item {
 
     //: The component fields, in the spec's order.
     property var partFields: []
+    //: What the field, or the components, last told: `settle` replaces it
+    //: with the value it gave, and leaves alone what is being typed.
+    property var sent: undefined
+    property bool partsSent: false
+
+    function send(text) {
+        editor.sent = text;
+        editor.edited(text);
+    }
 
     function sendParts(entered: var): void {
         var parts = [];
@@ -38,6 +47,7 @@ Item {
                                       && field.text !== field.rest))
                 parts.push([field.path, field.text]);
         }
+        editor.partsSent = true;
         if (parts.length === 1)
             partEdited(parts[0][0], parts[0][1]);
         else
@@ -72,13 +82,43 @@ Item {
         }
         if (field.text !== editor.shown
                 && !(editor.spec.mixed && field.text === ""))
-            editor.edited(field.text);
+            editor.send(field.text);
+    }
+
+    //: After an edit: a click, or text sent, gives way to the value the
+    //: object has now, which may not be the one asked for.
+    function settle() {
+        if (!later.running)
+            forget.triggered();
+        joined.settle();
+        toggle.settle();
+        editor.settleField();
+        if (editor.partsSent) {
+            editor.partsSent = false;
+            for (var i = 0; i < partFields.length; ++i)
+                partFields[i].settle();
+        }
+    }
+
+    function settleField() {
+        var stored = editor.spec.mixed ? "" : editor.shown;
+        var focused = field.input.activeFocus;
+        if (field.resting || (focused && field.text !== editor.sent))
+            return;
+        editor.sent = undefined;
+        if (field.text === stored)
+            return;
+        field.text = stored;
+        if (focused)
+            Qt.callLater(editor.selectValue);
     }
 
     function escaped(text) {
         return text.replace(/&/g, "&amp;").replace(/</g, "&lt;")
                    .replace(/>/g, "&gt;");
     }
+    //: A position's components; a rotation's follow them.
+    readonly property int axes: 3
     readonly property bool isField: editor.kind === "quantity"
                                     || editor.kind === "number"
                                     || editor.kind === "text"
@@ -313,7 +353,7 @@ Item {
                 stepFor: (editor.kind === "quantity" || editor.kind === "number")
                          && !editor.spec.mixed
                          ? editor.wheelFor(editor.spec.unit) : null
-                onStepped: editor.edited(field.text)
+                onStepped: editor.send(field.text)
                 Component.onCompleted: field.text = editor.spec.mixed
                                                     ? "" : editor.shown
                 HoverHandler { id: fieldHover }
@@ -545,16 +585,21 @@ Item {
 
                     Repeater {
                         model: {
-                            var parts = editor.spec.parts || [];
+                            var count = (editor.spec.parts || []).length;
                             if (editor.kind !== "placement")
-                                return parts;
-                            return line.index === 0 ? parts.slice(0, 3)
-                                                    : parts.slice(3);
+                                return count;
+                            return line.index === 0
+                                ? Math.min(count, editor.axes)
+                                : Math.max(0, count - editor.axes);
                         }
 
                         Row {
                             id: part
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData:
+                                (editor.spec.parts || [])[
+                                    line.index * editor.axes + part.index]
+                                || ({path: "", label: "", text: "", unit: ""})
                             spacing: 3
                             height: theme.fieldHeight
 
@@ -584,6 +629,19 @@ Item {
                                 //: Shown while not edited: the value.
                                 readonly property string rest:
                                     part.modelData.text
+                                function settle() {
+                                    if (partField.resting)
+                                        return;
+                                    partField.text =
+                                        partField.input.activeFocus
+                                        ? partField.shown : partField.rest;
+                                }
+                                onShownChanged: partField.follow()
+                                onRestChanged: partField.follow()
+                                function follow() {
+                                    if (!partField.input.activeFocus)
+                                        partField.settle();
+                                }
                                 //: Room for a short number and, on hover,
                                 //: the fx glyph and the steppers.
                                 width: 72
@@ -596,9 +654,11 @@ Item {
                                     editor.partFields = editor.partFields
                                         .filter(f => f !== partField)
                                 stepFor: editor.wheelFor(part.modelData.unit)
-                                onStepped: editor.partEdited(
-                                               part.modelData.path,
-                                               partField.text)
+                                onStepped: {
+                                    editor.partsSent = true;
+                                    editor.partEdited(part.modelData.path,
+                                                      partField.text);
+                                }
                                 input.onActiveFocusChanged: {
                                     if (!partField.input.activeFocus)
                                         return;
