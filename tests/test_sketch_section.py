@@ -135,6 +135,22 @@ class SketchSectionTests(unittest.TestCase):
         self.assertIsNone(self.watch.section)
         self.assertTrue(self.watch.poll.isActive())  # still editing
 
+    def test_the_command_shows_the_whole_model_again(self) -> None:
+        view = edit(SKETCH, section_view=True, clipped=True)
+        self.watch.sync()
+        for section_on in (False, True, False):
+            # FreeCAD's sketchClipPlane toggles both, each by itself.
+            Gui.ActiveDocument.getInEdit().SectionView = section_on
+            view.toggleClippingPlane(not view.clipped)
+            self.watch.sync()
+            self.assertFalse(view.clipped)
+            self.assertEqual(self.watch.section is not None, section_on)
+
+    def test_a_clip_plane_of_the_users_own_is_kept(self) -> None:
+        view = edit(SKETCH, section_view=False, clipped=True)
+        self.watch.sync()
+        self.assertTrue(view.clipped)
+
     def test_leaving_the_sketch_ends_it(self) -> None:
         edit(SKETCH, section_view=True, clipped=True)
         self.watch.sync()
