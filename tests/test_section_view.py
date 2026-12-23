@@ -9,6 +9,7 @@ import sys
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -248,6 +249,7 @@ def thing(name: str, visible: bool = True, geo: object = None,
     if colour is not None:
         view.ShapeAppearance = [types.SimpleNamespace(DiffuseColor=colour)]
     obj = types.SimpleNamespace(Name=name, ViewObject=view,
+                                Document=types.SimpleNamespace(Name="Doc"),
                                 Placement=Pl(x), Group=children or [],
                                 shape=Shape(solids, x))
     obj.getParentGeoFeatureGroup = lambda: geo
@@ -292,6 +294,14 @@ class SolidsTests(unittest.TestCase):
                           for i in found],
                          [("Arm", red, 11), ("Boom", green, 12)])
 
+    def test_a_solid_knows_what_moves_it(self) -> None:
+        arm = thing("Arm")
+        assembly = thing("Assembly", types_=("App::Part",), children=[arm])
+        arm.getParentGroup = lambda: assembly
+        found = instances(assembly, arm, thing("Base"))
+        self.assertEqual([i.carriers for i in found],
+                         [("Doc#Arm", "Doc#Assembly"), ("Doc#Base",)])
+
     def test_a_link_shows_its_target_colour(self) -> None:
         blue = (0.0, 0.0, 1.0)
         body = thing("Body", colour=blue, visible=False)
@@ -299,6 +309,40 @@ class SolidsTests(unittest.TestCase):
         found = instances(body, link)
         self.assertEqual([(i.name, i.colour) for i in found],
                          [("Link", blue)])
+
+
+class FollowTests(unittest.TestCase):
+    """An object moved with no recompute, as Transform moves it."""
+
+    def setUp(self) -> None:
+        self.doc = types.SimpleNamespace(Name="Doc")
+        self.section = mock.Mock(doc=self.doc)
+        self.section._solids = [section_view.Instance(
+            "Arm", None, (1.0, 1.0, 1.0),
+            carriers=("Doc#Arm", "Doc#Assembly"))]
+        self.section.follow = lambda obj: section_view.Section.follow(
+            self.section, obj)
+        shown = mock.patch.dict(section_view._sections,
+                                {"Doc#Section": self.section}, clear=True)
+        shown.start()
+        self.addCleanup(shown.stop)
+
+    def change(self, name: str, prop: str) -> None:
+        obj = types.SimpleNamespace(Name=name, Document=self.doc)
+        section_view._Recompute().slotChangedObject(obj, prop)
+
+    def test_the_old_cut_goes_until_the_part_rests(self) -> None:
+        self.change("Assembly", "Placement")
+        self.section._capper.moving.assert_called_once_with([])
+        self.section._fill.show.assert_called_once_with(False)
+        self.section._follow_timer.start.assert_called_once_with()
+        self.section.refresh.assert_not_called()
+
+    def test_what_is_not_cut_or_not_moved_is_left_alone(self) -> None:
+        self.change("Sketch", "Placement")
+        self.change("Assembly", "Label")
+        self.section._follow_timer.start.assert_not_called()
+        self.section._capper.moving.assert_not_called()
 
 
 class CapTrimTests(unittest.TestCase):
