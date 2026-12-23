@@ -625,7 +625,7 @@ def reference_to_task(obj: Any, prop: str) -> None:
         pass        # the panel closed meanwhile
 
 
-#: An offset start shows the offset handle; at zero, the same solid.
+#: At an offset of zero, the same solid.
 START_PROFILE, START_OFFSET = "Profile plane", "Offset"
 
 
@@ -643,6 +643,26 @@ def wants_offset_start(obj: Any) -> bool:
     """`obj` is an extrusion still starting at its profile plane."""
     return (str(getattr(obj, "TypeId", "")) in OFFSET_STARTS
             and str(getattr(obj, "StartType", "")) == START_PROFILE)
+
+
+def at_profile_plane(obj: Any) -> bool:
+    """`obj` starts at its profile plane, with an offset free to change.
+
+    An offset kept from an earlier start is not in the solid: a handle
+    there would make it jump.
+    """
+    offset = getattr(obj, "StartOffset", None)
+    bound = {path.lstrip(".") for path, _expression
+             in getattr(obj, "ExpressionEngine", None) or ()}
+    return (wants_offset_start(obj) and "StartOffset" not in bound
+            and not getattr(offset, "Value", offset))
+
+
+def field_of(obj: Any, prop: str) -> Any:
+    """The open panel's field for `prop`, once it is built; else None."""
+    fields = FIELDS.get(str(getattr(obj, "TypeId", "")), {})
+    return _field(fields[prop][0]) if prop in fields and _in_edit(obj) \
+        else None
 
 
 def combos(obj: Any) -> dict[str, tuple[list[str], str]]:

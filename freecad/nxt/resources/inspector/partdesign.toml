@@ -85,7 +85,7 @@ Midplane = "SideType"
 AllowMultiFace = "Part Design"
 
 # A "Profile plane" start is an "Offset" start at zero, and is never
-# chosen here: an offset start shows its drag handle in the 3D view.
+# chosen here: typing an offset or moving the start handle ends it.
 [[template.couple]]
 value = "StartOffset"
 mode = "StartType"

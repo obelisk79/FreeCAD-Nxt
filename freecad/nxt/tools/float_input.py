@@ -19,7 +19,8 @@ from ..app.i18n import translate
 from ..core import events, settings, units, view3d, widgets
 from ..core.qt import QtCore, QtWidgets
 from ..ui import quick_host
-from . import expressions, placement, task_sync
+from . import expressions, placement, start_handle, task_sync
+from .handles import LINEAR, ROTATION, handle_paths
 
 #: The property each task panel field sets, where it is known.
 PROPERTIES = {
@@ -30,10 +31,6 @@ PROPERTIES = {
     "taperEdit": "TaperAngle",
     "taperEdit2": "TaperAngle2",
 }
-
-#: The scene nodes that hold a handle: an arrow, and a rotation handle.
-LINEAR = "SoLinearDraggerContainer"
-ROTATION = "SoRotationDraggerContainer"
 
 _EXTRUDE = ((LINEAR, ("lengthEdit", "lengthEdit2")),
             (ROTATION, ("taperEdit", "taperEdit2")))
@@ -98,26 +95,19 @@ def _handle_boxes(view: Any, kind: str = LINEAR) -> list[Any]:
     Hidden handles keep their slot: the index says which field they drag.
     """
     from pivy import coin
-    node_type = coin.SoType.fromName(kind)
-    if node_type.isBad():
-        return []
-    search = coin.SoSearchAction()
-    search.setType(node_type)
-    search.setInterest(coin.SoSearchAction.ALL)
-    search.setSearchingAll(True)
-    search.apply(view.getSceneGraph())
-    paths = search.getPaths()
     boxes: list[Any] = []
+    paths = handle_paths(view, kind)
     for i in range(paths.getLength()):
+        path = paths[i]
         boxes.append(None)
-        node = paths[i].getTail()
+        node = path.getTail()
         try:
             if not node.visible.getValue():
                 continue
         except Exception:  # nosec B112  # a node without visibility
             continue
         action = coin.SoGetBoundingBoxAction(coin.SbViewportRegion())
-        action.apply(paths[i])
+        action.apply(path)
         box = action.getBoundingBox()
         if box.isEmpty():
             continue
@@ -472,6 +462,7 @@ class FloatingInput(QtCore.QObject):
             QtCore.QEvent.Type.MouseButtonRelease))
         self._session: tuple[str, str] | None = None
         self._started: tuple[str, str] | None = None
+        self._start = start_handle.StartHandle(self)
         self._claim = FocusClaim()
         # Values at a press in the 3D view: a handle dragged changes one.
         self._pressed: dict[str, str] | None = None
@@ -594,12 +585,12 @@ class FloatingInput(QtCore.QObject):
         obj = getattr(edit, "Object", None)
         if obj is None:
             self._started = None
+            self._start.release()
             return [], None
         started = (gui_doc.Document.Name, obj.Name)
         if started != self._started:
             # Retried each tick until the task panel is built.
-            if task_sync.start_with_offset(obj) \
-                    or not task_sync.wants_offset_start(obj):
+            if self._start.offer(obj, gui_doc.ActiveView):
                 self._started = started
         if not settings.get("FloatingValues"):
             return [], None

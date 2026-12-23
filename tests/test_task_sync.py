@@ -185,7 +185,7 @@ class TaskTests(unittest.TestCase):
         self.assertEqual(expressions[-1], ("Direction.y", None))
         self.assertEqual(fields[1].value(), 0.0)
 
-    def test_a_new_edit_starts_at_an_offset(self) -> None:
+    def test_the_start_becomes_an_offset_through_the_panel(self) -> None:
         start = QtWidgets.QComboBox(self.main)
         start.setObjectName("startMode")
         start.addItems(["Profile plane", "Offset", "Reference"])

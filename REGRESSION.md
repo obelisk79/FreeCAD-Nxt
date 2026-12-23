@@ -63,7 +63,7 @@ phase; the full list after phases 3 and 4. Note the build, the session type
 ## 3D editing aids
 - [ ] S Floating value fields: type, Tab, wheel, expression with suggestions placed by the field
 - [ ] Face snapping while dragging a length (Alt releases)
-- [ ] New Pad starts at an offset with the start handle shown
+- [ ] New Pad shows the start handle; the start stays on the profile plane until the handle is moved
 - [ ] Undo toast after reorder, tip move, rename
 - [ ] Sketch repair and attach-by-three-points
 
