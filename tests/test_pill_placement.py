@@ -5,9 +5,11 @@ Run with: python3 tests/test_pill_placement.py
 
 from __future__ import annotations
 
+import itertools
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -56,6 +58,33 @@ class PlacementTests(unittest.TestCase):
                                 (-100, 60, 100, 60)])
         chosen = pp.place([[(0, 0), (0, 60)]], [SIZE], geometry, [])
         self.assertEqual(chosen, [(0, 60)])
+
+    def test_the_search_ends_at_a_clear_spot(self) -> None:
+        geometry = pp.Geometry([(-100, 0, 100, 0)])
+        spots = [(0.0, 0.0), *((0.0, 60.0 * i) for i in range(1, 9))]
+        with mock.patch.object(geometry, "covered",
+                               wraps=geometry.covered) as covered:
+            chosen = pp.place([spots], [SIZE], geometry, [])
+        self.assertEqual(chosen, [(0, 60)])
+        self.assertEqual(covered.call_count, 2)
+
+    def test_the_cheapest_spot_of_all_wins(self) -> None:
+        """What the shortened search picks costs no more than any spot."""
+        spread = (i * i * 37 % 301 for i in itertools.count(1))
+        segments = [tuple(itertools.islice(spread, 4)) for _ in range(40)]
+        geometry, taken = pp.Geometry(segments), []
+        for _ in range(60):
+            spots = [tuple(itertools.islice(spread, 2)) for _ in range(12)]
+            before = pp.Taken(taken)
+            boxes = [pp.Box(x, y, SIZE[0] / 2, SIZE[1] / 2)
+                     for x, y in spots]
+            costs = [sum(pp.crosses(box, s) for s in segments)
+                     * pp.COVERS_GEOMETRY
+                     + before.overlapped(box) * pp.OVERLAPS_PILL
+                     + rank * pp.LATER_CHOICE
+                     for rank, box in enumerate(boxes)]
+            chosen = pp.place([spots], [SIZE], geometry, taken)
+            self.assertEqual(chosen, [spots[costs.index(min(costs))]])
 
 
 if __name__ == "__main__":
