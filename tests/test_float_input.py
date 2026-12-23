@@ -145,6 +145,13 @@ class FieldTests(unittest.TestCase):
         self.field.commit("90")         # the box losing the keyboard
         self.assertEqual(self.spin.value(), 75)
 
+    def test_enter_on_the_value_as_shown_does_not_round_it(self) -> None:
+        self.spin.setDecimals(4)
+        self.spin.setValue(12.3456)
+        self.field._text = "12.35"
+        self.field.finish(self.field.text)
+        self.assertEqual(self.spin.value(), 12.3456)
+
     def test_a_closed_task_is_left_alone(self) -> None:
         # OK closed the task and deleted its field: no error, nothing set.
         import shiboken6
@@ -501,6 +508,38 @@ class QmlTests(unittest.TestCase):
         self.view.rootObject().forceActiveFocus()
         settle()
         self.assertEqual(committed, [])
+
+    def test_a_value_set_elsewhere_is_shown_and_kept(self) -> None:
+        # A card or an arrow sets it while the box has the keyboard.
+        committed: list[bool] = []
+        self.field.committed.connect(lambda: committed.append(True))
+        self.field.focusRequested.emit(True)
+        settle()
+        self.spin.setValue(64)
+        self.field.sync()
+        self.assertEqual(self.input.property("text"), self.spin.text())
+        self.assertEqual(self.input.property("selectedText"),
+                         self.spin.text())
+        self.view.rootObject().forceActiveFocus()
+        settle()
+        self.assertEqual((self.spin.value(), committed), (64, []))
+
+    def test_what_is_being_typed_stays(self) -> None:
+        self.input.forceActiveFocus()
+        self.input.setProperty("text", "80")
+        self.spin.setValue(64)
+        self.field.sync()
+        self.assertEqual(self.input.property("text"), "80")
+        self.view.rootObject().forceActiveFocus()
+        settle()
+        self.assertEqual(self.spin.value(), 80)
+
+    def test_a_refused_value_goes_back(self) -> None:
+        self.input.forceActiveFocus()
+        self.input.setProperty("text", "abc")
+        self.view.rootObject().forceActiveFocus()
+        settle()
+        self.assertEqual(self.input.property("text"), self.spin.text())
 
     def test_tab_keeps_the_value_and_moves_on(self) -> None:
         tabbed: list[bool] = []

@@ -367,7 +367,8 @@ class Field(QtCore.QObject):
     @QtCore.Slot(str)
     def finish(self, text: str) -> None:
         """Enter: keep the value and close the edit, as OK does."""
-        self._type(text)
+        if text != self._text:      # shown rounded: not the value itself
+            self._type(text)
         self.sync()
         self._closing = True
         self.finished.emit()
