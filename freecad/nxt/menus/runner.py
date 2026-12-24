@@ -153,6 +153,10 @@ def open_native_menu() -> None:
             return
         tree = ([w for w in trees if w.isVisible()] or trees)[0]
         items = tree.selectedItems()
+        if items:
+            # FreeCAD builds the menu for the row under the point, and a
+            # row inside a collapsed one has no rect: expand to it first.
+            tree.scrollToItem(items[0])
         point = (tree.visualItemRect(items[0]).center() if items
                  else QtCore.QPoint(1, 1))
         event = QtGui.QContextMenuEvent(
