@@ -279,6 +279,7 @@ Column {
                     id: valueField
                     visible: !field.yesNo
                     width: field.formFieldWidth
+                    owner: inspector.owner
                     placeholder: field.typeOf(field.typeId).example || ""
                     onAccepted: field.save()
                     onDismissed: field.close()
