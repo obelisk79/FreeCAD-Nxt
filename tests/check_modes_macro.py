@@ -9,7 +9,8 @@ recomputes each Nxt fillet and chamfer in them, as editing one would,
 in each mode:
 
   base        Nxt's own fillet
-  occt_first  OCCT's fillet where likely to match, Nxt's otherwise
+  occt_first  OCCT's fillet where it comes out sound, Nxt's for the rest
+              (the default)
 
 Other modes: any name in blend_fillet.SPEED.
 
