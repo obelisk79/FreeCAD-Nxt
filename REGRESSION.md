@@ -50,6 +50,7 @@ phase; the full list after phases 3 and 4. Note the build, the session type
 - [ ] Pad/Pocket template: Sides, Type dropdown, second column, Direction, Start, Profile
 - [ ] Inspector edits during a Pad task move the handles and survive OK
 - [ ] Dropdown that changes the form does not freeze the panel
+- [ ] Cards in a task while a value changes: they stay (no flicker, the keyboard stays), show what the feature took (a refused value goes back, "1 in" becomes mm), and a card opened later shows the value of now
 - [ ] Helix template and task: axis list, each Mode's fields, Turning, OK writes them
 - [ ] Add/Cut/Keep common in a task (new and edited feature, each kind): OK keeps the switch, Cancel undoes it all
 - [ ] Switching kind relinks what follows (fillet, sketch on a face, Tip) and keeps a custom label

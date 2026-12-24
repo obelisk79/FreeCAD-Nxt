@@ -22,8 +22,14 @@ FocusScope {
     activeFocusOnTab: true
 
     onValueChanged: {
-        settle.stop();
+        forget.stop();
         pending = undefined;
+    }
+
+    //: Back to the stored choice, unless a click is still to be told.
+    function settle() {
+        if (!announce.running)
+            forget.triggered();
     }
 
     function indexOf(v) {
@@ -39,7 +45,7 @@ FocusScope {
         control.pending = v;
         announce.chosen = v;
         announce.restart();
-        settle.restart();
+        forget.restart();
     }
 
     function step(by) {
@@ -55,7 +61,7 @@ FocusScope {
         onTriggered: control.picked(announce.chosen)
     }
     Timer {
-        id: settle
+        id: forget
         interval: 2500
         onTriggered: control.pending = undefined
     }

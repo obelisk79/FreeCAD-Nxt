@@ -180,6 +180,9 @@ Item {
 
     readonly property int firstPrintable: 32
 
+    //: Stepped, and still to be told (`stepped`).
+    readonly property bool resting: wheelRest.running
+
     signal edited(string value)
     //: The keyboard left while expression suggestions were open: commit
     //: then, not as it left (it may have gone to the list).

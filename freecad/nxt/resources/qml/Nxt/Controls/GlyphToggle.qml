@@ -19,14 +19,20 @@ Rectangle {
     readonly property bool held: tap.pressed
 
     onCheckedChanged: {
-        settle.stop();
+        forget.stop();
         pending = undefined;
+    }
+
+    //: Back to the stored state, unless a click is still to be told.
+    function settle() {
+        if (!announce.running)
+            forget.triggered();
     }
 
     function flip() {
         button.pending = !button.shown;
         announce.restart();
-        settle.restart();
+        forget.restart();
     }
 
     Timer {
@@ -35,7 +41,7 @@ Rectangle {
         onTriggered: button.toggled()
     }
     Timer {
-        id: settle
+        id: forget
         interval: 2500
         onTriggered: button.pending = undefined
     }

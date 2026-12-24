@@ -19,13 +19,19 @@ Switch {
     hoverEnabled: true
     checked: stored
 
+    //: Back to the stored state, unless a click is still to be told.
+    function settle() {
+        if (!announce.running)
+            forget.triggered();
+    }
+
     onStoredChanged: {
-        settle.stop();
+        forget.stop();
         checked = stored;
     }
     onToggled: {
         announce.restart();
-        settle.restart();
+        forget.restart();
     }
 
     Timer {
@@ -34,7 +40,7 @@ Switch {
         onTriggered: control.changedTo(control.checked)
     }
     Timer {
-        id: settle
+        id: forget
         interval: 2500
         onTriggered: control.checked = control.stored
     }

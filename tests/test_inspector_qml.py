@@ -53,6 +53,8 @@ class Bridge(QtCore.QObject):
     """The InspectorBridge's QML surface, recording what QML asks."""
 
     changed = QtCore.Signal()
+    laidOut = QtCore.Signal()
+    updated = QtCore.Signal("QVariantMap")
 
     def __init__(self, groups: list[dict[str, Any]]) -> None:
         super().__init__()
@@ -358,7 +360,7 @@ bridge = Bridge(inspector.describe([pads.started("Offset", "2 mm")]))
 view, root = load(bridge)
 root.setProperty("width", NARROW)
 settle()
-joined = [f for f in items_of(root, "InspectorField")
+joined = [f for f in items_of(root, "LiveField")
           if any(b.get("editor") == "segmented" for b in beside(f) or [])]
 floors = [(f.property("editorRoom"), f.property("fieldFloor"))
           for f in joined]

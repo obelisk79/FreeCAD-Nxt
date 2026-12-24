@@ -14,8 +14,8 @@ from ..core import property_kinds
 from ..core.qt import QtCore, QtWidgets
 from ..tools import multi_transform, task_sync, variant
 from . import layout as inspector
+from . import live, variables
 from . import templates as inspector_templates
-from . import variables
 
 #: An attachment's references: picked as its own editor picks them.
 SUPPORT = "AttachmentSupport"
@@ -84,6 +84,10 @@ class InspectorBridge(QtCore.QObject):
     """Serves `inspector.describe` for the selection, and applies edits."""
 
     changed = QtCore.Signal()
+    #: The cards are others, or stand elsewhere: QML builds them anew.
+    laidOut = QtCore.Signal()
+    #: The cards stand; these of their specs changed, by place (live.py).
+    updated = QtCore.Signal("QVariantMap")   # type: ignore[arg-type]
     noticeChanged = QtCore.Signal()
     focusedChanged = QtCore.Signal()
     nativeRequested = QtCore.Signal(str)
@@ -104,6 +108,8 @@ class InspectorBridge(QtCore.QObject):
         self._focused = ""
         #: The objects last laid out, by name.
         self._shown: tuple[str, ...] = ()
+        #: How many times the cards were laid out.
+        self._layout = 0
         #: Per panel list picking its reference: the item chosen before,
         #: its "Select reference..." item, and what has been picked.
         self._picks: dict[str, dict[str, str]] = {}
@@ -172,15 +178,17 @@ class InspectorBridge(QtCore.QObject):
 
     def refresh(self, objects: list[Any] | None = None,
                 quiet: bool = False) -> None:
-        """Lay the cards out again; `quiet`: only if something changed.
+        """Show the object as it is; `quiet`: only if something changed.
 
-        A rebuild while typing would take the field away.
+        Values change where they stand. Cards that are not the same any
+        more are laid out again, which takes a field typed in away.
         """
         objects = self._objects() if objects is None else objects
-        laid_out = tuple(str(getattr(o, "Name", "")) for o in objects)
-        if laid_out != self._shown:
+        shown = tuple(str(getattr(o, "Name", "")) for o in objects)
+        same = shown == self._shown
+        if not same:
             # Another object: no field of the last one's is given back.
-            self._shown = laid_out
+            self._shown = shown
             self._set_focused("")
         before = self._groups
         self._groups = inspector.describe(objects, self._tab, self._filter)
@@ -212,11 +220,19 @@ class InspectorBridge(QtCore.QObject):
         elif len(names) == 1:
             self._title = names[0]
         else:
-            shown = ", ".join(names[:2])
-            self._title = "%s · %d selected" % (shown, len(names))
+            self._title = "%s · %d selected" % (", ".join(names[:2]),
+                                                len(names))
+        live.tag(self._groups, self._layout)
         if quiet and self._groups == before:
             return
+        changes = live.changes(before, self._groups) if same else None
+        if changes is None:
+            self._layout += 1
+            live.tag(self._groups, self._layout)
+            self.laidOut.emit()
         self.changed.emit()
+        if changes is not None:
+            self.updated.emit(changes)
 
     # -- what QML reads --
 
@@ -255,7 +271,7 @@ class InspectorBridge(QtCore.QObject):
     def notice(self) -> str:
         return self._notice
 
-    @QtCore.Property(list, notify=changed)
+    @QtCore.Property(list, notify=laidOut)
     def groups(self) -> list[dict[str, Any]]:
         return self._groups
 
@@ -306,6 +322,10 @@ class InspectorBridge(QtCore.QObject):
             return
         # Keyed by name so a group stays open across selections.
         self._opened[name] = opened
+        for group in self._groups:
+            for card in (group, *(group.get("sections") or ())):
+                if card.get("name") == name:
+                    card["open"] = opened       # as it now stands
 
     def _open_step(self, obj: Any) -> str:
         names = [s.Name for s in multi_transform.steps(obj)]
