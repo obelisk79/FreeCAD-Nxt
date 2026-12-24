@@ -104,6 +104,9 @@ HEAD_ON = 0.25
 #: How long the plane must rest before the cap's faces replace its
 #: outline.
 CAP_MS = 400
+#: How long a moved object must rest before the solids are read again:
+#: 0.1-0.15 s for a detailed model, too slow for each of several quick moves.
+FOLLOW_MS = 150
 #: GUI time given to the cap's slicing per event-loop turn, in seconds.
 CAP_BUDGET_S = 0.03
 #: What FreeCAD raises on a view or document it has already closed,
@@ -383,8 +386,12 @@ class Instance:
     #: The object whose view draws it, and the placement above it.
     obj: Any = None
     parent: Any = None
+    #: The objects whose placements put it there, itself first (_key).
+    carriers: tuple[str, ...] = ()
 
 
+#: The properties that move an object; a link may have its own.
+MOVES = frozenset({"Placement", "LinkPlacement"})
 #: Containers whose children are cut one by one, never as one compound.
 GROUP_TYPES = ("App::Part", "App::DocumentObjectGroup")
 #: How deep containers and links are followed.
@@ -460,14 +467,15 @@ def cut_instances(doc: Any, shape_of: Callable[[Any], Any] | None = None,
 
 def _walk(obj: Any, parent: Any, out: list[Instance],
           shape_of: Callable[[Any], Any], depth: int,
-          skip: set[str]) -> None:
+          skip: set[str], above: tuple[str, ...] = ()) -> None:
     if depth > MAX_DEPTH or not _shown(obj) or obj.Name in skip:
         return
     target = _linked(obj)
+    carriers = (_key(obj), *above)
     if _is_group(target):
         here = parent.multiply(getattr(obj, "Placement", App.Placement()))
         for child in getattr(target, "Group", None) or ():
-            _walk(child, here, out, shape_of, depth + 1, skip)
+            _walk(child, here, out, shape_of, depth + 1, skip, carriers)
         return
     try:
         shape = shape_of(obj)
@@ -479,7 +487,8 @@ def _walk(obj: Any, parent: Any, out: list[Instance],
     # No copy: a copy drops the view's mesh, and remeshing is the slow part.
     shape.Placement = parent.multiply(shape.Placement)
     painted = obj if _own_colour(obj, target) else target
-    out.append(Instance(obj.Name, shape, body_colour(painted), obj, parent))
+    out.append(Instance(obj.Name, shape, body_colour(painted), obj, parent,
+                        carriers))
 
 
 #: The scene node FreeCAD draws the document's objects under. A picture
@@ -625,6 +634,10 @@ class Section:
         self._cap_tick = QtCore.QTimer()
         self._cap_tick.setInterval(0)
         self._cap_tick.timeout.connect(self._cap_step)
+        self._follow_timer = QtCore.QTimer()
+        self._follow_timer.setSingleShot(True)
+        self._follow_timer.setInterval(FOLLOW_MS)
+        self._follow_timer.timeout.connect(self.refresh)
         self._on_camera = self._camera_moved
         self._camera_sensor = coin.SoNodeSensor(self._on_camera, None)
 
@@ -746,8 +759,36 @@ class Section:
             capper.transparency = transparency
             capper.paint()
 
+    def follow(self, obj: Any) -> None:
+        """An object moved with no recompute, as Transform moves it.
+
+        The cut is where it was, so it goes until the object rests.
+        """
+        key = _key(obj)
+        if not any(key in solid.carriers for solid in self._solids):
+            return
+        self._cap_timer.stop()
+        self._stop_cap()
+        for capper, fill in ((self._capper, self._fill),
+                             (self._capper_b, self._fill_b)):
+            capper.moving([])
+            fill.show(False)
+        self._hide_outline()
+        self._follow_timer.start()
+
+    def _hide_outline(self) -> None:
+        """Stop drawing the exact cut until cut_exactly shows it again.
+
+        Its Visibility is kept: changing it would join the move's undo step.
+        """
+        cut = self.doc.getObject(self._cut_name) if self._cut_name \
+            else None
+        if cut is not None and cut.ViewObject is not None:
+            cut.ViewObject.SwitchNode.whichChild = -1
+
     def refresh(self) -> None:
         """Re-read the solids: after a recompute or a visibility change."""
+        self._follow_timer.stop()
         solids = cut_instances(self.doc,
                                excluded=self.setting("Excluded", []))
         self._solids = solids
@@ -1424,6 +1465,7 @@ class Section:
             self.view.removeEventCallbackPivy(coin.SoEvent.getClassTypeId(),
                                               self._on_event)
         self._cap_timer.stop()
+        self._follow_timer.stop()
         self._stop_cap()
         from . import section_task
         section_task.close_for(self)
@@ -1534,7 +1576,14 @@ class _ArrowClicks(QtCore.QObject):
 
 
 class _Recompute:
-    """Re-reads each section's solids when its document recomputes."""
+    """Re-reads each section's solids: after a recompute, or a move."""
+
+    def slotChangedObject(self, obj: Any, prop: str) -> None:  # noqa: N802
+        if prop not in MOVES:
+            return
+        for section in list(_sections.values()):
+            if section.doc is obj.Document:
+                section.follow(obj)
 
     def slotRecomputedDocument(self, doc: Any) -> None:  # noqa: N802
         for section in list(_sections.values()):
