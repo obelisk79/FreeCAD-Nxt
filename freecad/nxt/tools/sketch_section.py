@@ -26,7 +26,7 @@ from ..core.qt import QtCore
 from . import sketch_display
 
 SKETCH_TYPE = "Sketcher::SketchObject"
-COMMAND = "Sketcher_SectionView"
+COMMAND = "Sketcher_ViewSection"
 #: How often an edited sketch's SectionView is looked at, in ms: it can
 #: change from the property view or a macro as well as the command.
 POLL_MS = 150
@@ -150,6 +150,10 @@ class SketchSection(QtCore.QObject):
         if not self.poll.isActive():
             self.poll.start()
         if not getattr(sketch_view, "SectionView", False):
+            if self.section is not None and self.view.hasClippingPlane():
+                # The command toggles Sketcher's plane too: hidden here
+                # while the section was on, it came back as that went off.
+                self.view.toggleClippingPlane(0)
             self._end()
             return
         gui_doc: Any = Gui.ActiveDocument
