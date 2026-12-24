@@ -6,6 +6,32 @@ import Nxt.Controls
 Rectangle {
     id: box
 
+    //: The task field's text as last shown here. Other text was entered in
+    //: this box; this text may be older than the field and is never sent.
+    property string taken: ""
+    Component.onCompleted: box.take()
+
+    function take() {
+        var whole = input.selectedText !== ""
+                    && input.selectedText === input.text;
+        box.taken = field.text;
+        input.text = box.taken;
+        if (whole)
+            input.selectAll();
+    }
+
+    function send() {
+        if (input.text !== box.taken && input.text !== field.text)
+            field.commit(input.text);
+        box.take();
+    }
+
+    function finish() {
+        field.finish(input.text !== box.taken ? input.text : field.text);
+        box.take();
+        field.release();
+    }
+
     // Handed over by float_input.py: Qt takes Tab for its focus chain first.
     function tab(backward) {
         input.tabOn(backward);
@@ -67,10 +93,7 @@ Rectangle {
         onTriggered: {
             wheel.steps = 0;
             wheel.pending = 0;
-            if (input.text !== field.text) {
-                field.commit(input.text);
-                input.text = field.text;
-            }
+            box.send();
         }
     }
 
@@ -103,12 +126,11 @@ Rectangle {
         clip: true
         horizontalAlignment: TextInput.AlignRight
 
-        text: field.text
         Connections {
             target: field
             function onTextChanged() {
-                if (!input.activeFocus)
-                    input.text = field.text;
+                if (!input.activeFocus || input.text === box.taken)
+                    box.take();
             }
             function onFocusRequested(selectAll) {
                 box.takeKeyboard(selectAll);
@@ -120,8 +142,8 @@ Rectangle {
                 return;
             if (activeFocus)
                 selectAll();
-            else if (text !== field.text && !assist.holding)
-                field.commit(text);
+            else if (!assist.holding)
+                box.send();
         }
         // The panel's formatting is shown back first, so focus loss finds nothing changed.
         // Up and Down step it, as every number field: a notch each.
@@ -136,18 +158,15 @@ Rectangle {
         Keys.onReturnPressed: function (event) {
             if (assist.handleKey(event))
                 return;
-            field.finish(text); text = field.text; field.release();
+            box.finish();
         }
         Keys.onEnterPressed: function (event) {
             if (assist.handleKey(event))
                 return;
-            field.finish(text); text = field.text; field.release();
+            box.finish();
         }
         function tabOn(backward) {
-            if (text !== field.text) {
-                field.commit(text);
-                text = field.text;
-            }
+            box.send();
             field.tab(backward);
         }
         Keys.onTabPressed: tabOn(false)
@@ -155,7 +174,8 @@ Rectangle {
         Keys.onEscapePressed: function (event) {
             if (assist.handleKey(event))
                 return;
-            text = field.text; field.release();
+            box.take();
+            field.release();
         }
         onTextEdited: field.preview(text)
         // Tab is not seen here: float_input.py takes it before QML.
@@ -169,7 +189,7 @@ Rectangle {
         id: assist
         input: input
         owner: field.owner
-        onAbandoned: if (input.text !== field.text) field.commit(input.text)
+        onAbandoned: box.send()
     }
 
     Accessible.role: Accessible.EditableText
