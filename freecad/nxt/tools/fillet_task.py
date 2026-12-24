@@ -403,6 +403,8 @@ class FilletTask:
         self.radius = float(getattr(obj, self.kind.size))
         self.limits: dict[str, float] = {}
         self.preview_on = True
+        self.shape_at_open = obj.Shape
+        self.touched_at_open = "Touched" in obj.State
         if not created:
             self.doc.openTransaction("Edit " + self.kind.title)
         self._timer = QtCore.QTimer()
@@ -460,6 +462,8 @@ class FilletTask:
         self.obj.Proxy.editing = False
         self.obj.Proxy.dragging = False
         self.doc.abortTransaction()
+        if self._restored():
+            self.obj.purgeTouched()
         self.doc.recompute()
         if not self.created:
             self._show_base(False)
@@ -467,6 +471,15 @@ class FilletTask:
             self.base.ViewObject.Visibility = True
         Gui.Control.closeDialog()
         return True
+
+    def _restored(self) -> bool:
+        """Whether the abort put the feature back as it was computed.
+
+        The features after it were computed from that shape: previews
+        recompute the feature alone.
+        """
+        return (not self.created and not self.touched_at_open
+                and self.obj.Shape.isSame(self.shape_at_open))
 
     # -- picking in the 3D view --
 
