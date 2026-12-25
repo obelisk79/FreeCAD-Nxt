@@ -52,6 +52,19 @@ class EditEndTests(unittest.TestCase):
         self.assertEqual(self.begun, [self.sketch])
         self.assertFalse(self.overlay._gone())
 
+    def test_nothing_is_drawn_once_the_edit_closed(self) -> None:
+        self.overlay.refresh()       # a drawing queued before the end
+        self.open = None
+        self.overlay.edit_closed()
+        with mock.patch.object(sketch_overlay.widgets, "alive",
+                               return_value=True), \
+                mock.patch.object(self.overlay, "_view_rows") as rows, \
+                mock.patch.object(self.overlay, "_read_sketch") as read:
+            self.overlay._draw()
+            self.overlay._reread()
+        rows.assert_not_called()
+        read.assert_not_called()
+
     def test_the_edit_is_let_go_on_the_next_turn(self) -> None:
         self.open = None
         self.overlay.edit_closed()
