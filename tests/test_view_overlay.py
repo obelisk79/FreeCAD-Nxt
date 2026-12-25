@@ -50,6 +50,10 @@ class Root(QtCore.QObject):
     def wantsPoint(self, x: Any, y: Any) -> Any:  # noqa: N802
         return PILL.contains(QtCore.QPointF(float(x), float(y)))
 
+    @QtCore.Slot(result="QVariant")
+    def drawnRight(self) -> Any:  # noqa: N802
+        return PILL.right()
+
 
 class Panel(QtWidgets.QWidget):
     """Stands in for the panel's QQuickWidget."""
@@ -119,6 +123,21 @@ class OverlayTests(unittest.TestCase):
 
     def send(self, event: Any, to: Any = None) -> bool:
         return self.overlay.eventFilter(to or self.panel, event)
+
+    # -- where its drawing ends --------------------------------------------
+
+    def test_the_drawings_edge_is_global(self) -> None:
+        self.overlay._attached = True
+        self.host.show()
+        self.assertEqual(self.overlay.drawn_right(), self.host.mapToGlobal(
+            QtCore.QPoint(110, 0)).x())     # the panel sits at (10, 30)
+
+    def test_out_of_sight_it_has_none(self) -> None:
+        self.host.show()
+        self.assertIsNone(self.overlay.drawn_right())     # in the dock
+        self.overlay._attached = True
+        self.panel.hide()
+        self.assertIsNone(self.overlay.drawn_right())
 
     # -- presses -----------------------------------------------------------
 

@@ -14,6 +14,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[1]
@@ -271,6 +272,23 @@ class MoveTests(_Harness):
         settle()
         self.assertEqual(property_inspector._inspector.x(),
                          property_inspector.INSPECTOR_MARGIN)
+
+    def test_with_no_edge_it_clears_a_tree_over_the_3d_view(self) -> None:
+        """There the dock is hidden; the tree's own drawing is used."""
+        for drawn, x in ((MAIN.mapToGlobal(QtCore.QPoint(420, 0)).x(),
+                          420 + property_inspector.INSPECTOR_GAP),
+                         (None, property_inspector.INSPECTOR_MARGIN)):
+            overlay = types.SimpleNamespace(drawn_right=lambda d=drawn: d)
+            tree = types.SimpleNamespace(view_overlay=lambda o=overlay: o,
+                                         isVisible=lambda: False)
+            with self.subTest(drawn=drawn), \
+                    mock.patch.object(panel_stub, "instance",
+                                      return_value=tree):
+                self.dock()
+                property_inspector.open_inspector(None, 150)
+                settle()
+                self.assertEqual(property_inspector._inspector.x(), x)
+                property_inspector.close()
 
     def test_the_title_drags_the_card(self) -> None:
         inspector = self.open()

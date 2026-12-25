@@ -575,9 +575,14 @@ class PropertyInspector(QtWidgets.QFrame):
 
     @staticmethod
     def _dock_edge(mw: QtWidgets.QWidget) -> int:
-        """Just past the Nxt dock's border, or the window's margin."""
+        """Past the Nxt panel, docked or over the 3D view; else the margin."""
         from ..tree import panel
         dock = panel.instance()
+        overlay = dock.view_overlay() if dock is not None else None
+        drawn = overlay.drawn_right() if overlay is not None else None
+        if drawn is not None:
+            return mw.mapFromGlobal(QtCore.QPoint(drawn, 0)).x() \
+                + INSPECTOR_GAP
         if dock is None or not dock.isVisible():
             return INSPECTOR_MARGIN
         edge = dock.mapTo(mw, QtCore.QPoint(dock.width(), 0)).x()

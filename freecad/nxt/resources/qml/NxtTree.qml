@@ -47,6 +47,12 @@ Rectangle {
         return row.wantsPoint(r.x, r.y);
     }
 
+    // Overlay: how far right the panel draws (view_overlay.py).
+    function drawnRight() {
+        return Math.max(header.width,
+                        treeList.mapToItem(root, treeList.drawnRight(), 0).x);
+    }
+
     // Overlay wheel (view_overlay.py). `angle` in eighths of a degree.
     property real wheelBoost: 1
     property double lastWheel: 0
@@ -137,6 +143,16 @@ Rectangle {
             id: treeList
             //: Right of the dependency arrows, in the list; -1 without any.
             property real arrowsRight: -1
+            // Overlay: how far right the rows and their arrows reach.
+            function drawnRight() {
+                var edge = arrowsRight;
+                var rows = contentItem.children;
+                for (var i = 0; i < rows.length; ++i) {
+                    if (rows[i].visible && rows[i].pillRight !== undefined)
+                        edge = Math.max(edge, rows[i].pillRight);
+                }
+                return edge;
+            }
             anchors.fill: parent
             anchors.leftMargin: treePane.overlayBarSpace
             anchors.topMargin: 3
