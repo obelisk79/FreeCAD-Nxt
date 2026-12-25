@@ -665,7 +665,8 @@ class SketchOverlay(QtCore.QObject):
                              if settings.get("SketchRelationOverlay")
                              else None)
             sketch = view_provider.Object if view_provider else None
-            if sketch is not self.sketch:
+            reopened = sketch is not None and self._edit_view is None
+            if sketch is not self.sketch or reopened:
                 self._end()
                 if sketch is not None:
                     self._begin(sketch)
@@ -803,12 +804,13 @@ class SketchOverlay(QtCore.QObject):
         self._outline = sketch_relations.outline(self.sketch)
 
     def _gone(self) -> bool:
-        """Whether there is no sketch to read: none, or one deleted.
+        """Whether there is no edit to draw for: none, or one that ended.
 
-        Closing a document mid-edit deletes the sketch before the edit's
-        end reaches us; a read queued meanwhile finds it gone.
+        A read or a drawing queued before the edit closed runs before
+        `_end` does. Closing a document mid-edit deletes the sketch before
+        the edit's end reaches us.
         """
-        if self.sketch is None:
+        if self.sketch is None or self._edit_view is None:
             return True
         try:
             self.sketch.Name
