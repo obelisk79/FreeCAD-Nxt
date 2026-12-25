@@ -400,8 +400,17 @@ class ViewState:
         def before() -> None:
             if mirror.settle():
                 resources.lines.node.touch()    # the mask redraws them
+                for accumulator in resources.accumulators.values():
+                    accumulator.fresh = True
 
         self.frame.before = before
+        frame, composite = self.frame, effect.composite
+
+        def repeat(change: Callable[[], None]) -> None:
+            frame.repeat(change, composite)
+
+        for accumulator in resources.accumulators.values():
+            accumulator.repeat = repeat
         effect.composite.ref()
         parent.addChild(effect.composite)
         parent.insertChild(self.frame.node, 0)
@@ -425,6 +434,8 @@ class ViewState:
         if self.frame is not None:
             self.frame.show(None)
             self.frame.before = None
+        for accumulator in self.resources.accumulators.values():
+            accumulator.repeat = None
         self.effect.composite.unref()
         self.effect = None
         self.parent = None

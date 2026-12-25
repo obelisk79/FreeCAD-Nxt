@@ -30,7 +30,8 @@ Two trees, so that nothing of the passes leaks into the view's drawing:
   stay clear of the effect.
 
 Each pass re-renders only when its scene notifies a change, so a still
-view costs only the composite. A switch holds a cheap Interactive level
+view costs only the composite, and the occlusion can be refined several
+times in one frame (FramePass.repeat). A switch holds a cheap Interactive level
 for while the camera moves.
 """
 
@@ -864,6 +865,24 @@ class FramePass:
             self.action.setViewportRegion(region)
         self.action.setCacheContext(action.getCacheContext() if self.shared
                                     else self.context)
+        self._draw()
+
+    def repeat(self, change: Callable[[], None], reader: Any) -> None:
+        """Draw the prepass again in this frame, after a `change` to it.
+
+        `reader`, the composite, is in the view's scene too: the change is
+        kept from there, or it would ask for another frame.
+        """
+        reader.enableNotify(False)
+        try:
+            change()
+            self._draw()
+        finally:
+            reader.enableNotify(True)
+
+    def _draw(self) -> None:
+        if self.prepass is None or self.action is None:
+            return
         gl = opengl.library()
         gl.glPushAttrib(GL_ALL_ATTRIB_BITS)
         for mode in (GL_PROJECTION, GL_MODELVIEW):
