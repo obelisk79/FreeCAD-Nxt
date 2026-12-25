@@ -136,6 +136,34 @@ def run_edit(obj: Any, command: str) -> bool:
         return False
 
 
+def _parent_next_menu(owner: Any) -> Any:
+    """Make `owner` the parent window of the next QMenu; returns the filter.
+
+    On Wayland a menu needs one, and FreeCAD's tree menu names none. Qt
+    then takes the window last clicked, which is Nxt's own menu, already
+    gone, and closes FreeCAD's before it is seen.
+    """
+    from ..core.events import ApplicationEventFilter
+    from ..core.qt import QtCore, QtWidgets
+
+    class Parent(ApplicationEventFilter):
+        EVENTS = (QtCore.QEvent.Type.PlatformSurface,)
+
+        def eventFilter(self, watched: Any,  # noqa: N802 - Qt API
+                        _event: Any) -> bool:
+            # Its window is made by now, and not shown yet.
+            if isinstance(watched, QtWidgets.QMenu):
+                window = watched.windowHandle()
+                if window is not None and window.transientParent() is None:
+                    window.setTransientParent(owner.windowHandle())
+                self.remove()
+            return False
+
+    parent = Parent(owner)
+    parent.install()
+    return parent
+
+
 def open_native_menu() -> None:
     """Open FreeCAD's own tree menu at the pointer.
 
@@ -157,6 +185,11 @@ def open_native_menu() -> None:
                  else QtCore.QPoint(1, 1))
         event = QtGui.QContextMenuEvent(
             QtGui.QContextMenuEvent.Reason.Mouse, point, QtGui.QCursor.pos())
-        QtWidgets.QApplication.sendEvent(tree.viewport(), event)
+        parent = _parent_next_menu(Gui.getMainWindow())
+        try:
+            QtWidgets.QApplication.sendEvent(tree.viewport(), event)
+        finally:
+            parent.remove()
+            parent.deleteLater()
 
     QtCore.QTimer.singleShot(0, show)
