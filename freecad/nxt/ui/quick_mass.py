@@ -14,7 +14,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from ..app.i18n import translate
-from ..core import settings
+from ..core import settings, widgets
 from ..core.qt import QtCore
 from ..core.view3d import active_viewport
 from . import quick_host
@@ -352,6 +352,9 @@ class MassBar(TopNotice):
         return max(0, self._host.height() - height - BOTTOM_MARGIN)
 
     def _ensure(self, host: Any) -> Any:
+        if widgets.alive(self._widget) and self._host is not host \
+                and self._widget.window() == host.window():
+            self._move_to(host)
         widget = super()._ensure(host)
         self._mass.view = widget
         return widget

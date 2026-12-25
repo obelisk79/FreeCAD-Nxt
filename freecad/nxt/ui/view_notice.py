@@ -113,6 +113,14 @@ class TopNotice(QtCore.QObject):
             root.heightChanged.connect(self._resize.start)
         return widget
 
+    def _move_to(self, host: Any) -> None:
+        """Take the notice along to another view of the same window."""
+        if widgets.alive(self._host):
+            self._host.removeEventFilter(self)
+        self._widget.setParent(host)
+        host.installEventFilter(self)
+        self._host = host
+
     def _place(self) -> None:
         if not (widgets.alive(self._widget) and widgets.alive(self._host)):
             return
