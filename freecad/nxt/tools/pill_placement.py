@@ -12,6 +12,7 @@ tests what is near it.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -81,15 +82,20 @@ class Geometry:
             for j in range(int(top // CELL), int(bottom // CELL) + 1):
                 yield i, j
 
-    def covered(self, box: Box) -> int:
-        """How many segments pass through `box`."""
+    def covered(self, box: Box, enough: float = math.inf) -> int:
+        """How many segments pass through `box`, counted up to `enough`."""
         near: set[Segment] = set()
         for cell in self._cells_of(box.x - box.half_width,
                                    box.y - box.half_height,
                                    box.x + box.half_width,
                                    box.y + box.half_height):
             near.update(self._cells.get(cell, ()))
-        return sum(crosses(box, segment) for segment in near)
+        count = 0
+        for segment in near:
+            if count >= enough:
+                break
+            count += crosses(box, segment)
+        return count
 
 
 class Taken:
@@ -138,14 +144,17 @@ def place(spots: list[list[Point]], sizes: list[Point],
     for candidates, (width, height) in zip(spots, sizes):
         best: tuple[float, Box] | None = None
         for rank, (x, y) in enumerate(candidates):
+            cost = rank * LATER_CHOICE
+            cheapest = math.inf if best is None else best[0]
+            if cost >= cheapest:
+                break       # later spots cost no less
             box = Box(x, y, width / 2, height / 2)
-            cost = (geometry.covered(box) * COVERS_GEOMETRY
-                    + on_screen.overlapped(box) * OVERLAPS_PILL
-                    + rank * LATER_CHOICE)
-            if best is None or cost < best[0]:
+            cost += on_screen.overlapped(box) * OVERLAPS_PILL
+            if cost < cheapest:
+                cost += COVERS_GEOMETRY * geometry.covered(
+                    box, (cheapest - cost) / COVERS_GEOMETRY)
+            if cost < cheapest:
                 best = (cost, box)
-                if cost == 0:
-                    break
         if best is None:
             chosen.append((0.0, 0.0))
             continue
