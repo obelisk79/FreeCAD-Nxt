@@ -442,6 +442,17 @@ def run(overlay):
             QtCore.Q_RETURN_ARG("QVariant"),
             QtCore.Q_ARG("QVariant", float(x)),
             QtCore.Q_ARG("QVariant", float(y)))
+    # The Property Inspector opens past everything the overlay draws.
+    if overlay:
+        drawn = QtCore.QMetaObject.invokeMethod(
+            root, "drawnRight", QtCore.Qt.ConnectionType.DirectConnection,
+            QtCore.Q_RETURN_ARG("QVariant"))
+        ends = [c.mapToItem(root, QtCore.QPointF(c.property("pillRight"), 0))
+                .x() for c in visual_tree(root)
+                if c.isVisible() and c.property("pillRight") is not None]
+        if not ends or drawn < max(ends) or drawn > root.width():
+            problems.append("overlay: drawn to %r, with pills to %r"
+                            % (drawn, ends))
     # And a container's expand arrow, which sits outside its pill.
     arrows = [c for c in visual_tree(root)
               if c.metaObject().className().startswith("Disclosure")

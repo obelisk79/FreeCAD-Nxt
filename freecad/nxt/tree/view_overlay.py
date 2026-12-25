@@ -618,6 +618,18 @@ class ViewOverlay(QtCore.QObject):
         except Exception:
             return True
 
+    def drawn_right(self) -> int | None:
+        """The global x where the panel's drawing ends; None out of sight."""
+        view = self._dock._view
+        if not self.shown() or not widgets.alive(view) \
+                or not view.isVisible() or view.rootObject() is None:
+            return None
+        edge: Any = QtCore.QMetaObject.invokeMethod(
+            view.rootObject(), "drawnRight",
+            QtCore.Qt.ConnectionType.DirectConnection,
+            QtCore.Q_RETURN_ARG("QVariant"))
+        return int(view.mapToGlobal(QtCore.QPoint(round(edge), 0)).x())
+
     def _from_panel(self, event: Any) -> bool:
         """Did this press reach the 3D view by passing through the panel?"""
         view = self._dock._view

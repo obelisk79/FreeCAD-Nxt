@@ -78,17 +78,9 @@ Item {
         var corner = row.mapToGlobal(0, 0);
         var left = -1;
         if (host.viewOverlay) {
-            var edge = row.pillRight;
-            var rows = ListView.view ? ListView.view.contentItem.children : [];
-            for (var i = 0; i < rows.length; ++i) {
-                if (rows[i].visible && rows[i].pillRight !== undefined)
-                    edge = Math.max(edge, rows[i].pillRight);
-            }
-            left = row.mapToGlobal(edge, 0).x;
-            // Clear of the dependency arrows, which reach past the pills.
             var list = ListView.view;
-            if (list && list.arrowsRight >= 0)
-                left = Math.max(left, list.mapToGlobal(list.arrowsRight, 0).x);
+            left = list ? list.mapToGlobal(list.drawnRight(), 0).x
+                        : row.mapToGlobal(row.pillRight, 0).x;
         }
         nxt.openPropertyInspector(row.name, left, corner.y);
     }
