@@ -665,7 +665,8 @@ class SketchOverlay(QtCore.QObject):
                              if settings.get("SketchRelationOverlay")
                              else None)
             sketch = view_provider.Object if view_provider else None
-            if sketch is not self.sketch:
+            reopened = sketch is not None and self._edit_view is None
+            if sketch is not self.sketch or reopened:
                 self._end()
                 if sketch is not None:
                     self._begin(sketch)
