@@ -27,7 +27,7 @@ from .float_input import Field, ShownBox
 
 #: One wheel notch on the floating radius box, in mm.
 STEP = 0.1
-#: Longest wait from a change to its preview, in ms.
+#: Wait from a held handle's move to its preview, in ms.
 SETTLE_MS = 200
 
 
@@ -407,8 +407,9 @@ class FilletTask:
             self.doc.openTransaction("Edit " + self.kind.title)
         self._timer = QtCore.QTimer()
         self._timer.setSingleShot(True)
-        self._timer.setInterval(SETTLE_MS)
-        self._timer.timeout.connect(self._recompute)
+        #: How long the last preview took.
+        self._took_ms = 0
+        self._timer.timeout.connect(self._waited)
         self._release = MouseRelease(lambda: self._held(False))
         self._release_watch = events.Watch(
             self._release, (QtCore.QEvent.Type.MouseButtonRelease,))
@@ -569,9 +570,13 @@ class FilletTask:
 
     def _changed(self) -> None:
         self.bridge.refresh()
-        # A throttle, not a debounce: a steady drag still previews.
-        if not self._timer.isActive():
-            self._timer.start()
+        if not getattr(self.obj.Proxy, "dragging", False):
+            self._timer.start(0)
+        # A throttle, not a debounce: a steady drag still previews. The
+        # view gets at least as long as the last preview took, so a slow
+        # part still turns and drags smoothly.
+        elif not self._timer.isActive():
+            self._timer.start(max(SETTLE_MS, self._took_ms))
 
     def hold(self, holding: bool) -> None:
         """Preview quickly while a value is on its way; fully once it rests."""
@@ -598,16 +603,19 @@ class FilletTask:
                - self.radius) > 1e-9:
             setattr(self.obj, self.kind.size, self.radius)
 
+    def _waited(self) -> None:
+        # The document may have closed while the value waited.
+        with contextlib.suppress(ReferenceError):
+            self.obj.Name  # noqa: B018
+            self._recompute()
+
     def _recompute(self) -> None:
         self._apply()
         # The fillet alone; features after it catch up on OK.
         self.obj.Proxy.editing = True
         started = time.perf_counter()
         self.obj.recompute()
-        took_ms = int((time.perf_counter() - started) * 1000)
-        # The view gets at least as long as the preview took before the
-        # next one starts, so a slow part still turns and drags smoothly.
-        self._timer.setInterval(max(SETTLE_MS, took_ms))
+        self._took_ms = int((time.perf_counter() - started) * 1000)
         if not getattr(self.obj.Proxy, "dragging", False):
             self.limits = dict(getattr(self.obj.Proxy, "limits", {}) or {})
         self._refresh_view()
