@@ -205,6 +205,27 @@ class LookTests(unittest.TestCase):
             effect._redraw_unshaded()
         self.assertEqual(drawn, ["Doc"])
 
+    def test_a_stale_model_is_read_again_before_it_is_shaded(self) -> None:
+        effect = ao.AmbientOcclusion()
+        mirror = types.SimpleNamespace(stale=False, diagonal=None,
+                                       version=0, recheck_due=0)
+        effect.mirrors["Doc"] = mirror  # type: ignore[assignment]
+        calls: list[str] = []
+
+        def sync() -> None:
+            calls.append("read")
+            mirror.stale = False
+            effect.moved("Doc")         # other nodes are drawn now
+
+        effect.sync = sync  # type: ignore[method-assign]
+        effect.redraw = calls.append  # type: ignore
+        with mock.patch.object(App, "listDocuments", create=True,
+                               return_value={}):
+            effect.stale("Doc")
+            effect._redraw_unshaded()
+        self.assertEqual(calls, ["read", "Doc"])
+        self.assertFalse(effect.redraw_timer.isActive())
+
     def test_a_new_radius_restarts_the_histories(self) -> None:
         resources = ao.ViewResources()
         calls = []
