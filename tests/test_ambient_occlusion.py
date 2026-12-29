@@ -497,8 +497,10 @@ class ShaderTests(unittest.TestCase):
     def test_occlusion_shader_is_filled_in(self) -> None:
         shader = ao_pipeline.GTAO_FRAGMENT % {
             "dirs": 2, "steps": 3, "max_radius": "0.2",
-            "edge_on": "%r, %r" % ao_pipeline.EDGE_ON_FADE}
+            "edge_on": "%r, %r" % ao_pipeline.EDGE_ON_FADE,
+            "precision": "%r, %r" % ao_pipeline.PRECISION_FADE}
         self.assertIn("smoothstep(0.05, 0.25, dot(n, V))", shader)
+        self.assertIn("smoothstep(0.75, 1.5, pixel / rounding)", shader)
         self.assertNotIn("%(", shader)
         self.assertIn("(vis == vis) ? clamp(vis, 0.0, DT_HALF_PI) : 1.0",
                       shader)

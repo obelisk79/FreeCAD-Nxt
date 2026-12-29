@@ -85,6 +85,10 @@ POWER = 1.5
 #: and the blur cannot average across the silhouette, so the occlusion's
 #: noise would show as dots along curved outlines.
 EDGE_ON_FADE = (0.05, 0.25)
+#: A pixel's size, in rounding steps of a 32-bit eye depth, over which
+#: the effect fades in: zoomed in further, depths and normals are
+#: rounding noise, which would show as a weave.
+PRECISION_FADE = (0.75, 1.5)
 #: Squared lengths beyond this are not finite in practice: a facet
 #: normal that long came from a broken derivative.
 FLOAT_HUGE = 1e30
@@ -211,6 +215,7 @@ GTAO_FRAGMENT = TEXEL_READ + """#define DT_DIRS %(dirs)d
 #define DT_STEPS %(steps)d
 #define DT_PI 3.14159265
 #define DT_HALF_PI 1.57079633
+#define DT_FLOAT_STEP 1.1920929e-7
 #define P00 gl_ProjectionMatrix[0][0]
 #define P11 gl_ProjectionMatrix[1][1]
 #define P20 gl_ProjectionMatrix[2][0]
@@ -276,6 +281,13 @@ void main() {
         return;
     }
     float R = dt_radius * scale;
+    float pixel = R / max(ruv.x * dt_size.x, ruv.y * dt_size.y);
+    float rounding = max(abs(C.z), R) * DT_FLOAT_STEP;
+    float trust = smoothstep(%(precision)s, pixel / rounding);
+    if (trust <= 0.0) {
+        gl_FragColor = vec4(1.0, c.r, 1.0, 1.0);
+        return;
+    }
     float invR2 = 1.0 / (R * R);
 
     vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);
@@ -314,7 +326,8 @@ void main() {
     // Unclamped and linear: one slice's estimate overshoots 1 on an open
     // face, and only its average over slices (blur, history) settles at
     // 1. Clamped here, the average fell below it and darkened flat faces.
-    vis = mix(1.0, vis / float(DT_DIRS), smoothstep(%(edge_on)s, dot(n, V)));
+    vis = mix(1.0, vis / float(DT_DIRS),
+              trust * smoothstep(%(edge_on)s, dot(n, V)));
     // A slice's estimate tops out at pi / 2 (an open face seen at a
     // slant), so that bound keeps the average whole; anything not a
     // number (vis != vis) counts as unoccluded, never as black.
@@ -705,7 +718,8 @@ def _pipeline(make: Builder, width: int, height: int, camera: Any,
     frame = make.scalar("dt_frame", 0.0)
     occlusion = GTAO_FRAGMENT % {"dirs": dirs, "steps": steps,
                                  "max_radius": repr(MAX_SCREEN_RADIUS),
-                                 "edge_on": "%r, %r" % EDGE_ON_FADE}
+                                 "edge_on": "%r, %r" % EDGE_ON_FADE,
+                                 "precision": "%r, %r" % PRECISION_FADE}
     ao_scene = make.group(
         make.separator(), camera, make.unit(0), depth_tex,
         make.depth_test(False),
