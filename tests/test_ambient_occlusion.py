@@ -497,8 +497,10 @@ class ShaderTests(unittest.TestCase):
     def test_occlusion_shader_is_filled_in(self) -> None:
         shader = ao_pipeline.GTAO_FRAGMENT % {
             "dirs": 2, "steps": 3, "max_radius": "0.2",
-            "edge_on": "%r, %r" % ao_pipeline.EDGE_ON_FADE}
+            "edge_on": "%r, %r" % ao_pipeline.EDGE_ON_FADE,
+            "precision": "%r, %r" % ao_pipeline.PRECISION_FADE}
         self.assertIn("smoothstep(0.05, 0.25, dot(n, V))", shader)
+        self.assertIn("smoothstep(0.75, 1.5, pixel / rounding)", shader)
         self.assertNotIn("%(", shader)
         self.assertIn("(vis == vis) ? clamp(vis, 0.0, DT_HALF_PI) : 1.0",
                       shader)
@@ -527,6 +529,28 @@ class ShaderTests(unittest.TestCase):
         self.assertIn("slope(duv, z) * reach + abs(z) * 0.0001", shader)
         self.assertIn("m.r / max(m.a, 1e-6)", shader)
         self.assertIn("dt_aoSize - 0.5 + 0.5", shader)
+
+
+class ReprojectionTests(unittest.TestCase):
+    def test_a_still_camera_far_from_the_origin_stays_put(self) -> None:
+        import numpy
+        turn = numpy.linalg.qr(numpy.array(
+            [[1.0, 2.0, 3.0], [0.0, 1.0, 4.0], [5.0, 6.0, 0.0]]))[0]
+        view = numpy.eye(4, dtype=numpy.float32)
+        view[:3, :3] = turn
+        view[3, :3] = (-987.0, 703.0, -448.0)
+        numpy.testing.assert_allclose(
+            ao_temporal.reprojection(view, view), numpy.eye(4), atol=1e-9)
+
+    def test_a_moved_camera_moves_the_point(self) -> None:
+        import numpy
+        view = numpy.eye(4, dtype=numpy.float32)
+        previous = view.copy()
+        previous[3, :3] = (1.0, 2.0, 3.0)
+        point = numpy.array([5.0, 6.0, 7.0, 1.0])
+        numpy.testing.assert_allclose(
+            point @ ao_temporal.reprojection(view, previous),
+            [6.0, 8.0, 10.0, 1.0])
 
 
 class PyOpenGLTests(unittest.TestCase):
