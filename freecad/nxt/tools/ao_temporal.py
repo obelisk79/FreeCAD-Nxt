@@ -48,8 +48,7 @@ void main() {
 FRAGMENT = """#version 120
 uniform sampler2D dt_cur;    // r = visibility, g = eye depth, b = model
 uniform sampler2D dt_hist;   // r, g as above, b = frames (0: background)
-uniform mat4 dt_invView;     // current eye -> world
-uniform mat4 dt_prevView;    // world -> previous eye
+uniform mat4 dt_toPrevious;  // current eye -> previous eye
 uniform mat4 dt_prevProj;
 uniform mat4 dt_proj;
 uniform float dt_maxCount;
@@ -68,7 +67,7 @@ void main() {
         (ndc.y * wc - dt_proj[2][1] * ze - dt_proj[3][1]) / dt_proj[1][1],
         ze);
 
-    vec4 pe = dt_prevView * (dt_invView * vec4(eye, 1.0));
+    vec4 pe = dt_toPrevious * vec4(eye, 1.0);
     vec4 pc = dt_prevProj * pe;
     vec2 puv = pc.xy / pc.w * 0.5 + 0.5;
 
@@ -122,6 +121,19 @@ def matrices(action: Any) -> tuple[Any, Any]:
     modelview = (array(coin.SoModelMatrixElement)
                  @ array(coin.SoViewingMatrixElement))
     return modelview, array(coin.SoProjectionMatrixElement)
+
+
+def reprojection(view: Any, previous_view: Any) -> Any:
+    """Current eye to previous eye, laid out as GL keeps matrices.
+
+    In doubles, and never through world coordinates in the shader: far
+    from the origin those round to more than a pixel of a close-up, and
+    the history then lands beside its pixel, which frays creases.
+    """
+    import numpy
+    # GL keeps M column-major, as M.T: inverse(M).T is inverse(M.T)
+    return (numpy.linalg.inv(view.astype(numpy.float64))
+            @ previous_view).astype(numpy.float32)
 
 
 class Accumulator:
@@ -203,7 +215,6 @@ class Accumulator:
     def _accumulate(self, gl: rawgl.Backend, current: int, view: Any,
                     projection: Any, moving: bool) -> int:
         """Blend this frame into the history; the texture it went to."""
-        import numpy
         if self.allocated != (self.width, self.height):
             self._allocate(gl)
         program = self.program
@@ -219,9 +230,7 @@ class Accumulator:
         gl.bind(1, self.targets[1 - self.index].texture)
         program.sampler("dt_cur", 0)
         program.sampler("dt_hist", 1)
-        # GL keeps M column-major, as M.T: inverse(M).T is inverse(M.T)
-        program.matrix("dt_invView", numpy.linalg.inv(view))
-        program.matrix("dt_prevView", previous_view)
+        program.matrix("dt_toPrevious", reprojection(view, previous_view))
         program.matrix("dt_prevProj", previous_projection)
         program.matrix("dt_proj", projection)
         program.scalar("dt_maxCount", MOVING_MAX if moving else STILL_MAX)
