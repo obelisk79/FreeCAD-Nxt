@@ -212,14 +212,17 @@ class Mirror:
         self.roots: list[Any] = []
         self.children: list[Any] = []
 
-    def refresh(self, selection: Any) -> None:
+    def refresh(self, selection: Any) -> bool:
+        """Read the roots again; whether the passes draw other nodes."""
         self.count = selection.getNumChildren()
         self.roots = _model_roots(selection)
-        self.recheck()
         self.stale = False
+        return self.recheck()
 
-    def recheck(self) -> None:
+    def recheck(self) -> bool:
         """Search again the roots that changed since they were searched.
+
+        Returns whether the passes draw other nodes now.
 
         A view provider can build its Origin markers after the document
         signals that made the mirror stale: drawn by the passes, they
@@ -227,11 +230,13 @@ class Mirror:
         """
         drawn = self._drawn.of(self.roots)
         kept = [address(n) for n in self.children]
-        if [address(n) for n in drawn] != kept:
-            self.group.removeAllChildren()
-            for node in drawn:
-                self.group.addChild(node)
-            self.children = drawn
+        if [address(n) for n in drawn] == kept:
+            return False
+        self.group.removeAllChildren()
+        for node in drawn:
+            self.group.addChild(node)
+        self.children = drawn
+        return True
 
     def settle(self) -> bool:
         """Pass the model's changes on to the textures; whether it changed.
@@ -586,6 +591,11 @@ class AmbientOcclusion(QtCore.QObject):
         # The end of the recompute starts the timer again.
         if fc.recomputing():
             return
+        # Not left to the next poll: until then the passes would shade
+        # parts that are gone, into the history just started over.
+        if any(mirror.stale for mirror in self.mirrors.values()):
+            self.sync()
+            self.redraw_timer.stop()
         unshaded, self.unshaded = self.unshaded, set()
         for doc_name in unshaded:
             self.redraw(doc_name)
@@ -624,12 +634,15 @@ class AmbientOcclusion(QtCore.QObject):
         if selection.getNumChildren() != mirror.count:
             # the section view's own nodes: no view provider to wait for
             self.stale(doc.Name, recheck=False)
+        changed = False
         if mirror.stale:
-            mirror.refresh(selection)
+            changed = mirror.refresh(selection)
         elif mirror.recheck_due and not any(
                 state.moving for state in self.views.values()):
             mirror.recheck_due -= 1
-            mirror.recheck()
+            changed = mirror.recheck()
+        if changed:
+            self.moved(doc.Name)
         state = self.views.get(key)
         if state is not None and state.root is not None and address(
                 state.parent) != address(parent):

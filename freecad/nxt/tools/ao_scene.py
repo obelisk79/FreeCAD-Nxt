@@ -109,15 +109,18 @@ def without(coin: Any, node: Any, chains: set[Chain],
     return copy
 
 
-def shape(groups: list[Any]) -> tuple[int, ...]:
-    """How many children each group a copy was made from has.
+def contents(coin: Any, groups: list[Any]) -> list[Any]:
+    """The children of each group a copy was made from, held as Coin lists.
 
     Unchanged, the copy still matches the scene: what it shares follows
-    the scene by itself, and its switches follow the originals'. One
-    pivy call a group: reading every child's address was some 15000
-    calls for a few bodies, a second's freeze.
+    the scene by itself, and its switches follow the originals'. How many
+    there are does not tell: an undo and as many new features put others
+    in their place, and the passes went on shading what was gone.
+
+    Coin compares two lists in one pivy call: reading every child's
+    address was some 15000 calls for a few bodies, a second's freeze.
     """
-    return tuple(group.getNumChildren() for group in groups)
+    return [coin.SoNodeList(group.getChildren()) for group in groups]
 
 
 class Drawn:
@@ -134,11 +137,11 @@ class Drawn:
         self._address = address
         #: Per root address: its node id, what the passes draw of it, and
         #: what that copy was made from (chains left out, the groups
-        #: copied and their shape). The groups are held with a Coin
+        #: copied and their contents). The groups are held with a Coin
         #: reference: a pivy wrapper alone keeps no node alive, and a
         #: deleted object's groups were read after FreeCAD freed them.
         self._kept: dict[int, tuple[int, Any, set[Chain], list[Any],
-                                    tuple[int, ...]]] = {}
+                                    list[Any]]] = {}
 
     def of(self, roots: list[Any]) -> list[Any]:
         """What the passes draw of `roots`; forgets roots no longer here."""
@@ -154,21 +157,22 @@ class Drawn:
             return kept[1]
         chains = left_out(self._coin, root)
         if (kept is not None and kept[2] == chains
-                and shape(kept[3]) == kept[4]):
-            result, copied = kept[1], kept[3]
-        elif () in chains:              # the root itself is left out
-            result, copied = self._coin.SoGroup(), []
+                and contents(self._coin, kept[3]) == kept[4]):
+            self._kept[key] = (node_id, *kept[1:])
+            return kept[1]
+        copied: list[Any] = []
+        if () in chains:                # the root itself is left out
+            result = self._coin.SoGroup()
         elif chains:
-            copied = []
             result = without(self._coin, root, chains, copied)
         else:
-            result, copied = root, []
-        if kept is not None and copied is not kept[3]:
+            result = root
+        if kept is not None:
             _release(kept[3])
-        if kept is None or copied is not kept[3]:
-            for group in copied:
-                group.ref()
-        self._kept[key] = (node_id, result, chains, copied, shape(copied))
+        for group in copied:
+            group.ref()
+        self._kept[key] = (node_id, result, chains, copied,
+                           contents(self._coin, copied))
         return result
 
     def clear(self) -> None:
