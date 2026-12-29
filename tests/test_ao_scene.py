@@ -48,6 +48,9 @@ class Group:
     def getChild(self, i: int) -> Any:  # noqa: N802
         return self.children[i]
 
+    def getChildren(self) -> list[Any]:  # noqa: N802
+        return self.children
+
     def addChild(self, child: Any) -> None:  # noqa: N802
         self.children.append(child)
 
@@ -80,7 +83,7 @@ class Shape:
 
 
 COIN = types.SimpleNamespace(SoGroup=Group, SoSeparator=Separator,
-                             SoSwitch=Switch)
+                             SoSwitch=Switch, SoNodeList=list)
 
 
 class ChainTest(unittest.TestCase):
@@ -177,6 +180,17 @@ class DrawnTest(unittest.TestCase):
         root.children.append(Shape())
         root.node_id += 1
         self.assertIsNot(self.drawn.of([root])[0], first)
+
+    def test_copy_made_again_when_a_child_took_anothers_place(self) -> None:
+        rib, peg = Shape(), Shape()
+        features = Separator(Shape(), rib)
+        root = Separator(Shape(), features)
+        self.found[id(root)] = {(1, 0)}   # a sketch's grid, say
+        self.drawn.of([root])
+        features.children[1] = peg      # an undo, then another feature
+        root.node_id += 1
+        drawn = self.drawn.of([root])[0]
+        self.assertIs(drawn.children[1].children[1], peg)
 
     def test_copy_kept_after_navigation_alone(self) -> None:
         root = Separator(Separator(Shape(), Shape()), Shape())
