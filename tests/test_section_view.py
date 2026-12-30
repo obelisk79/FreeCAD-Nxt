@@ -42,8 +42,34 @@ class Vec:
 App.Vector = Vec
 
 
-def cube(offset: float = 0.0) -> tuple[list[tuple[float, float, float]],
-                                       list[tuple[int, int, int]]]:
+Mesh = tuple[list[tuple[float, float, float]], list[tuple[int, int, int]]]
+
+
+def merged(*meshes: Mesh) -> Mesh:
+    """Several meshes as one, as a compound's is."""
+    points: list[tuple[float, float, float]] = []
+    triangles: list[tuple[int, int, int]] = []
+    for more, corners in meshes:
+        base = len(points)
+        points += more
+        triangles += [(a + base, b + base, c + base) for a, b, c in corners]
+    return points, triangles
+
+
+def stepped(low: float, step: float, high: float) -> Mesh:
+    """A block to `step` over x 0-2, and on to `high` over x 0-1."""
+    outline = [(0, low), (2, low), (2, step), (1, step), (1, high),
+               (0, high)]
+    points = [(x, y, z) for y in (0.0, 1.0) for x, z in outline]
+    front = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)]
+    triangles = front + [(c + 6, b + 6, a + 6) for a, b, c in front]
+    for a in range(6):
+        b = (a + 1) % 6
+        triangles += [(a, a + 6, b + 6), (a, b + 6, b)]
+    return points, triangles
+
+
+def cube(offset: float = 0.0) -> Mesh:
     """A unit cube's mesh, its corners repeated per face as FreeCAD's are."""
     faces = ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1),
              (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))
@@ -103,6 +129,45 @@ class MeshCutTests(unittest.TestCase):
     def test_missed_mesh_gives_nothing(self) -> None:
         points, triangles = cube()
         self.assertEqual(self.cut(points, triangles, self.up, 5.0), [])
+
+    #: A plane on a face, and off it by rounding either way.
+    NOISE = (0.0, 1e-14, -1e-14)
+
+    def widths(self, mesh: Mesh, height: float) -> list[list[float]]:
+        """Each loop's extent in x, whichever side of the plane is kept."""
+        found = []
+        for side in (1.0, -1.0):
+            loops = self.cut(*mesh, self.up * side, height * side)
+            found.append([[round(float(end), 6) for end in
+                           (loop[:, 0].min(), loop[:, 0].max())]
+                          for loop in loops])
+        self.assertEqual(*found)
+        return found[0]
+
+    def test_a_face_on_the_plane_is_not_capped(self) -> None:
+        for noise in self.NOISE:
+            for face in (0.0, 1.0):
+                with self.subTest(face=face, noise=noise):
+                    self.assertEqual(self.widths(cube(), face + noise), [])
+
+    def test_a_solid_cut_beside_one_that_touches_is_capped(self) -> None:
+        points, triangles = cube(offset=3.0)
+        tall = [(x, y, z * 2) for x, y, z in points], triangles
+        for noise in self.NOISE:
+            with self.subTest(noise=noise):
+                self.assertEqual(
+                    self.widths(merged(cube(), tall), 1.0 + noise),
+                    [[3.0, 4.0]])
+
+    def test_only_the_part_through_the_plane_is_capped(self) -> None:
+        up, down = stepped(0.0, 1.0, 2.0), stepped(0.0, 1.0, 2.0)
+        # Turned over about y: the step then faces down.
+        down = [(2 - x, y, 2 - z) for x, y, z in down[0]], down[1]
+        for noise in self.NOISE:
+            with self.subTest(noise=noise):
+                self.assertEqual(self.widths(up, 1.0 + noise), [[0.0, 1.0]])
+                self.assertEqual(self.widths(down, 1.0 + noise),
+                                 [[1.0, 2.0]])
 
 
 class PlaneTests(unittest.TestCase):

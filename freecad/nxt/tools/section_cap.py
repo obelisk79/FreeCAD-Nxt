@@ -228,6 +228,26 @@ def _segments(points: Any, triangles: Any, n: Any, distance: float) -> Any:
 #: Vertices closer than this share of the mesh's size are one: the
 #: view's mesh repeats each edge's vertices for the faces on either side.
 MERGE_SHARE = 1e-9
+#: Vertices nearer the plane than this share of the mesh's size lie on it:
+#: a face on the sketch's plane is rarely there to the last digit.
+ON_PLANE_SHARE = 1e-6
+
+
+def _off_plane(points: Any, triangles: Any, n: Any, heights: Any,
+               scale: float) -> Any:
+    """`heights` with each vertex on the plane put just to one side of it.
+
+    The side its solid is on, so a face lying on the plane isn't cut: the
+    cap would be drawn at the face's own depth, and show as stripes.
+    """
+    numpy = _numpy()
+    on_plane = abs(heights) <= scale * ON_PLANE_SHARE
+    heights = numpy.where(on_plane, scale * MERGE_SHARE, heights)
+    flat = triangles[on_plane[triangles].all(axis=1)]
+    a, b, c = (points[flat[:, k]] for k in range(3))
+    solid_below = numpy.cross(b - a, c - a) @ n > 0
+    heights[flat[solid_below]] = -scale * MERGE_SHARE
+    return heights
 
 
 def cut_loops(points: Any, triangles: Any, n: Any,
@@ -250,9 +270,7 @@ def cut_loops(points: Any, triangles: Any, n: Any,
                                          return_inverse=True)
     merged = points[first]
     tris = inverse.reshape(-1)[triangles]
-    heights = merged @ n - distance
-    # a vertex on the plane counts as above it: no crossing at a corner
-    heights[heights == 0.0] = scale * MERGE_SHARE
+    heights = _off_plane(merged, tris, n, merged @ n - distance, scale)
     above = heights[tris] > 0
     crossed = above.any(axis=1) & ~above.all(axis=1)
     tris, above = tris[crossed], above[crossed]
